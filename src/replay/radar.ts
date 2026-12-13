@@ -183,6 +183,7 @@ function effect(
   t: number,
   project: Project,
   level: Level,
+  map: string,
   timers: { p: Point; label: string; color: string }[],
 ) {
   const age = t - e.t;
@@ -192,7 +193,7 @@ function effect(
     const path = e.path;
     let i = 0;
     while (i < path.length && path[i].t < t) i++;
-    if (!visible(level, path[Math.max(0, i - 1)] ?? e)) return;
+    if (!visible(level, path[Math.max(0, i - 1)] ?? e, map)) return;
     const a = i ? project(path[i - 1]) : p,
       b = project(path[i] ?? path.at(-1)!);
     const from = path[i - 1]?.t ?? e.t;
@@ -209,7 +210,7 @@ function effect(
     c.lineWidth = 2.5;
     c.beginPath();
     for (let j = Math.max(0, i - 10); j < i; j++) {
-      if (!visible(level, path[j])) continue;
+      if (!visible(level, path[j], map)) continue;
       const q = project(path[j]);
       c.lineTo(q.x, q.y);
     }
@@ -409,6 +410,7 @@ export function draw(
   previous: Map<number, Box>,
   zoom = 1,
   level: Level = "all",
+  target?: Point,
 ) {
   const css =
     Math.min(c.canvas.clientWidth, (c.canvas.clientHeight * W) / H) || 850;
@@ -423,7 +425,9 @@ export function draw(
           (e) => e.kind === "death" && e.target === follow && e.t <= t,
         )
       : null);
-  const center = tracked ? project(tracked) : { x: W / 2, y: H / 2 };
+  const center = tracked
+    ? project(tracked)
+    : (target ?? { x: W / 2, y: H / 2 });
   const dx = cap(W / 2 - zoom * center.x, W * (1 - zoom), 0),
     dy = cap(H / 2 - zoom * center.y, H * (1 - zoom), 0);
   c.translate(dx, dy);
@@ -446,8 +450,8 @@ export function draw(
   for (const e of round.events) {
     if (
       e.t > t ||
-      (e.kind !== "arc" && !visible(level, e)) ||
-      (e.dest && !visible(level, e.dest))
+      (e.kind !== "arc" && !visible(level, e, game.map)) ||
+      (e.dest && !visible(level, e.dest, game.map))
     )
       continue;
     if (e.kind === "fire" && confirmed.has(e.by)) continue;
@@ -461,7 +465,7 @@ export function draw(
       e.kind === "smoke" ||
       e.kind === "burn"
     )
-      effect(c, e, t, project, level, timers);
+      effect(c, e, t, project, level, game.map, timers);
   }
   c.restore();
   c.save();
@@ -480,7 +484,7 @@ export function draw(
     );
   const markers: { i: number; p: Box; point: Point; hue: string }[] = [];
   for (const { p, i } of ordered) {
-    if (!p || !visible(level, p)) continue;
+    if (!p || !visible(level, p, game.map)) continue;
     const pt = screen(project(p));
     if (pt.x < 0 || pt.x > W || pt.y < 0 || pt.y > H) continue;
     const d = 2 * r + 2;

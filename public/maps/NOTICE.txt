@@ -1,6 +1,6 @@
 Minimaps by setpos.gg — https://setpos.gg
 Original analytical drawings and calibration: https://github.com/setposgg/cs2-minimaps
 Creative Commons Attribution 4.0 International — https://creativecommons.org/licenses/by/4.0/
-Dark SVG files. FAANG reduces cover contrast at Mirage B and layers observed areas separately at runtime. Other drawings are unchanged.
+Dark SVG files. FAANG reduces cover contrast at Mirage B. Other drawings are unchanged.
 Nuke covers the upper floor only. The drawings simplify cover.
 These assets are excluded from the software's MIT licence.

@@ -29,6 +29,7 @@ import type { Replay } from "./types";
 import { useUI } from "../ui";
 import type { Key } from "../i18n";
 import { nameOf, W, H, visible, type Level } from "./map";
+import type { Terrain } from "./terrain";
 import { useField } from "./Field";
 import {
   heat,
@@ -36,7 +37,7 @@ import {
   defaults,
   median,
   routes,
-  nearest,
+  observedAt,
   sharedSites,
   type Visit,
   type Filter,
@@ -85,7 +86,9 @@ function HeatView({
   pick,
   centers,
   lanes,
+  terrain,
 }: {
+  terrain?: Terrain;
   lanes: string[];
   centers: ReturnType<typeof sharedSites>;
   bg: HTMLCanvasElement;
@@ -98,8 +101,15 @@ function HeatView({
   const { t } = useUI(),
     ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    drawHeat(ref.current!.getContext("2d")!, bg, data, max, centers.get(zone));
-  }, [bg, data, max, zone, centers]);
+    drawHeat(
+      ref.current!.getContext("2d")!,
+      bg,
+      data,
+      max,
+      centers.get(zone),
+      terrain?.zones.get(zone)?.path,
+    );
+  }, [bg, data, max, zone, centers, terrain]);
   return (
     <figure>
       <figcaption>
@@ -116,12 +126,27 @@ function HeatView({
           aria-label={t("heat") + " " + title}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            pick(
-              nearest(centers, {
-                x: ((e.clientX - r.left) / r.width) * W,
-                y: ((e.clientY - r.top) / r.height) * H,
-              }),
-            );
+            const p = {
+              x: ((e.clientX - r.left) / r.width) * W,
+              y: ((e.clientY - r.top) / r.height) * H,
+            };
+            const pen = e.currentTarget.getContext("2d")!;
+            const hits = new Set(observedAt(data.samples, p));
+            for (const [name, shape] of terrain?.zones ?? []) {
+              if (
+                centers.has(name) &&
+                pen.isPointInPath(shape.path, p.x, p.y, "evenodd")
+              )
+                hits.add(name);
+            }
+            if (!hits.size && !terrain) {
+              for (const [name, s] of centers)
+                if (Math.hypot(s.x - p.x, s.y - p.y) <= 36) hits.add(name);
+            }
+            if (hits.size) {
+              const list = [...hits];
+              pick(list[(list.indexOf(zone) + 1) % list.length]);
+            }
           }}
         />
         {!data.peak && <b>{t("noEvents")}</b>}
@@ -180,7 +205,7 @@ export function Heatmaps({
     change((old) => ({ ...old, ...values }));
     pick("");
   }
-  const { bg, project, caption, level } = useField(a, b);
+  const { bg, project, caption, level, terrain } = useField(a, b);
   const views = useMemo(
     () =>
       [a, ...(b ? [b] : [])].map((game) => heat(game, filter, project, level)),
@@ -196,7 +221,7 @@ export function Heatmaps({
           for (const p of frame.players) {
             if (
               !p?.place ||
-              !visible(level, p) ||
+              !visible(level, p, game.map) ||
               ![
                 "Middle",
                 "Mid",
@@ -343,7 +368,7 @@ export function Heatmaps({
             {views.map((data, i) => (
               <HeatView
                 key={i}
-                {...{ bg, data, max, zone, pick, centers, lanes }}
+                {...{ bg, data, max, zone, pick, centers, lanes, terrain }}
                 title={titles[i]}
               />
             ))}
@@ -544,6 +569,15 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
     [zoom, setZoom] = useState(1);
   const ref = useRef<HTMLCanvasElement>(null);
   const current = useRef(position);
+  const camera = useRef({ x: W / 2, y: H / 2 });
+  const drag = useRef<{ x: number; y: number; id: number } | null>(null);
+  const repaint = useRef<(() => void) | null>(null);
+  function magnify(point = { x: W / 2, y: H / 2 }) {
+    drag.current = null;
+    camera.current = point;
+    tags.current.clear();
+    setZoom(zoom > 1 ? 1 : 2);
+  }
   const [economy, showEconomy] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -607,7 +641,9 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
         tags.current,
         zoom,
         field.level,
+        camera.current,
       );
+    repaint.current = paint;
     const render = (now: number) => {
       if (playing)
         current.current = Math.min(
@@ -641,6 +677,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
     });
     watcher.observe(ref.current!);
     return () => {
+      repaint.current = null;
       watcher.disconnect();
       cancelAnimationFrame(frame);
     };
@@ -704,7 +741,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
   const players = interpolate(rd.frames, position);
   const tracked = players[focus];
   const actualFloor: Level =
-    tracked && visible("lower", tracked) ? "lower" : "upper";
+    tracked && visible("lower", tracked, game.map) ? "lower" : "upper";
   const hasFloors = field.level !== "all";
   const other: Level = field.level === "upper" ? "lower" : "upper";
   useEffect(() => {
@@ -714,9 +751,10 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
   const offFloor =
     hasFloors &&
     players.some(Boolean) &&
-    !players.some((p) => p && visible(field.level, p));
+    !players.some((p) => p && visible(field.level, p, game.map));
   const goFloor = (level: Level) => {
     field.setFloor(level);
+    camera.current = { x: W / 2, y: H / 2 };
     follow(-1);
     pair(-1);
     setZoom(1);
@@ -886,6 +924,45 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
             height={H * 2}
             ref={ref}
             aria-label={game.map + " · " + t("film")}
+            title={t("panHint")}
+            className={
+              zoom > 1 ? (focus < 0 ? "pannable" : "tracking") : "zoomable"
+            }
+            onDoubleClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const k = Math.min(r.width / W, r.height / H);
+              const x = (e.clientX - r.left - r.width / 2) / k + W / 2,
+                y = (e.clientY - r.top - r.height / 2) / k + H / 2;
+              if (x >= 0 && x <= W && y >= 0 && y <= H) magnify({ x, y });
+            }}
+            onPointerDown={(e) => {
+              if (zoom === 1 || focus >= 0 || e.button !== 0 || !e.isPrimary)
+                return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+            }}
+            onLostPointerCapture={() => {
+              drag.current = null;
+            }}
+            onPointerMove={(e) => {
+              const last = drag.current;
+              if (!last || last.id !== e.pointerId || zoom === 1 || focus >= 0)
+                return;
+              const { clientWidth: w, clientHeight: h } = e.currentTarget;
+              const k = zoom * Math.min(w / W, h / H);
+              if (!k) return;
+              const limit = (v: number, length: number) => {
+                const pad = length / (2 * zoom);
+                return Math.max(pad, Math.min(length - pad, v));
+              };
+              camera.current = {
+                x: limit(camera.current.x - (e.clientX - last.x) / k, W),
+                y: limit(camera.current.y - (e.clientY - last.y) / k, H),
+              };
+              last.x = e.clientX;
+              last.y = e.clientY;
+              if (!playing) repaint.current?.();
+            }}
           />
           {offFloor && (
             <button className="changeFloor" onClick={() => goFloor(other)}>
@@ -893,6 +970,8 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
               {t(other === "lower" ? "downstairs" : "upper")} →
             </button>
           )}
+        </div>
+        <div className="mapActions">
           <div
             className="mapTag"
             onChangeCapture={(e) => {
@@ -907,10 +986,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
             title={t("zoom")}
             aria-label={t("zoom")}
             aria-pressed={zoom > 1}
-            onClick={() => {
-              tags.current.clear();
-              setZoom(zoom > 1 ? 1 : 1.7);
-            }}
+            onClick={() => magnify()}
           >
             {zoom > 1 ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
           </button>
@@ -1156,7 +1232,7 @@ export default function Viewer({
       {help && (
         <button className="guidePanel" onClick={() => explain(false)}>
           <Clock3 size={18} />
-          {t("guideBody")}
+          {t("guideBody")} {t("panHint")} {t("topoHint")}
         </button>
       )}
       <div hidden={showHeat} className="filmSlot">

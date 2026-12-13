@@ -280,7 +280,7 @@ dialog.wide:has(.viewer) {
 .screen {
   grid-area: radar;
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   min-width: 0;
   background: #0d121b;
 }
@@ -311,18 +311,36 @@ dialog.wide:has(.viewer) {
   object-fit: contain;
   display: block;
 }
+.mapStage .zoomable {
+  cursor: zoom-in;
+}
+.mapStage .pannable {
+  cursor: grab;
+  touch-action: none;
+}
+.mapStage .pannable:active {
+  cursor: grabbing;
+}
+.mapStage .tracking {
+  cursor: zoom-out;
+}
+.mapActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 3px 9px 7px;
+}
+.mapActions .icon {
+  flex: none;
+}
 .magnify {
-  position: absolute;
-  right: 10px;
-  bottom: 9px;
   color: white;
   border: 1px solid #344152;
   background: #141c28;
 }
 .mapTag {
-  position: absolute;
-  left: 13px;
-  bottom: 12px;
+  min-width: 0;
   color: #a5afc0;
   font-size: 11px;
 }
@@ -702,7 +720,7 @@ dialog.wide:has(.viewer) {
     grid-template-rows: auto auto auto;
   }
   .screen {
-    height: min(78dvh, calc(90vw + 54px));
+    height: min(78dvh, calc(90vw + 98px));
   }
   .film .feed,
   .film .people {
@@ -717,7 +735,6 @@ dialog.wide:has(.viewer) {
     max-height: none;
   }
   .mapTag {
-    bottom: 5px;
     font-size: 10px;
   }
   .heatPanel {
@@ -842,12 +859,11 @@ dialog.wide:has(.viewer) {
     max-width: 65px;
     font-size: 10px;
   }
-  .magnify {
-    bottom: 3px;
-    right: 3px;
+  .mapActions {
+    padding: 4px 6px;
   }
   .screen {
-    height: calc(90vw + 44px);
+    height: calc(90vw + 89px);
   }
 }
 @media (max-width: 394px) {
@@ -931,12 +947,8 @@ dialog.wide:has(.viewer) {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.mapTag {
-  max-width: calc(100% - 70px);
-  bottom: 6px;
-  left: 9px;
-}
 .mapTag .fieldNote {
+  margin: 0;
   justify-content: start;
 }
 .mapTag a,
@@ -1343,11 +1355,57 @@ dialog.wide:has(.viewer) {
   .mapTag .fieldNote a {
     max-width: 125px;
   }
-  .mapTag .fieldNote:has(select) > span,
-  .mapTag .fieldNote:has(select) a {
-    display: none;
+  .mapTag .fieldNote select {
+    width: 90px;
+    padding-inline: 4px;
+  }
+  .mapTag .radarStyles button {
+    font-size: 11px;
+    padding-inline: 4px;
   }
 }
+.radarStyles {
+  display: inline-flex;
+  border: 1px solid #334052;
+  border-radius: 7px;
+  padding: 2px;
+  background: #0d141f;
+}
+.radarStyles button {
+  background: transparent;
+  color: #afc0d4;
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+.radarStyles button:hover {
+  color: #fff;
+}
+.radarStyles button[aria-pressed="true"] {
+  background: #2c3b4f;
+  color: #fff;
+}
+.fieldNote .radarSource {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  min-height: 32px;
+  text-decoration: none;
+  padding: 5px 8px;
+  color: #c4d6e9;
+  background: #1c2533;
+  border-radius: 6px;
+}
+.fieldNote .radarSource:hover,
+.fieldNote .swapRadar:hover {
+  background: #314156;
+}
+.fieldNote .terrainName {
+  cursor: help;
+  font-weight: 600;
+}
+
 .byRoute button {
   width: 100%;
   text-align: left;

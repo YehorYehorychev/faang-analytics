@@ -120,7 +120,7 @@ test("private opt-in check against real FACEIT history", async ({
     await page.locator(".swap").click();
     await expect(gamesToCompare.last()).toHaveValue(before);
     for (const w of widths) await fit(page, w);
-    await page.locator(".compareArea .subBtn").click();
+    await page.locator(".compareArea > button.subBtn").click();
     await expect(page.locator(".statLine")).toHaveCount(11);
     await page.locator("nav select").selectOption("uk");
     await expect(gamesToCompare.last()).toHaveValue(before);

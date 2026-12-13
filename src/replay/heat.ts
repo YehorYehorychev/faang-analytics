@@ -56,6 +56,8 @@ export function heat(
   >();
   const grid = new Float32Array(width * height);
   const sites = new Map<string, Site>();
+  // Coarse lookup for clicks on observed events. Keep all co-located callouts.
+  const samples = new Map<number, Set<string>>();
   let count = 0;
   const player = f.player === 10 ? game.me : f.player;
   const group = player >= 0 ? Number(player >= 5) : f.group;
@@ -92,13 +94,13 @@ export function heat(
           lastPlace.set(i, { name: p.place, since: t, prior: from });
         } else from = prev.prior;
       }
-      if (!visible(level, p)) return;
+      if (!visible(level, p, game.map)) return;
       const pt = project(p),
         x = Math.round(pt.x / step),
         y = Math.round(pt.y / step);
       if (x < 0 || x >= width || y < 0 || y >= height) return;
       grid[y * width + x] += weight;
-      if (f.arrows && next && visible(level, next)) {
+      if (f.arrows && next && visible(level, next, game.map)) {
         const q = project(next),
           dx = q.x - pt.x,
           dy = q.y - pt.y,
@@ -128,6 +130,13 @@ export function heat(
         }
       }
       if (!p.place) return;
+      const cell = y * width + x;
+      let names = samples.get(cell);
+      if (!names) {
+        names = new Set();
+        samples.set(cell, names);
+      }
+      names.add(p.place);
       const v = sites.get(p.place) ?? {
         count: 0,
         seconds: 0,
@@ -244,9 +253,38 @@ export function heat(
     arrows.push({ x, y, angle: Math.atan2(v.dy, v.dx) });
     if (arrows.length >= 18) break;
   }
-  return { smooth, grid, count, peak, sites, arrows, group, kind: f.kind };
+  return {
+    smooth,
+    grid,
+    count,
+    peak,
+    sites,
+    samples,
+    arrows,
+    group,
+    kind: f.kind,
+  };
 }
 export type Density = ReturnType<typeof heat>;
+// Prefer the closest recorded cell over a geographic guess. Allow cycling
+// when two observed levels or named volumes project to the same location.
+export function observedAt(samples: Density["samples"], p: Point) {
+  const cx = Math.round(p.x / step),
+    cy = Math.round(p.y / step);
+  let best = 13,
+    found: Set<string> | undefined;
+  for (let y = Math.max(0, cy - 3); y <= Math.min(height - 1, cy + 3); y++)
+    for (let x = Math.max(0, cx - 3); x <= Math.min(width - 1, cx + 3); x++) {
+      const names = samples.get(y * width + x);
+      if (!names) continue;
+      const d = Math.hypot(p.x - x * step, p.y - y * step);
+      if (d < best) {
+        best = d;
+        found = names;
+      }
+    }
+  return found;
+}
 export function routes(first: Visit[]) {
   const grouped = new Map<string, Visit[]>();
   for (const v of first)
@@ -272,18 +310,6 @@ export function sharedSites(views: Density[]) {
     }
   return sites;
 }
-export function nearest(sites: Map<string, Point>, p: Point) {
-  let best = "",
-    distance = Infinity;
-  for (const [name, s] of sites) {
-    const d = Math.hypot(s.x - p.x, s.y - p.y);
-    if (d < distance) {
-      distance = d;
-      best = name;
-    }
-  }
-  return best;
-}
 export const ramp = [
   [28, 103, 241],
   [43, 205, 255],
@@ -305,6 +331,7 @@ export function drawHeat(
   data: Density,
   max: number,
   s?: Point,
+  boundary?: Path2D,
 ) {
   c.drawImage(bg, 0, 0, W, H);
   if (!max && !s) return;
@@ -356,7 +383,19 @@ export function drawHeat(
     c.stroke();
     c.restore();
   }
-  if (s) {
+  if (boundary) {
+    c.save();
+    c.fillStyle = "#ffffff0d";
+    c.fill(boundary, "evenodd");
+    c.lineJoin = "round";
+    c.lineWidth = 6;
+    c.strokeStyle = "#0c121cc4";
+    c.stroke(boundary);
+    c.lineWidth = 2.6;
+    c.strokeStyle = "#fff";
+    c.stroke(boundary);
+    c.restore();
+  } else if (s) {
     const { x, y } = s;
     c.save();
     c.strokeStyle = "#0c121c";

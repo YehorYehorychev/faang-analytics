@@ -5,9 +5,21 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
+import { ExternalLink } from "lucide-react";
 import { useUI } from "../ui";
 import type { Replay } from "./types";
-import { background, calibration, slug, transform, type Level } from "./map";
+import { compile, surveyFor, type Atlas } from "./terrain";
+import {
+  background,
+  calibration,
+  floorCut,
+  maps,
+  radarName,
+  rect,
+  slug,
+  transform,
+  type Level,
+} from "./map";
 const subscribers = new Set<() => void>();
 let version = 0;
 function subscribe(fn: () => void) {
@@ -20,20 +32,63 @@ function notify() {
   version++;
   for (const fn of subscribers) fn();
 }
-const extras = new WeakMap<Replay, Map<Level, ImageBitmap>>();
+const diagrams = new Set<string>();
+const extras = new Map<string, ImageBitmap>();
+const filenames = new Set(
+  Object.keys(maps).flatMap((key) =>
+    floorCut(key) === undefined
+      ? [radarName(key, "all")]
+      : [radarName(key, "upper"), radarName(key, "lower")],
+  ),
+);
+// Bound decoded pixels across maps in one tab, including multi-file imports.
+const pixelBudget = 32 * 1024 * 1024;
+
 export function useField(a: Replay, b?: Replay, initial?: Level) {
   const { t } = useUI();
   const name = slug(a.map),
     meta = calibration(name);
   const [floor, setFloor] = useState<Level>(
-    initial === "lower" ? "lower" : "upper",
+    initial && initial !== "all"
+      ? initial
+      : name === "train"
+        ? "lower"
+        : "upper",
   );
-  const level = name === "nuke" ? floor : "all";
+  const split = floorCut(name);
+  const level = split !== undefined ? floor : "all";
+  const [result, setResult] = useState<{ name: string; atlas?: Atlas }>();
+  useEffect(() => {
+    if (!meta) return;
+    let live = true;
+    surveyFor(name, [meta[0], meta[1], meta[2]], split)
+      .then((atlas) => {
+        if (live) setResult({ name, atlas });
+      })
+      .catch(() => {
+        if (live) setResult({ name });
+      });
+    return () => {
+      live = false;
+    };
+  }, [meta, name, split]);
+  const pending = !!meta && result?.name !== name;
+  const survey = result?.name === name ? result.atlas?.[level] : undefined;
+  const terrain = useMemo(
+    () => (survey ? compile(survey, rect(name, level)) : undefined),
+    [name, level, survey],
+  );
   const [loaded, setLoaded] = useState<{
     name: string;
     img: HTMLImageElement;
   }>();
   const [failed, setFailed] = useState(false);
+  const [wrongName, setWrongName] = useState(false);
+  const filename = radarName(name, level);
+  useEffect(() => {
+    setFailed(false);
+    setWrongName(false);
+  }, [filename]);
   useSyncExternalStore(subscribe, () => version);
   const ref = useRef<HTMLInputElement>(null);
   const bundled = meta?.[3] && level !== "lower";
@@ -49,66 +104,106 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
       live = false;
     };
   }, [name, bundled]);
-  const local = extras.get(a)?.get(level) ?? (b && extras.get(b)?.get(level));
+  const local = extras.get(filename);
+  const diagram = bundled && loaded?.name === name ? loaded.img : undefined;
   const image =
-    local ?? (bundled && loaded?.name === name ? loaded.img : undefined);
+    local ??
+    (!pending && (!terrain || diagrams.has(name)) ? diagram : undefined);
+  const project = useMemo(
+    () => transform(b ? [a, b] : [a], level),
+    [a, b, level],
+  );
   const field = useMemo(() => {
-    const games = b ? [a, b] : [a],
-      project = transform(games, level);
-    return { bg: background(games, project, level, image), project };
-  }, [a, b, level, image]);
-  async function choose(file: File) {
+    return {
+      bg: background(b ? [a, b] : [a], project, level, image, terrain, pending),
+      project,
+      terrain,
+    };
+  }, [a, b, level, image, project, terrain, pending]);
+  async function decode(file: File) {
+    if (file.size > 10 * 1024 * 1024) throw Error();
+    const data = new DataView(await file.slice(0, 32).arrayBuffer());
+    const png =
+      data.getUint32(0) === 0x89504e47 && data.getUint32(4) === 0x0d0a1a0a;
+    const webp =
+      data.getUint32(0) === 0x52494646 && data.getUint32(8) === 0x57454250;
+    if (!png && !webp) throw Error();
+    if (
+      png &&
+      (data.getUint32(16) !== data.getUint32(20) || data.getUint32(16) > 4096)
+    )
+      throw Error();
+    if (webp) {
+      const fmt = data.getUint32(12);
+      const bits = data.getUint32(21, true);
+      const [w, h] =
+        fmt === 0x56503858
+          ? [
+              data.getUint32(24, true) & 0xffffff,
+              data.getUint32(27, true) & 0xffffff,
+            ]
+          : fmt === 0x5650384c
+            ? [bits & 16383, (bits >>> 14) & 16383]
+            : fmt === 0x56503820
+              ? [
+                  (data.getUint16(26, true) & 16383) - 1,
+                  (data.getUint16(28, true) & 16383) - 1,
+                ]
+              : [-1, -2];
+      if (w !== h || w < 511 || w >= 4096) throw Error();
+    }
+    const bmp = await createImageBitmap(file);
+    if (bmp.width !== bmp.height || bmp.width < 512 || bmp.width > 4096) {
+      bmp.close();
+      throw Error();
+    }
+    return bmp;
+  }
+  async function choose(files: File[]) {
+    if (!files.length) return;
+    setWrongName(false);
+    setFailed(false);
+    const selection = new Map<string, File>();
+    for (const file of files) {
+      const key = file.name.toLowerCase().replace(/ \(\d+\)(?=\.png$)/, "");
+      if (filenames.has(key)) selection.set(key, file);
+      else if (files.length === 1 && !/^(cs|de)_.*\.png$/.test(key))
+        selection.set(filename, file);
+    }
+    if (!selection.has(filename)) {
+      setWrongName(true);
+      return;
+    }
+    const added = new Map<string, ImageBitmap>();
+    const size = (img: ImageBitmap) => img.width * img.height;
     try {
-      if (file.size > 10 * 1024 * 1024) throw Error();
-      const data = new DataView(await file.slice(0, 32).arrayBuffer());
-      const png =
-        data.getUint32(0) === 0x89504e47 && data.getUint32(4) === 0x0d0a1a0a;
-      const webp =
-        data.getUint32(0) === 0x52494646 && data.getUint32(8) === 0x57454250;
-      if (!png && !webp) throw Error();
-      if (
-        png &&
-        (data.getUint32(16) !== data.getUint32(20) || data.getUint32(16) > 4096)
-      )
-        throw Error();
-      if (webp) {
-        const fmt = data.getUint32(12);
-        const bits = data.getUint32(21, true);
-        const [w, h] =
-          fmt === 0x56503858
-            ? [
-                data.getUint32(24, true) & 0xffffff,
-                data.getUint32(27, true) & 0xffffff,
-              ]
-            : fmt === 0x5650384c
-              ? [bits & 16383, (bits >>> 14) & 16383]
-              : fmt === 0x56503820
-                ? [
-                    (data.getUint16(26, true) & 16383) - 1,
-                    (data.getUint16(28, true) & 16383) - 1,
-                  ]
-                : [-1, -2];
-        if (w !== h || w < 511 || w >= 4096) throw Error();
+      let total = 0;
+      for (const [key, file] of selection) {
+        const bitmap = await decode(file);
+        added.set(key, bitmap);
+        total += size(bitmap);
+        if (total > pixelBudget) throw Error();
       }
-      const bmp = await createImageBitmap(file);
-      if (bmp.width !== bmp.height || bmp.width < 512 || bmp.width > 4096) {
-        bmp.close();
-        throw Error();
+      for (const [key, img] of extras) if (!added.has(key)) total += size(img);
+      if (total > pixelBudget) throw Error();
+      for (const [key, img] of added) {
+        extras.get(key)?.close();
+        extras.set(key, img);
       }
-      for (const game of b ? [a, b] : [a]) {
-        const assets = extras.get(game) ?? new Map<Level, ImageBitmap>();
-        assets.set(level, bmp);
-        extras.set(game, assets);
-      }
-      setFailed(false);
       notify();
     } catch {
+      for (const img of added.values()) img.close();
       setFailed(true);
     }
   }
   const caption = (
-    <div className="fieldNote">
-      {name === "nuke" && (
+    <div
+      className="fieldNote"
+      data-background={
+        local ? "local" : image ? "diagram" : terrain ? "terrain" : "fallback"
+      }
+    >
+      {split !== undefined && (
         <select
           value={level}
           aria-label={t("floor")}
@@ -121,6 +216,37 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
           <option value="lower">{t("downstairs")}</option>
         </select>
       )}
+      {!local &&
+        terrain &&
+        (diagram ? (
+          <div className="radarStyles" role="group" aria-label={t("mapStyle")}>
+            <button
+              type="button"
+              aria-pressed={!image}
+              title={t("topoHint")}
+              onClick={() => {
+                diagrams.delete(name);
+                notify();
+              }}
+            >
+              {t("topo")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={!!image}
+              onClick={() => {
+                diagrams.add(name);
+                notify();
+              }}
+            >
+              {t("diagram")}
+            </button>
+          </div>
+        ) : (
+          <span className="terrainName" title={t("topoHint")}>
+            {t("topo")}
+          </span>
+        ))}
       {local ? (
         <span>{t("localRadar")}</span>
       ) : image ? (
@@ -131,27 +257,47 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
         >
           Minimaps by setpos.gg
         </a>
-      ) : (
+      ) : pending ? (
+        <span role="status" className="loadingMap">
+          {t("mapStyle")}…
+        </span>
+      ) : !terrain ? (
         <span>{t("approx")}</span>
-      )}
+      ) : null}
       {meta && (
         <>
+          {!local && (
+            <a
+              className="radarSource"
+              href={
+                "https://github.com/akiver/cs-demo-manager/blob/main/static/images/maps/cs2/radars/" +
+                filename
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              title={t("radarSource") + " · " + filename}
+              aria-label={t("radarSource") + " · " + filename}
+            >
+              PNG <ExternalLink size={12} />
+            </a>
+          )}
           <input
+            multiple
             hidden
             type="file"
             ref={ref}
             accept="image/png,image/webp"
             onChange={(e) => {
-              const file = e.currentTarget.files?.[0];
-              if (file) void choose(file);
+              void choose(Array.from(e.currentTarget.files ?? []));
               e.currentTarget.value = "";
             }}
           />
           {local ? (
             <button
               onClick={() => {
-                extras.get(a)?.delete(level);
-                if (b) extras.get(b)?.delete(level);
+                extras.get(filename)?.close();
+                extras.delete(filename);
+                setWrongName(false);
                 setFailed(false);
                 notify();
               }}
@@ -163,11 +309,16 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
               className="swapRadar"
               aria-label={t("radarFile")}
               onClick={() => ref.current?.click()}
-              title={t("radarFile") + " · " + t("radarFormat")}
+              title={t("radarBatch") + " · " + t("radarFormat")}
             >
               <span aria-hidden="true">＋</span>
               <span>{t("radarFile")}</span>
             </button>
+          )}
+          {wrongName && (
+            <span role="alert">
+              {t("radarWrong")} · {filename}
+            </span>
           )}
           {failed && <span role="alert">{t("radarFormat")}</span>}
         </>

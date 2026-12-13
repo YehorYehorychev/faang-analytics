@@ -1,3 +1,4 @@
+import { paintTerrain, type Terrain } from "./terrain";
 import type { Point, Replay } from "./types";
 export const W = 1000,
   H = 900;
@@ -27,30 +28,62 @@ export function slug(map: string) {
     .replace(/ /g, "");
   return key === "cbble" ? "cobblestone" : key === "dustii" ? "dust2" : key;
 }
+export function radarName(map: string, level: Level) {
+  const name = slug(map);
+  const base =
+    name === "office" || name === "italy"
+      ? "cs_" + name
+      : "de_" + (name === "cobblestone" ? "cbble" : name);
+  return base + (level === "lower" ? "_lower" : "") + ".png";
+}
 export const calibration = (map: string) =>
   Object.hasOwn(maps, slug(map)) ? maps[slug(map)] : undefined;
 export type Level = "all" | "upper" | "lower";
-export function visible(level: Level, p: { z?: number }) {
+const levels: Record<string, number> = {
+  nuke: -495,
+  train: -50,
+  vertigo: 11700,
+};
+export function floorCut(map: string) {
+  const name = slug(map);
+  return Object.hasOwn(levels, name) ? levels[name] : undefined;
+}
+export function visible(level: Level, p: { z?: number }, map = "nuke") {
+  if (level === "all") return true;
+  const split = floorCut(map);
   return (
-    level === "all" ||
-    (p.z != null && Number.isFinite(p.z) && p.z < -495 === (level === "lower"))
+    split !== undefined &&
+    p.z != null &&
+    Number.isFinite(p.z) &&
+    p.z < split === (level === "lower")
   );
 }
-function rect(map: string, level: Level) {
-  // Same crop in replay and comparison. Recenter Nuke's compact lower floor.
-  const key = slug(map);
-  const [size, cx, cy] =
-    key === "nuke"
-      ? level === "lower"
-        ? [1664, 618, 548]
-        : [1376, 536, 520]
-      : key === "mirage"
-        ? [1072, 512, 512]
-        : key === "ancient"
-          ? [965, 512, 500]
-          : key === "cache"
-            ? [975, 490, 512]
-            : [H, 512, 512];
+// Replay, local radar, heatmaps and hit testing share this exact crop.
+const crops: Record<string, [number, number, number]> = {
+  mirage: [1160, 512, 512],
+  ancient: [965, 512, 500],
+  cache: [975, 490, 512],
+  inferno: [988, 522, 510],
+  nuke: [1060, 530, 523],
+  vertigo: [1190, 475, 495],
+  train: [1390, 520, 578],
+  overpass: [872, 550, 518],
+  dust2: [895, 515, 514],
+  italy: [862, 530, 512],
+  cobblestone: [882, 489, 495],
+  anubis: [910, 518, 506],
+};
+const lowerCrops: Record<string, [number, number, number]> = {
+  nuke: [1810, 613, 548],
+  vertigo: [1690, 410, 610],
+  train: [970, 517, 510],
+};
+export function rect(map: string, level: Level) {
+  const key = slug(map),
+    config = level === "lower" ? lowerCrops : crops;
+  const [size, cx, cy] = Object.hasOwn(config, key)
+    ? config[key]
+    : [H, 512, 512];
   return {
     size,
     left: W / 2 - (cx * size) / 1024,
@@ -104,7 +137,6 @@ function observed(
   games: Replay[],
   project: Project,
   level: Level,
-  underlay: boolean,
 ) {
   const res = 2,
     width = W / res,
@@ -113,14 +145,12 @@ function observed(
   const distance = new Uint16Array(mask.length).fill(65535);
   const names = [""];
   const ids = new Map<string, number>();
-  const range = underlay ? 3 : level === "lower" ? 6 : 4;
+  const range = level === "lower" ? 6 : 4;
   for (const game of games)
     for (const rd of game.rounds)
       for (const frame of rd.frames)
         for (const p of frame.players) {
-          if (!p || !visible(level, p)) continue;
-          if (underlay && p.place !== "Underpass" && p.place !== "PalaceAlley")
-            continue;
+          if (!p || !visible(level, p, game.map)) continue;
           const q = project(p),
             x = Math.floor(q.x / res),
             y = Math.floor(q.y / res);
@@ -156,7 +186,7 @@ function observed(
               }
             }
         }
-  if (!underlay) {
+  {
     // Where callouts meet, remove one-sample label changes from the schematic.
     // The raw positions and analytics always keep the recorded callout.
     const source = mask.slice(),
@@ -191,13 +221,7 @@ function observed(
       : zone.endsWith("Spawn")
         ? [55, 67, 80]
         : [43, 53, 65];
-    const color = underlay
-      ? [49, 58, 70]
-      : edge
-        ? [116, 129, 141]
-        : boundary
-          ? [54, 65, 79]
-          : tint;
+    const color = edge ? [116, 129, 141] : boundary ? [54, 65, 79] : tint;
     pixels.data.set([...color, 255], 4 * i);
   }
   ctx.putImageData(pixels, 0, 0);
@@ -214,7 +238,7 @@ function zones(
     for (const rd of game.rounds)
       for (const f of rd.frames)
         for (const p of f.players)
-          if (p?.place && visible(level, p)) {
+          if (p?.place && visible(level, p, game.map)) {
             const { x, y } = project(p),
               v = labels.get(p.place) ?? { x: 0, y: 0, n: 0 };
             v.x += x;
@@ -241,6 +265,8 @@ export function background(
   project: Project,
   level: Level,
   image?: CanvasImageSource,
+  terrain?: Terrain,
+  pending = false,
 ) {
   const el = document.createElement("canvas");
   el.width = W * 2;
@@ -251,11 +277,18 @@ export function background(
   c.fillRect(0, 0, W, H);
   if (image) {
     const { left, top, size } = rect(games[0].map, level);
-    if (slug(games[0].map) === "mirage" && image instanceof HTMLImageElement)
-      observed(c, games, project, level, true);
+    c.imageSmoothingQuality = "high";
     c.drawImage(image, left, top, size, size);
-  } else {
-    observed(c, games, project, level, false);
+  } else if (terrain) {
+    const markers: Partial<Record<"A" | "B", Point>> = {};
+    for (const id of ["A", "B"] as const) {
+      const center = games[0].centers?.[id];
+      if (center && visible(level, center, games[0].map))
+        markers[id] = project(center);
+    }
+    paintTerrain(c, terrain, markers);
+  } else if (!pending) {
+    observed(c, games, project, level);
     zones(c, games, project, level);
   }
   return el;

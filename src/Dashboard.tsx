@@ -243,6 +243,86 @@ function useDemo(save: (demo: Replay | null) => void, start = false) {
   }
   return { watch, setWatch, progress, cancel, read, error };
 }
+function DemoSource({
+  row,
+  read,
+  compact = false,
+}: {
+  row: Match;
+  read: (file: File) => void;
+  compact?: boolean;
+}) {
+  const { t } = useUI();
+  const input = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [multiple, setMultiple] = useState(false);
+  const expired = !!row.time && Date.now() / 1000 - row.time > 30 * 86400;
+  function open(files: FileList | null) {
+    if (!files?.length) return;
+    setMultiple(files.length > 1);
+    if (files.length === 1) read(files[0]);
+  }
+  return (
+    <div
+      className={compact ? "demoSource compact" : "demoSource fileRow"}
+      data-dragging={dragging}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!(
+          e.relatedTarget instanceof Node &&
+          e.currentTarget.contains(e.relatedTarget)
+        ))
+          setDragging(false);
+      }}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        open(e.dataTransfer.files);
+      }}
+    >
+      <input
+        hidden
+        ref={input}
+        type="file"
+        accept=".dem,.zst,.gz,.zip"
+        onChange={(e) => {
+          open(e.currentTarget.files);
+          e.currentTarget.value = "";
+        }}
+      />
+      <div className="demoActions">
+        <a
+          className="subBtn demoRoom"
+          href={url(row)}
+          rel="noopener noreferrer"
+          target="_blank"
+          title={t("room") + " · " + row.map + " · " + score(row)}
+        >
+          {t("demoRoom")} <ExternalLink size={15} />
+        </a>
+        <button
+          className={compact ? "bringFile" : "primary"}
+          onClick={() => input.current?.click()}
+        >
+          <FileVideo size={17} />
+          {t("importDemo")}
+        </button>
+      </div>
+      <small>{t(expired ? "oldDemo" : "demoSteps")}</small>
+      {!compact && (
+        <small className="formats">
+          {t("scopeLocal")} · .dem · .zst · .gz · .zip
+        </small>
+      )}
+      {multiple && <small role="alert">{t("oneDemo")}</small>}
+    </div>
+  );
+}
 function Scoreboard({
   initial,
   row,
@@ -267,7 +347,6 @@ function Scoreboard({
   const b = rounds[index];
   const expected = boards[0]?.local;
   const demo = useDemo(save, !!initial);
-  const input = useRef<HTMLInputElement>(null);
   const mine = (players: Member[]) => players.some((m) => m.id === id);
   const teams = (b?.teams.slice() ?? []).sort(
     (a, b) => Number(mine(b.players)) - Number(mine(a.players)),
@@ -336,37 +415,19 @@ function Scoreboard({
       {pending}
       {me && expected?.owner === id && (
         <>
-          <div className="fileRow">
-            <input
-              hidden
-              ref={input}
-              type="file"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) demo.read(file, expected);
-                e.target.value = "";
-              }}
-            />
-            {cached ? (
+          {cached ? (
+            <div className="fileRow">
               <button className="primary" onClick={() => demo.setWatch(true)}>
                 <Play size={16} />
                 {t("film")}
               </button>
-            ) : (
-              <button
-                className="primary"
-                onClick={() => input.current?.click()}
-              >
-                <FileVideo size={17} />
-                {t("importDemo")}
-              </button>
-            )}
-            <small>
-              {t("scopeLocal")}
-              <br />
-              .dem · .zst · .gz · .zip
-            </small>
-          </div>
+              <small>
+                {t("fileReady")} · {t("scopeLocal")}
+              </small>
+            </div>
+          ) : (
+            <DemoSource row={row} read={(file) => demo.read(file, expected)} />
+          )}
           {demo.error && (
             <div className="error" role="alert">
               {t(demo.error)}
@@ -429,7 +490,7 @@ function Scoreboard({
       ))}
       {expected?.owner !== id && <ReplayNote />}
       <div className="actions">
-        <Room row={row} />
+        {(!me || expected?.owner !== id || cached) && <Room row={row} />}
         {compare && (
           <button className="primary" onClick={compare}>
             {t("select")}
@@ -493,27 +554,17 @@ function PairInput({
   const { t } = useUI();
   const { boards, pending } = useBoards([match]);
   const demo = useDemo((game) => save(game, match.id, other.id));
-  const input = useRef<HTMLInputElement>(null);
   const local = boards[0]?.local;
   if (pending) return <div className="pairPending">{pending}</div>;
   if (!local || local.owner !== id) return <small>{t("notOwn")}</small>;
   return (
     <>
-      <input
-        ref={input}
-        type="file"
-        hidden
-        onChange={(e) => {
-          const f = e.currentTarget.files?.[0];
-          if (f) demo.read(f, local);
-          e.currentTarget.value = "";
-        }}
-      />
       {demo.progress === null ? (
-        <button className="bringFile" onClick={() => input.current?.click()}>
-          <FileVideo size={16} />
-          {t("importDemo")}
-        </button>
+        <DemoSource
+          compact
+          row={match}
+          read={(file) => demo.read(file, local)}
+        />
       ) : (
         <button className="bringFile" onClick={demo.cancel}>
           <LoaderCircle size={15} className="spin" />

@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { basename } from "node:path";
+import { calibration, radarName, slug } from "../../src/replay/map";
 
 test("local CS2 replay stays on device and matches the selected scoreboard", async ({
   page,
@@ -23,11 +24,24 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   await page.locator(".game").nth(index).click();
   const upload = page.locator("input[type=file]");
   await expect(upload).toHaveCount(1);
+  const room = page.locator(".fileRow .demoRoom");
+  await expect(room).toHaveAttribute(
+    "href",
+    "https://www.faceit.com/en/cs2/room/" + match,
+  );
+  await expect(room).toHaveAttribute("target", "_blank");
+  await expect(room).toHaveAttribute("rel", "noopener noreferrer");
   const invalid = Buffer.from("not a CS2 demo file");
-  await upload.setInputFiles({
-    name: "dummy.dem.zst",
-    mimeType: "application/octet-stream",
-    buffer: invalid,
+  await page.locator(".demoSource").evaluate((el) => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(["not a CS2 demo file"], "dummy.dem.zst"));
+    el.dispatchEvent(
+      new DragEvent("drop", {
+        bubbles: true,
+        cancelable: true,
+        dataTransfer: transfer,
+      }),
+    );
   });
   await expect(page.locator("dialog [role=alert]")).toBeVisible();
   let network = 0;
@@ -46,6 +60,37 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   );
   await expect(page.locator(".roundMenu option")).toHaveCount(rounds);
   await expect(page.locator(".people button")).toHaveCount(10);
+  const map = slug(data.matches[index].map);
+  const notes = page.locator(".film .fieldNote");
+  if (calibration(map)) {
+    await expect(notes).toHaveAttribute("data-background", "terrain");
+    const lower =
+      (await notes.locator("select").count()) &&
+      (await notes.locator("select").inputValue()) === "lower";
+    const filename = radarName(map, lower ? "lower" : "upper");
+    await expect(notes.locator(".radarSource")).toHaveAttribute(
+      "href",
+      "https://github.com/akiver/cs-demo-manager/blob/main/static/images/maps/cs2/radars/" +
+        filename,
+    );
+    if (calibration(map)?.[3] && !lower) {
+      const choices = notes.locator(".radarStyles button");
+      await expect(choices).toHaveCount(2);
+      await choices.last().click();
+      await expect(notes).toHaveAttribute("data-background", "diagram");
+      await choices.first().click();
+      await expect(notes).toHaveAttribute("data-background", "terrain");
+    }
+  }
+  const canvas = page.locator(".film canvas");
+  await canvas.dblclick();
+  await expect(page.locator(".magnify")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await expect(canvas).toHaveClass("pannable");
+  await page.locator(".magnify").click();
+  await expect(canvas).toHaveClass("zoomable");
   const radarFile = page.locator(".film .fieldNote input[type=file]");
   if (await radarFile.count()) {
     await radarFile.setInputFiles({
@@ -59,14 +104,23 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
       canvas.width = canvas.height = 512;
       return canvas.toDataURL("image/png").split(",")[1];
     });
-    await radarFile.setInputFiles({
-      name: "blank.png",
+    const blank = {
       mimeType: "image/png",
       buffer: Buffer.from(image, "base64"),
-    });
+    };
+    const wrong = map === "nuke" ? "de_mirage.png" : "de_nuke_lower.png";
+    await radarFile.setInputFiles({ name: wrong, ...blank });
+    await expect(notes.locator("[role=alert]")).toContainText(".png");
+    await expect(notes).toHaveAttribute("data-background", "terrain");
+    const name = await notes.locator(".radarSource").getAttribute("href");
+    await radarFile.setInputFiles([
+      { name: name!.split("/").at(-1)!, ...blank },
+      { name: wrong, ...blank },
+    ]);
     await expect(page.locator(".film .fieldNote .swapRadar")).toHaveCount(0);
     await page.locator(".film .fieldNote button").click();
     await expect(page.locator(".film .swapRadar")).toBeVisible();
+    await expect(notes).toHaveAttribute("data-background", "terrain");
   }
   await page.locator(".economyBtn").click();
   await expect(page.locator(".ecoTeams .ecoLine b")).toHaveCount(10);
@@ -153,6 +207,23 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   const res = page.waitForResponse((r) => r.url().endsWith("/api/faceit"));
   await page.locator("input").press("Enter");
   const data = await (await res).json();
+  await page.locator(".tabs button").last().click();
+  const selectors = page.locator(".versus select");
+  const links = page.locator(".pairFiles .demoRoom");
+  for (let i = 0; i < 2; i++) {
+    const id = await selectors.nth(i).inputValue();
+    await expect(links.nth(i)).toHaveAttribute(
+      "href",
+      "https://www.faceit.com/en/cs2/room/" + id,
+    );
+  }
+  const left = await selectors.first().inputValue();
+  await page.locator(".swap").click();
+  await expect(links.last()).toHaveAttribute(
+    "href",
+    "https://www.faceit.com/en/cs2/room/" + left,
+  );
+  await page.locator(".tabs button").first().click();
   for (const file of [loss!, win!]) {
     const index = data.matches.findIndex((m: { id: string }) =>
       basename(file).startsWith(m.id),
@@ -167,6 +238,13 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   await page.locator(".tabs button").last().click();
   const pair = page.locator(".paired");
   await expect(pair.locator("canvas")).toHaveCount(2);
+  const pick = pair.locator(".zoneReview select").first();
+  const previous = await pick.inputValue();
+  await pair
+    .locator("canvas")
+    .first()
+    .click({ position: { x: 3, y: 3 } });
+  await expect(pick).toHaveValue(previous);
   await pair.locator(".choices select").first().selectOption("2");
   const teams = pair.locator(".teamLens button");
   await teams.nth(1).click();

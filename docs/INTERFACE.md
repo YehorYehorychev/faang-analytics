@@ -17,6 +17,10 @@
 | FACEIT profile link or nickname | Ссылка на профиль FACEIT или ник | Посилання на профіль FACEIT або нік |
 | View matches | Показать матчи | Показати матчі |
 | Sign in with FACEIT | Войти через FACEIT | Увійти через FACEIT |
+| Demo on FACEIT | Демка на FACEIT | Запис на FACEIT |
+| Open file | Открыть файл | Відкрити файл |
+| Terrain | Рельеф | Рельєф |
+| Diagram | Схема | Схема |
 | Watch in FAANG | Смотреть в FAANG | Дивитися у FAANG |
 | Match history | История матчей | Історія матчів |
 | All · Wins · Losses | Все · Победы · Поражения | Усі · Перемоги · Поразки |

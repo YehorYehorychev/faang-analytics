@@ -18,6 +18,7 @@ export function interpolate(frames: Frame[], t: number) {
       ...p,
       x: p.x + (q.x - p.x) * k,
       y: p.y + (q.y - p.y) * k,
+      z: p.z != null && q.z != null ? p.z + (q.z - p.z) * k : p.z,
       hp: p.hp,
       yaw: p.yaw + (((q.yaw - p.yaw + 540) % 360) - 180) * k,
     };

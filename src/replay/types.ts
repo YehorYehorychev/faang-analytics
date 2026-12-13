@@ -73,6 +73,7 @@ export type Round = {
   duration: number;
 };
 export type Replay = {
+  centers?: Partial<Record<"A" | "B", Point>>;
   rounds: Round[];
   names: string[];
   map: string;

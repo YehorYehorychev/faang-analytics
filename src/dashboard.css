@@ -795,6 +795,78 @@ th:nth-child(2) {
   padding: 12px;
   margin: 12px 0 16px;
 }
+.demoSource {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 7px 14px;
+  align-items: center;
+  padding: 13px;
+  border-radius: 10px;
+  container-type: inline-size;
+}
+.demoSource[data-dragging="true"] {
+  outline: 2px dashed #ff7579;
+  outline-offset: -3px;
+  background: #331c23;
+}
+.demoSource small {
+  grid-column: 1/-1;
+  line-height: 1.4;
+  color: #c3c9d4;
+}
+.demoSource .formats {
+  color: #abb4c3;
+  font-size: 11px;
+}
+.demoActions {
+  display: flex;
+  align-items: stretch;
+  gap: 9px;
+  flex-wrap: wrap;
+  grid-column: 1/-1;
+}
+.demoActions .demoRoom {
+  color: #eef1fa;
+  min-height: 42px;
+  background: #21242d;
+  border-color: #404552;
+}
+.demoActions .demoRoom:hover {
+  background: #313642;
+  border-color: #686e7e;
+}
+.demoSource.compact {
+  padding: 2px 6px;
+  gap: 10px;
+}
+.demoActions .bringFile {
+  margin: 0;
+  justify-content: center;
+}
+@container (max-width: 395px) {
+  .demoActions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .demoActions .demoRoom,
+  .demoActions button {
+    width: 100%;
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+}
+@container (min-width: 396px) {
+  .compact .demoActions {
+    justify-content: center;
+  }
+}
+.actions:has(> button:only-child) {
+  justify-content: flex-end;
+}
+.actions:empty {
+  display: none;
+}
 .fileRow .primary {
   gap: 9px;
   min-height: 42px;

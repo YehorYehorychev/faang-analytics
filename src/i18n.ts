@@ -44,6 +44,29 @@ const copy = {
   upper: ["Upper", "Верхний", "Верхній"],
   downstairs: ["Lower", "Нижний", "Нижній"],
   localRadar: ["Local radar", "Локальный радар", "Локальний радар"],
+  mapStyle: ["Map background", "Фон карты", "Тло мапи"],
+  topo: ["Terrain", "Рельеф", "Рельєф"],
+  diagram: ["Diagram", "Схема", "Схема"],
+  topoHint: [
+    "Approximate terrain from Awpy. Lighter areas are higher. Hatching marks overlapping paths. Letters mark site centers where available. Shading covers the full callout.",
+    "Приблизительный рельеф по данным Awpy. Чем светлее, тем выше. Штриховка отмечает проходы друг над другом. Буквы показывают центры A и B из демки, если они доступны. Заливка включает подходы.",
+    "Приблизний рельєф за даними Awpy. Що світліше, то вище. Штрихування позначає проходи один над одним. Літери показують центри A та B із запису, якщо вони доступні. Заливка охоплює підходи.",
+  ],
+  radarSource: [
+    "View this floor in CS Demo Manager on GitHub",
+    "Посмотреть радар этажа в CS Demo Manager на GitHub",
+    "Переглянути радар поверху в CS Demo Manager на GitHub",
+  ],
+  radarBatch: [
+    "Add one radar or select several named PNGs. Applies across matches in this tab.",
+    "Добавь один радар или выбери несколько PNG с названиями карт. Выбор действует для всех матчей во вкладке.",
+    "Додай один радар або вибери кілька PNG з назвами мап. Вибір діє для всіх матчів у вкладці.",
+  ],
+  radarWrong: [
+    "For multiple files, use the corresponding map and floor names. Expected file",
+    "Для набора нужны имена карт и этажей. Ожидаемый файл",
+    "Для набору потрібні назви мап і поверхів. Очікуваний файл",
+  ],
   radarFile: ["Add radar", "Добавить радар", "Додати радар"],
   radarFormat: [
     "Square uncropped PNG or WebP, 512–4096 px, up to 10 MB",
@@ -89,6 +112,11 @@ const copy = {
     "Выйти из полноэкранного режима",
     "Вийти з повноекранного режиму",
   ],
+  panHint: [
+    "Double-click to zoom. Drag the enlarged map when no player is selected.",
+    "Двойной клик меняет масштаб. Без слежения за игроком увеличенную карту можно перетаскивать.",
+    "Подвійний клік змінює масштаб. Якщо гравця не вибрано, збільшену мапу можна перетягувати.",
+  ],
   zoom: ["Zoom", "Масштаб", "Масштаб"],
   timeline: ["Round events", "События раунда", "Події раунду"],
   feed: ["Kill feed", "Лента убийств", "Стрічка вбивств"],
@@ -99,9 +127,9 @@ const copy = {
   ],
   guide: ["Replay guide", "Как читать повтор", "Як читати повтор"],
   guideBody: [
-    "Space to play or pause, ← / → to seek 5 seconds. Use , and . to step by 1/16 s. Choose a player and zoom to follow them. Short streaks indicate recorded shot directions. A bright line marks a damage event. Times on smoke and fire appear only when an end was recorded. Smoke uses an estimated footprint when available. Effect boundaries are illustrative. Nuke has a floor selector.",
-    "Пробел — пауза и запуск. Стрелки ← / → — перемотка на 5 секунд. Клавиши , и . двигают время на 1/16 с. Выбери игрока и увеличь масштаб для слежения. Короткие штрихи показывают направление выстрела, яркая линия — зарегистрированный урон. Таймер дыма и огня появляется, если записан конец эффекта. Для дыма по возможности показана оценка формы облака. Контуры эффектов условные. У Nuke можно менять этаж.",
-    "Пробіл — пауза й відтворення. Стрілки ← / → — перемотування на 5 секунд. Клавіші , і . змінюють час на 1/16 с. Вибери гравця та збільш масштаб для стеження. Короткі штрихи показують напрямок пострілу, яскрава лінія — зафіксовану шкоду. Таймер диму й вогню з’являється, якщо записано кінець ефекту. Для диму за можливості показано оцінку форми хмари. Контури ефектів умовні. На Nuke можна змінювати поверх.",
+    "Space to play or pause, ← / → to seek 5 seconds. Use , and . to step by 1/16 s. Choose a player and zoom to follow them. Short streaks indicate recorded shot directions. A bright line marks a damage event. Times on smoke and fire appear only when an end was recorded. Smoke uses an estimated footprint when available. Effect boundaries are illustrative. Switch floors on Nuke, Train and Vertigo.",
+    "Пробел — пауза и запуск. Стрелки ← / → — перемотка на 5 секунд. Клавиши , и . двигают время на 1/16 с. Выбери игрока и увеличь масштаб для слежения. Короткие штрихи показывают направление выстрела, яркая линия — зарегистрированный урон. Таймер дыма и огня появляется, если записан конец эффекта. Для дыма по возможности показана оценка формы облака. Контуры эффектов условные. На Nuke, Train и Vertigo можно менять этаж.",
+    "Пробіл — пауза й відтворення. Стрілки ← / → — перемотування на 5 секунд. Клавіші , і . змінюють час на 1/16 с. Вибери гравця та збільш масштаб для стеження. Короткі штрихи показують напрямок пострілу, яскрава лінія — зафіксовану шкоду. Таймер диму й вогню з’являється, якщо записано кінець ефекту. Для диму за можливості показано оцінку форми хмари. Контури ефектів умовні. На Nuke, Train і Vertigo можна змінювати поверх.",
   ],
   cool: ["Low", "Реже", "Рідше"],
   hot: ["High", "Чаще", "Частіше"],
@@ -123,9 +151,9 @@ const copy = {
   ],
   zone: ["Map area", "Зона карты", "Зона мапи"],
   chooseZone: [
-    "Select a zone on the map to review the rounds.",
-    "Нажми на зону карты, чтобы увидеть раунды.",
-    "Натисни зону мапи, щоб переглянути раунди.",
+    "Click a zone for rounds. Click again to cycle through overlapping areas.",
+    "Нажми на зону для разбора раундов. Повторный клик переключает зоны в местах пересечения.",
+    "Натисни зону для перегляду раундів. Повторний клік перемикає зони, що перетинаються.",
   ],
   deltaZone: [
     "Largest difference in share of rounds",
@@ -368,7 +396,23 @@ const copy = {
     "В локальном профиле открой завершённый матч и выбери свою демку CS2. Автоматическая загрузка приостановлена.",
     "У локальному профілі відкрий завершений матч і вибери свій запис CS2. Автоматичне завантаження призупинено.",
   ],
-  importDemo: ["Open demo", "Открыть демку", "Відкрити запис"],
+  demoRoom: ["Demo on FACEIT", "Демка на FACEIT", "Запис на FACEIT"],
+  demoSteps: [
+    "In the match room, select Watch Demo. Drop the downloaded file here or choose it on this device.",
+    "В комнате матча нажми Watch Demo. Перетащи скачанный файл сюда или выбери его на устройстве.",
+    "У кімнаті матчу натисни Watch Demo. Перетягни завантажений файл сюди або вибери його на пристрої.",
+  ],
+  oldDemo: [
+    "Over 30 days old. FACEIT may no longer have the demo. Drop a saved copy here.",
+    "Матчу больше 30 дней. Запись на FACEIT может быть недоступна. Можно перетащить сюда сохранённый файл.",
+    "Матчу понад 30 днів. Запис на FACEIT може бути недоступний. Можна перетягнути сюди збережений файл.",
+  ],
+  oneDemo: [
+    "Choose one file for this match.",
+    "Выбери один файл для этого матча.",
+    "Вибери один файл для цього матчу.",
+  ],
+  importDemo: ["Open file", "Открыть файл", "Відкрити файл"],
   film: ["2D replay", "2D-повтор", "2D-повтор"],
   heat: ["Heatmap", "Тепловая карта", "Теплова мапа"],
   scopeLocal: [

@@ -42,7 +42,10 @@ export async function parse(
   expected: Verification,
   progress: (fraction: number) => void,
 ): Promise<Replay> {
-  const r = new DemoReader({ entities: EntityMode.GAMEPLAY });
+  const r = new DemoReader({
+    entities: EntityMode.gameplayWith(["CCSPlayerResource"]),
+  });
+  const centers: NonNullable<Replay["centers"]> = {};
   let map = "",
     start = 0,
     frameCount = 0,
@@ -56,8 +59,8 @@ export async function parse(
     throw Error("mismatch");
   }
   r.on("header", (h) => {
-    map = (h.map_name ?? "").replace(/^de_/, "").toLowerCase();
-    if (map !== expected.map.toLowerCase()) mismatch();
+    map = (h.map_name ?? "").replace(/^(de|cs)_/, "").toLowerCase();
+    if (map !== expected.map.toLowerCase().replace(/^(de|cs)_/, "")) mismatch();
   });
   r.gameEvents.on("round_freeze_end", () => {
     current = undefined;
@@ -66,6 +69,21 @@ export async function parse(
     const rules = r.gameRules;
     if (!rules || rules.isWarmup) return;
     if (!identities.length) {
+      const resource = Object.values(r.entities).find(
+        (entity) => entity?.className === "CCSPlayerResource",
+      );
+      const props = resource?.properties as Record<string, unknown> | undefined;
+      for (const site of ["A", "B"] as const) {
+        const v = props?.["CCSPlayerResource.m_bombsiteCenter" + site];
+        if (
+          Array.isArray(v) &&
+          v.length === 3 &&
+          v.every((d) => Number.isFinite(d) && Math.abs(d) < 32768) &&
+          (v[0] || v[1])
+        ) {
+          centers[site] = { x: v[0], y: v[1], z: v[2] };
+        }
+      }
       for (const p of r.playerControllers) {
         if (
           (p.teamNumber === 2 || p.teamNumber === 3) &&
@@ -372,5 +390,11 @@ export async function parse(
   }
   if (rounds.filter((rd) => rd.side === rd.winner).length !== expected.score[0])
     mismatch();
-  return { map: expected.map, names: expected.names, me: expected.me, rounds };
+  return {
+    centers,
+    map: expected.map,
+    names: expected.names,
+    me: expected.me,
+    rounds,
+  };
 }
