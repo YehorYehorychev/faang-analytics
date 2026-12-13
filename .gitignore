@@ -1,0 +1,29 @@
+# Application credentials and local configuration
+.env
+.env.*
+!.env.example
+.netlify/
+*.pem
+*.key
+
+# Private inputs and reports
+private/
+local/
+*.dem
+*.dem.*
+*.pcap
+*.har
+*.log
+*.csv
+*.sqlite*
+*.db
+*.netlog
+*.ndjson
+
+# Generated files
+node_modules/
+dist/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
