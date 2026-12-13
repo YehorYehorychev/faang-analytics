@@ -15,6 +15,14 @@ function dot(c: Pen, p: Point, r: number, color: string) {
   c.arc(p.x, p.y, r, 0, tau);
   c.fill();
 }
+// A stable silhouette still conveys the team on a monochrome display.
+function token(c: Pen, p: Point, r: number, color: string, opponent: boolean) {
+  if (!opponent) return dot(c, p, r, color);
+  c.fillStyle = color;
+  c.beginPath();
+  c.roundRect(p.x - r, p.y - r, 2 * r, 2 * r, r * 0.26);
+  c.fill();
+}
 function line(c: Pen, a: Point, b: Point, w: number, color: string) {
   c.beginPath();
   c.moveTo(a.x, a.y);
@@ -194,6 +202,8 @@ function effect(
   level: Level,
   map: string,
   timers: Timer[],
+  me: number,
+  scale: number,
 ) {
   const age = t - e.t;
   if (age < 0) return;
@@ -282,8 +292,15 @@ function effect(
     c.restore();
   } else if (e.kind === "death") {
     c.save();
-    c.globalAlpha = age < 3 ? 1 : 0.66;
-    dot(c, p, 13, "#121824");
+    const k = Math.max(0.7, scale * 0.86);
+    c.translate(p.x, p.y);
+    c.scale(k, k);
+    c.translate(-p.x, -p.y);
+    if (e.target === me) {
+      dot(c, p, 18, "#08111b");
+      dot(c, p, 16, "white");
+    }
+    token(c, p, 13, "#08111b", e.target >= 5);
     c.lineCap = "round";
     for (const dir of [-1, 1])
       line(
@@ -431,10 +448,11 @@ export function draw(
   zoom = 1,
   level: Level = "all",
   target?: Point,
+  selfLabel = "You",
 ) {
   const css =
     Math.min(c.canvas.clientWidth, (c.canvas.clientHeight * W) / H) || 850;
-  const scale = cap(850 / css, 1, 1.78) / zoom;
+  const scale = cap(850 / css, 1, zoom > 1 ? 3.65 : 2.65) / zoom;
   c.save();
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0);
   const players = interpolate(round.frames, t);
@@ -485,7 +503,7 @@ export function draw(
       e.kind === "smoke" ||
       e.kind === "burn"
     )
-      effect(c, e, t, project, level, game.map, timers);
+      effect(c, e, t, project, level, game.map, timers, game.me, scale);
   }
   c.restore();
   c.save();
@@ -494,20 +512,18 @@ export function draw(
   const used: Box[] = [];
   const size = scale * zoom,
     r = 12 * size;
+  const priority = (i: number) =>
+    i === game.me ? 3 : i === follow ? 2 : i === rival ? 1 : 0;
   const ordered = players
     .map((p, i) => ({ p, i }))
     .filter((x) => x.p)
-    .sort(
-      (a, b) =>
-        Number(b.i === follow || b.i === game.me) -
-        Number(a.i === follow || a.i === game.me),
-    );
+    .sort((a, b) => priority(b.i) - priority(a.i));
   const markers: { i: number; p: Box; point: Point; hue: string }[] = [];
   for (const { p, i } of ordered) {
     if (!p || !visible(level, p, game.map)) continue;
     const pt = screen(project(p));
     if (pt.x < 0 || pt.x > W || pt.y < 0 || pt.y > H) continue;
-    const d = 2 * r + 2;
+    const d = 2 * r + (i === game.me ? 10 : 4) * size;
     const spot = { ...pt, w: d, h: d };
     used.push(spot);
     const hue = ink[Number(i >= 5)];
@@ -533,10 +549,12 @@ export function draw(
   c.textBaseline = "middle";
   // Resolve the complete layout first. Draw all leaders under the markers
   // and plates so that a late label cannot cross another player's text.
+  const textFor = (i: number) =>
+    i === game.me ? selfLabel + " · " + game.names[i] : game.names[i];
   const labels: { i: number; tag: Box; hue: string }[] = [];
   const badges: (Timer & { b: Box })[] = [];
   for (const { i, p, hue } of markers) {
-    const label = game.names[i],
+    const label = textFor(i),
       height = 21 * size;
     c.font = "bold " + 15 * size + "px Arial";
     const width = Math.min(165 * size, c.measureText(label).width + 14 * size);
@@ -574,11 +592,12 @@ export function draw(
       Infinity,
     );
     const radius = Math.max(r * 0.7, Math.min(r, nearest / 2 - 1));
-    const highlight = follow === i || rival === i;
-    if (highlight || i === game.me)
-      dot(c, p, radius + 4, highlight ? "#ffffff" : "#fafafaab");
-    dot(c, p, radius + 2, "#08111b");
-    dot(c, p, radius, blinded.has(i) ? "#fffde0" : hue);
+    if (i === game.me) {
+      dot(c, p, radius + 6 * size, "#08111b");
+      dot(c, p, radius + 4.6 * size, "white");
+    }
+    token(c, p, radius + 1.9 * size, "#08111b", i >= 5);
+    token(c, p, radius, blinded.has(i) ? "#fffde0" : hue, i >= 5);
     c.font = "800 " + 1.18 * radius + "px Arial";
     c.fillStyle = "#071522";
     c.fillText(String(i + 1), p.x, p.y + 1);
@@ -593,13 +612,27 @@ export function draw(
   c.font = "bold " + 15 * size + "px Arial";
   for (const { i, tag, hue } of labels) {
     const { w: width, h: height } = tag;
-    const label = game.names[i];
+    const label = textFor(i);
     c.save();
     c.globalAlpha = tag.opacity ?? 1;
-    box(c, tag, follow === i ? "#f6f9ff" : "#080e18f2");
-    c.fillStyle = follow === i ? "#101823" : hue;
+    const selected = follow === i || rival === i;
+    if (selected)
+      box(
+        c,
+        { ...tag, w: width + 2.8 * size, h: height + 2.8 * size },
+        "white",
+      );
+    box(c, tag, i === game.me ? "#ffffff" : "#080e18");
+    c.fillStyle = i === game.me ? "#08111b" : hue;
     c.fillText(label, tag.x, tag.y, width - 7);
-    c.fillStyle = players[i]!.hp < 25 ? "#ff6054" : hue;
+    c.fillStyle =
+      i === game.me
+        ? players[i]!.hp < 25
+          ? "#ab1724"
+          : "#00679d"
+        : players[i]!.hp < 25
+          ? "#ff776b"
+          : hue;
     c.fillRect(
       tag.x - width / 2 + 2,
       tag.y + height / 2 - 1,
@@ -612,7 +645,7 @@ export function draw(
   c.font = "bold " + 14 * size + "px Arial";
   c.lineJoin = "round";
   c.lineWidth = 3.6 * size;
-  c.strokeStyle = "#07101de6";
+  c.strokeStyle = "#07101d";
   for (const { b, label, color } of badges) {
     c.fillStyle = color;
     c.strokeText(label, b.x, b.y + size * 0.55);

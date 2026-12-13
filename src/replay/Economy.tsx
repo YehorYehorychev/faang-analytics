@@ -8,12 +8,14 @@ const money = (n: number | null | undefined) =>
 import { itemName } from "./loadout";
 export function EconomySheet({
   names,
+  me,
   side,
   buy,
   round,
   close,
 }: {
   names: string[];
+  me: number;
   side: number;
   buy: Economy;
   round: number;
@@ -63,7 +65,10 @@ export function EconomySheet({
             return (
               <section key={team} className={"squad" + team}>
                 <h4>
-                  {t(team ? "enemy" : "mine")} · {actual === 2 ? "T" : "CT"}
+                  <span>
+                    <i className="teamShape" aria-hidden="true" />{" "}
+                    {t(team ? "enemy" : "mine")} · {actual === 2 ? "T" : "CT"}
+                  </span>
                   {loss != null && (
                     <small>
                       {t("lostBonus")} {money(loss)}
@@ -78,7 +83,12 @@ export function EconomySheet({
                 </div>
                 {lineup.map((p, j) => (
                   <div key={j} className="ecoLine">
-                    <b>{names[team * 5 + j]}</b>
+                    <b>
+                      {team * 5 + j === me && (
+                        <span className="selfTag">{t("yourself")}</span>
+                      )}{" "}
+                      {names[team * 5 + j]}
+                    </b>
                     <span>{money(p?.spent)}</span>
                     <span>{money(p?.cash)}</span>
                     <span>{money(p?.equipment)}</span>

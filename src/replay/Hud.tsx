@@ -7,6 +7,7 @@ import {
   Crosshair,
 } from "lucide-react";
 import { useUI } from "../ui";
+import { nameOf } from "./map";
 import type { Marker, Position } from "./types";
 import {
   effects,
@@ -91,9 +92,9 @@ export function PlayerCard({
   const slots = utilitySlots(p?.utility);
   const hand = active ? t(effects[active].key) : itemName(held);
   const label = [
-    name,
+    t(i < 5 ? "mine" : "enemy"),
+    p?.place && nameOf(p.place),
     p ? p.hp + " HP" : "0 HP",
-    p?.cash != null ? "$" + p.cash : "",
     gun && t("loadoutLabel") + " " + itemName(gun),
     held && t("heldLabel") + " " + hand,
     p?.armor ? t("armorValue") + " " + p.armor : "",
@@ -107,14 +108,15 @@ export function PlayerCard({
   return (
     <button
       className={p ? "" : "dead"}
-      aria-label={label}
+      data-me={self || undefined}
+      aria-description={label}
       aria-pressed={selected}
       onClick={follow}
     >
       <b>{i + 1}</b>
       <span className="playerTag" title={name}>
-        {name}
-        {self ? " •" : ""}
+        {self && <span className="selfTag">{t("yourself")} </span>}
+        <span>{name}</span>
       </span>
       <strong className={p && p.hp < 26 ? "critical" : ""}>
         {p?.c4 && <span className="carryC4">C4</span>}
@@ -191,6 +193,7 @@ export function Kill({
   const role = e.target === me ? "death" : e.by === me ? "kill" : "";
   const badge =
     role === "death" ? t("selfDeath") : role === "kill" ? t("selfKill") : "";
+  const team = (i: number) => (i < 0 ? "" : t(i < 5 ? "mine" : "enemy"));
   const label = [
     stamp,
     by,
@@ -207,7 +210,16 @@ export function Kill({
     <button
       aria-current={current ? "time" : undefined}
       title={label}
-      aria-label={label}
+      aria-description={[
+        by,
+        team(e.by),
+        "→",
+        target,
+        team(e.target),
+        current ? t("latestKill") : !seen ? t("upcomingKill") : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
       className={
         (current ? "live" : seen ? "seen" : "pendingKill") +
         " squad" +
@@ -220,9 +232,25 @@ export function Kill({
         {current && <span aria-hidden="true" className="nowIndicator" />}
         {stamp}
       </time>
-      <span className="fragBy">{by}</span>
+      <span className="fragBy">
+        {e.by >= 0 && (
+          <i
+            aria-hidden="true"
+            className={"teamShape squad" + Number(e.by >= 5)}
+          />
+        )}
+        <span>{by}</span>
+      </span>
       <ChevronRight size={14} aria-hidden="true" />
-      <span className="fragTarget">{target}</span>
+      <span className="fragTarget">
+        <span>{target}</span>
+        {e.target >= 0 && (
+          <i
+            aria-hidden="true"
+            className={"teamShape squad" + Number(e.target >= 5)}
+          />
+        )}
+      </span>
       <small>
         {badge && <span className="fragBadge">{badge}</span>}
         {util ? <Token id={util} /> : <GearIcon id={id} />}

@@ -481,7 +481,12 @@ function Scoreboard({
             <tbody>
               {team.players.map((p, j) => (
                 <tr key={j} className={p.id === id ? "me" : ""}>
-                  <td title={p.name}>{p.name}</td>
+                  <td title={p.name}>
+                    {p.id === id && (
+                      <span className="selfTag">{t("yourself")}</span>
+                    )}{" "}
+                    {p.name}
+                  </td>
                   <td>{kdaLine(p)}</td>
                   <td>{fmt(kd(p), 2)}</td>
                   <td>{fmt(p.adr, 1)}</td>

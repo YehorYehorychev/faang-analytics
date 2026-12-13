@@ -151,9 +151,11 @@ dialog.wide:has(.viewer) {
   height: 21px;
 }
 .squad0 {
+  --shape: 50%;
   --hue: #63caff;
 }
 .squad1 {
+  --shape: 20%;
   --hue: #ffb954;
 }
 .filmSlot {
@@ -251,12 +253,7 @@ dialog.wide:has(.viewer) {
   font-weight: 640;
   color: var(--hue);
 }
-.people button.dead {
-  opacity: 0.53;
-}
-.people button.dead[aria-pressed="true"] {
-  opacity: 0.9;
-}
+
 .people button span,
 .duels span {
   overflow: hidden;
@@ -523,7 +520,12 @@ dialog.wide:has(.viewer) {
   font-size: 12px;
 }
 .roundsRail button {
-  flex: 1 0 32px;
+  flex: 1 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding-inline: 2px;
   min-height: 30px;
   border-bottom: 2px solid var(--result);
 }
@@ -577,7 +579,7 @@ dialog.wide:has(.viewer) {
   appearance: none;
   height: 38px;
   border-block: 16px solid transparent;
-  background: linear-gradient(90deg, #ff484a var(--done), #3e4e62 var(--done));
+  background: linear-gradient(90deg, #ff585a var(--done), #617289 var(--done));
   width: 100%;
   accent-color: #ff484a;
   border-radius: 5px;
@@ -591,7 +593,9 @@ dialog.wide:has(.viewer) {
   height: 14px;
   background: white;
   border-radius: 50%;
-  box-shadow: 0 1px 5px #0007;
+  box-shadow:
+    0 0 0 2px #101722,
+    0 1px 5px #0007;
 }
 .timeline input:focus-visible {
   outline: 2px solid white;
@@ -756,15 +760,6 @@ dialog.wide:has(.viewer) {
   width: clamp(88px, 14vw, 200px);
   height: 8px;
   border-radius: 6px;
-  background: linear-gradient(
-    90deg,
-    #1c67f1,
-    #2bcdff,
-    #28ebaf,
-    #fee256,
-    #ff6f26,
-    #ee2029
-  );
 }
 .thermalKey b {
   font-weight: 510;
@@ -819,6 +814,12 @@ dialog.wide:has(.viewer) {
   align-items: center;
   padding: 8px;
   background: #253142;
+}
+.visitList button svg:first-child {
+  stroke-width: 2.6;
+}
+.visitList button:hover .visitLoss {
+  color: #ff969a;
 }
 .visitList span {
   color: var(--result);
@@ -1346,6 +1347,7 @@ dialog.wide:has(.viewer) {
   grid-row: 1;
   line-height: 18px;
   width: 18px;
+  border-radius: var(--shape);
 }
 .people button > strong {
   display: flex;
@@ -1389,8 +1391,11 @@ dialog.wide:has(.viewer) {
 .people button.dead > i {
   visibility: hidden;
 }
-.people button.dead .playerTag {
+.people button.dead .playerTag > span:last-child {
   text-decoration: line-through;
+}
+.people button.dead .playerTag {
+  color: #adbdce;
 }
 .playerItem,
 .playerUtil,
@@ -1610,7 +1615,7 @@ dialog.wide:has(.viewer) {
   padding: 10px 3px;
 }
 .ecoLine b,
-.ecoLine span:first-child {
+.ecoLine > span:first-child {
   text-align: left;
   color: var(--hue);
   overflow-wrap: anywhere;
@@ -1994,8 +1999,25 @@ dialog.wide:has(.viewer) {
     clip-path: inset(50%);
   }
   .viewHeader .segmented {
-    left: 54px;
     transform: none;
+    position: static;
+    width: auto;
+    min-width: 0;
+    flex: 0 1 auto;
+    margin-inline: 3px;
+  }
+  .viewHeader .segmented button {
+    flex: 1 1 auto;
+    padding-inline: 4px;
+    font-size: clamp(11px, 2.3vw, 12px);
+    white-space: normal;
+    line-height: 1.12;
+    min-width: 0;
+  }
+  .viewHeader .subBtn,
+  .viewHeader .icon,
+  .viewHeader .tools {
+    flex: none;
   }
 }
 @media (max-width: 360px) {
@@ -2126,5 +2148,163 @@ dialog.wide:has(.viewer) {
   }
   .openingList button span:nth-child(2) {
     text-align: right;
+  }
+}
+
+/* Use the same silhouettes in the score, roster, event list and canvas. */
+.teamShape {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--shape);
+  background: var(--hue);
+  vertical-align: middle;
+}
+.people h3 .teamShape {
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+.roundMenu strong,
+.duels .fragBy,
+.duels .fragTarget,
+.playerTag {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.roundMenu strong {
+  justify-content: center;
+}
+.duels .fragTarget {
+  justify-content: flex-end;
+}
+.duels .teamShape {
+  width: 8px;
+  height: 8px;
+}
+
+.people button[data-me] > b {
+  box-shadow:
+    0 0 0 1px #08111b,
+    0 0 0 2px white;
+}
+.people button[data-me] .playerTag {
+  gap: 4px;
+}
+.roundsRail button svg {
+  color: var(--result);
+  stroke-width: 3;
+}
+.roundsRail [aria-pressed="true"] svg {
+  color: currentColor;
+}
+.roundsRail button[aria-pressed="true"]:focus-visible {
+  outline: 2px solid #070b0e;
+  outline-offset: -3px;
+}
+.roundsRail button[aria-pressed="true"]:hover {
+  color: #090d14;
+  background: var(--result);
+}
+.mapStage canvas:focus-visible,
+.duels button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+.thermalKey button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 12px;
+  color: #e7effc;
+  border: 1px solid #718096;
+  background: #161d27;
+  border-radius: 6px;
+  min-height: 36px;
+  padding: 5px 10px;
+}
+.thermalKey button[aria-pressed="true"] {
+  background: #f7f9ff;
+  color: #101620;
+}
+.viewer select:hover,
+.heatPanel select:hover {
+  border-color: #8696ac;
+}
+.viewer select,
+.heatPanel select {
+  border-color: #67788e;
+}
+@media (max-width: 420px), (max-height: 505px) and (max-width: 1024px) {
+  .roundMenu strong {
+    font-size: 19px;
+    gap: 3px;
+    min-width: 26px;
+  }
+  .roundMenu .teamShape {
+    width: 7px;
+    height: 7px;
+  }
+}
+
+.compareLens button[aria-pressed="true"],
+.radarStyles button[aria-pressed="true"] {
+  box-shadow: inset 0 -2px #d5e6ff;
+}
+.thermalKey button[aria-pressed="true"]:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+.heatPanel .teamLens button[aria-pressed="true"]:focus-visible,
+.viewer .segmented button[aria-pressed="true"]:focus-visible {
+  outline-color: white;
+}
+@media (forced-colors: active) {
+  .viewer .utilGlyph path:first-child {
+    fill: ButtonText;
+  }
+  .viewer .utilGlyph path + path {
+    fill: ButtonFace;
+  }
+  .viewer :is(.people, .duels, .roundsRail, .visitList) svg:not(.utilGlyph) {
+    color: ButtonText;
+  }
+  .viewer .timeline i {
+    background: CanvasText;
+  }
+  .viewer .people button > i > i {
+    background: CanvasText;
+  }
+  .viewer .people button > i {
+    outline: 1px solid GrayText;
+  }
+
+  .teamShape {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+  .people button > b {
+    border: 1px solid ButtonText;
+  }
+  .viewer button[aria-pressed="true"],
+  .heatPanel button[aria-pressed="true"],
+  .duels button.live {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  .viewer button:focus-visible,
+  .heatPanel button:focus-visible,
+  .mapStage canvas:focus-visible {
+    outline: 2px dashed CanvasText;
+    outline-offset: -4px;
+  }
+  .timeline input {
+    appearance: auto;
+    border: none;
+  }
+  .thermalKey i {
+    forced-color-adjust: none;
   }
 }

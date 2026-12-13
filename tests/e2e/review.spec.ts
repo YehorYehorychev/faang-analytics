@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
+import { accessibility } from "./accessibility";
 const widths = [
   320, 360, 390, 430, 550, 671, 720, 768, 800, 1024, 1280, 1440, 1920, 2560,
 ];
@@ -15,14 +15,6 @@ async function fit(page: Page, width: number) {
     ),
     "width " + width,
   ).toBeLessThanOrEqual(1);
-}
-async function accessibility(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-    .analyze();
-  expect(
-    violations.map((v) => [v.id, v.nodes.slice(0, 2).map((n) => n.target)]),
-  ).toEqual([]);
 }
 test("three languages, responsive layout, keyboard and validation", async ({
   page,

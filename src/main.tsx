@@ -42,7 +42,7 @@ const cards = [
 ] as const;
 const repo = "https://github.com/YehorYehorychev/faang-analytics";
 
-function App() {
+export function App() {
   const [lang, setLang] = useState(initialLang);
   const t = translate(lang);
   const [page, setPage] = useState<HistoryPage | null>(null);
@@ -129,11 +129,11 @@ function App() {
             <button
               onClick={reset}
               className="brand"
-              aria-label={"FAANG Analytics · " + t("home")}
+              aria-description={t("home")}
+              title={t("home")}
             >
               <img src={mark} alt="" />
-              <span>FAANG</span>
-              <b>ANALYTICS</b>
+              <span>FAANG</span> <b>ANALYTICS</b>
             </button>
             <nav>
               {!landing && (
@@ -387,4 +387,9 @@ function App() {
     </Context.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+// Fast Refresh re-evaluates this module while a local demo may be open.
+// Keep one mounted root and let React refresh its component families.
+if (!import.meta.hot?.data.mounted) {
+  createRoot(document.getElementById("root")!).render(<App />);
+  if (import.meta.hot) import.meta.hot.data.mounted = true;
+}

@@ -4,7 +4,7 @@ import { consumeDemo } from "../../src/replay/archive";
 import { verifyRoster } from "../../server/normalize";
 import type { Board } from "../../src/model";
 import { calibration, visible } from "../../src/replay/map";
-import { tint, median, sharedSites } from "../../src/replay/heat";
+import { tint, median, sharedSites, brightRamp } from "../../src/replay/heat";
 import { conflict, arrange, type Box } from "../../src/replay/radar";
 import { defaults, heat, interpolate, transform } from "../../src/replay/radar";
 import type { Replay } from "../../src/replay/types";
@@ -279,4 +279,14 @@ test("arrows require repeated, consistent movement and stay off by default", () 
   expect(heat({ ...game, rounds: [rd(1)] }, f, (p) => p).arrows).toHaveLength(
     0,
   );
+});
+
+test("contrast heat scale never gets darker as the sample density rises", () => {
+  let prior = [0, 0, 0];
+  for (let i = 0; i <= 256; i++) {
+    const color = tint(i / 256, brightRamp);
+    expect(color.every((v, channel) => v >= prior[channel])).toBe(true);
+    prior = color;
+  }
+  expect(prior[0]).toBe(255);
 });

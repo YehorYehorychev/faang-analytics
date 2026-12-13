@@ -39,6 +39,8 @@ Positions are sampled up to 16 times per second with interpolation. Streaks show
 
 **+** selects an uncropped square PNG or WebP for this tab. For a batch, include the current map and floor. Reset removes the override. A reload clears tab imports.
 
+**Reading the replay.** Your team uses circles and opponents use squares throughout both halves. A white ring and the “You” label identify your player. A check marks a win and a cross marks a loss. With no player selected, zoom in and focus the radar with Tab or Shift+Tab to pan with the arrow keys. **High contrast** under the heatmap makes more frequent areas brighter on both maps. It starts enabled if the browser reports increased contrast or forced colors.
+
 In the kill feed, the latest row has a time marker. Your kills and deaths have text badges. Player cards show the primary or sidearm, current selection, remaining utility, armor, kit and C4 from the replay. A short colored trail follows each throw. Smoke and fire show the remaining seconds when the demo includes an end time.
 
 The **Heatmap → Deaths → Opening deaths** shows the first recorded death in a round, excluding ambiguous ties, unknown participants and deaths outside opposing teams. Open the row below the map to see how quickly a teammate eliminated the same opponent (up to 5 s) and whether the team that lost a player first won the round. The time range applies to the death. The response can fall outside that range. Pick an episode to start 5 s earlier. The kill feed shows the players alive on both teams before and after the latest event where the replay has enough data. Your team is on the left.

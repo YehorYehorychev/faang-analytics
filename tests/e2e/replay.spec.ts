@@ -1,10 +1,12 @@
 import { test, expect } from "@playwright/test";
+import { accessibility } from "./accessibility";
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { calibration, radarName, slug } from "../../src/replay/map";
 
 test("local CS2 replay stays on device and matches the selected scoreboard", async ({
   page,
+  browserName,
 }) => {
   const name = process.env.FAANG_TEST_PROFILE;
   const file = process.env.FAANG_TEST_DEMO;
@@ -144,7 +146,36 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
     await expect(notes).toHaveAttribute("data-background", base);
   }
   const start = page.locator(".roundMenu select");
-  await expect(page.locator(".people button[aria-label]")).toHaveCount(10);
+  const me = page.locator(".people button[data-me]");
+  await expect(me).toHaveAccessibleName(/You/);
+  await expect(me).toHaveAccessibleDescription(/Your team/);
+  await expect(
+    page.locator(".people .squad1 button").first(),
+  ).toHaveAccessibleDescription(/Opponents/);
+  const markerShape = async (group: string) =>
+    page
+      .locator(".people " + group + " button > b")
+      .first()
+      .evaluate((e) => getComputedStyle(e).borderRadius);
+  expect(await markerShape(".squad0")).not.toEqual(
+    await markerShape(".squad1"),
+  );
+  await expect(page.locator(".roundsRail button").first()).toHaveAccessibleName(
+    /Round 1.+(Win|Loss)/i,
+  );
+  const zoomButton = page.locator(".screen .magnify");
+  await zoomButton.click();
+  const mapCanvas = page.locator(".mapStage canvas");
+  const playhead = page.locator(".timeline input");
+  const position = await playhead.inputValue();
+  const pixels = () =>
+    mapCanvas.evaluate((c) => (c as HTMLCanvasElement).toDataURL());
+  const before = await pixels();
+  await mapCanvas.focus();
+  await mapCanvas.press("ArrowRight");
+  expect((await pixels()) === before).toBe(false);
+  expect(await playhead.inputValue()).toBe(position);
+  await zoomButton.click();
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page.locator(".people button").last()).toBeInViewport({
     ratio: 0.97,
@@ -213,8 +244,11 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   await start.selectOption("0");
   await page.locator(".transport select").selectOption("1");
   await page.setViewportSize({ width: 1280, height: 800 });
+  if (browserName === "chromium") await accessibility(page);
   await page.locator(".economyBtn").click();
   await expect(page.locator(".ecoTeams .ecoLine b")).toHaveCount(10);
+  await expect(page.locator(".ecoTeams .selfTag")).toHaveText("You");
+  if (browserName === "chromium") await accessibility(page);
   await page.keyboard.press("Escape");
   await expect(page.locator(".economySheet")).toHaveCount(0);
   await page.locator(".roundMenu button").last().click();
@@ -254,6 +288,17 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   await page.locator(".viewHeader .segmented button").nth(1).click();
   const options = page.locator(".choices select");
   await expect(page.locator(".heatPanel canvas")).toBeVisible();
+  const contrast = page.locator(".thermalKey button");
+  await expect(contrast).toHaveAccessibleName(/high contrast/i);
+  if ((await contrast.getAttribute("aria-pressed")) === "true")
+    await contrast.click();
+  await contrast.click();
+  await expect(contrast).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".heatPanel canvas")).toHaveAccessibleDescription(
+    /Brighter/,
+  );
+  if (browserName === "chromium") await accessibility(page);
+  await contrast.click();
   if (hasRadar)
     await expect(page.locator(".heatPanel .fieldNote")).toHaveAttribute(
       "data-background",

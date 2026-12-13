@@ -384,11 +384,21 @@ export const ramp = [
   [255, 111, 38],
   [238, 32, 41],
 ];
-export function tint(v: number) {
-  const f = Math.max(0, Math.min(1, v)) * (ramp.length - 1);
-  const index = Math.min(ramp.length - 2, Math.floor(f));
-  return ramp[index].map((a, i) =>
-    Math.round(a + (ramp[index + 1][i] - a) * (f - index)),
+// Successive stops increase in every channel. The brightest areas remain
+// the most frequent, even without hue, with the same scale for both games.
+export const brightRamp = [
+  [89, 72, 156],
+  [106, 108, 184],
+  [129, 154, 198],
+  [165, 196, 202],
+  [214, 226, 204],
+  [255, 255, 214],
+];
+export function tint(v: number, palette = ramp) {
+  const f = Math.max(0, Math.min(1, v)) * (palette.length - 1);
+  const index = Math.min(palette.length - 2, Math.floor(f));
+  return palette[index].map((a, i) =>
+    Math.round(a + (palette[index + 1][i] - a) * (f - index)),
   );
 }
 export function drawHeat(
@@ -398,8 +408,15 @@ export function drawHeat(
   max: number,
   s?: Point,
   boundary?: Path2D,
+  contrast = false,
 ) {
   c.drawImage(bg, 0, 0, W, H);
+  if (contrast) {
+    c.save();
+    c.fillStyle = "rgba(2,5,14,0.56)";
+    c.fillRect(0, 0, W, H);
+    c.restore();
+  }
   if (!max && !s) return;
   const el = document.createElement("canvas");
   el.width = width;
@@ -422,7 +439,12 @@ export function drawHeat(
       base[i * 4 + 1] === 18 &&
       base[i * 4 + 2] === 27;
     pixels.data.set(
-      [...tint(v), Math.min(214, 275 * Math.sqrt(v)) * (outside ? 0.18 : 1)],
+      [
+        ...tint(v, contrast ? brightRamp : ramp),
+        (contrast
+          ? Math.min(254, 365 * Math.sqrt(v))
+          : Math.min(214, 275 * Math.sqrt(v))) * (outside ? 0.18 : 1),
+      ],
       i * 4,
     );
   }

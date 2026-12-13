@@ -23,6 +23,9 @@ import {
   ZoomIn,
   ZoomOut,
   Scan,
+  Check,
+  X,
+  Contrast,
   Clock3,
   Wallet,
 } from "lucide-react";
@@ -35,6 +38,8 @@ import { useField, useFloor, type FloorState } from "./Field";
 import {
   heat,
   drawHeat,
+  brightRamp,
+  ramp,
   defaults,
   median,
   routes,
@@ -143,6 +148,7 @@ function OpeningReview({
 }
 function HeatView({
   bg,
+  contrast,
   data,
   max,
   title,
@@ -156,6 +162,7 @@ function HeatView({
 }: {
   onMoment: (v: Visit) => void;
   terrain?: Terrain;
+  contrast: boolean;
   outlines: boolean;
   lanes: string[];
   centers: ReturnType<typeof sharedSites>;
@@ -176,8 +183,9 @@ function HeatView({
       max,
       centers.get(zone),
       outlines ? terrain?.zones.get(zone)?.path : undefined,
+      contrast,
     );
-  }, [bg, data, max, zone, centers, terrain, outlines]);
+  }, [bg, data, max, zone, centers, terrain, outlines, contrast]);
   return (
     <figure>
       <figcaption>
@@ -254,7 +262,11 @@ function HeatView({
           width={W}
           height={H}
           ref={ref}
+          role="img"
           aria-label={t("heat") + " " + title}
+          aria-description={[contrast && t("heatLight"), t("chooseZone")]
+            .filter(Boolean)
+            .join(" ")}
           onClick={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
             const p = {
@@ -331,6 +343,11 @@ export function Heatmaps({
 }) {
   const { t } = useUI();
   const [filter, change] = useState<Filter>(defaults);
+  const [contrast, setContrast] = useState(
+    () =>
+      typeof matchMedia !== "undefined" &&
+      matchMedia("(prefers-contrast: more), (forced-colors: active)").matches,
+  );
   const [chosen, setZone] = useState("");
   const [route, setRoute] = useState("");
   function pick(zone: string) {
@@ -426,7 +443,7 @@ export function Heatmaps({
             return (
               <button
                 key={key}
-                aria-pressed={filter.player < 0 && filter.group === group}
+                aria-pressed={filter.group === group}
                 onClick={() => update({ group, player: -1 })}
               >
                 {t(key)}
@@ -527,6 +544,7 @@ export function Heatmaps({
                 key={i}
                 {...{
                   bg,
+                  contrast,
                   data,
                   max,
                   zone,
@@ -570,9 +588,29 @@ export function Heatmaps({
           {caption}
           <div className="thermalKey">
             <small>{t("cool")}</small>
-            <i />
+            <i
+              style={{
+                background:
+                  "linear-gradient(90deg," +
+                  (contrast ? brightRamp : ramp)
+                    .map((rgb) => "rgb(" + rgb.join(",") + ")")
+                    .join(",") +
+                  ")",
+              }}
+            />
             <small>{t("hot")}</small>
             <b>{t(filter.kind === "presence" ? "perTime" : "eventUnits")}</b>
+            <button
+              type="button"
+              aria-pressed={contrast}
+              onClick={() => setContrast(!contrast)}
+              title={t("heatLight")}
+              aria-description={t("heatLight")}
+            >
+              <Contrast size={15} aria-hidden="true" />
+              {t("heatContrast")}
+              {contrast && <Check size={14} aria-hidden="true" />}
+            </button>
           </div>
         </div>
         <aside className="zoneReview">
@@ -693,6 +731,7 @@ export function Heatmaps({
                           .map((visit) => (
                             <button
                               key={visit.round}
+                              aria-description={t(visit.won ? "win" : "loss")}
                               onClick={() => jumpTo(i, visit)}
                               title={
                                 visit.opponent == null
@@ -702,6 +741,11 @@ export function Heatmaps({
                                       .join(" · ")
                               }
                             >
+                              {visit.won ? (
+                                <Check size={12} aria-hidden="true" />
+                              ) : (
+                                <X size={12} aria-hidden="true" />
+                              )}
                               <span
                                 className={visit.won ? "visitWin" : "visitLoss"}
                               >
@@ -736,6 +780,7 @@ type Controls = {
 };
 function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   const { t } = useUI();
+  const selfLabel = t("yourself");
   const [index, select] = useState(initial?.round ?? 0);
   const [playing, play] = useState(false),
     [speed, setSpeed] = useState(1);
@@ -755,6 +800,17 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     camera.current = point;
     tags.current.clear();
     setZoom(zoom > 1 ? 1 : 2);
+  }
+  function moveCamera(x: number, y: number) {
+    const limit = (v: number, length: number) => {
+      const pad = length / (2 * zoom);
+      return Math.max(pad, Math.min(length - pad, v));
+    };
+    camera.current = {
+      x: limit(camera.current.x + x, W),
+      y: limit(camera.current.y + y, H),
+    };
+    if (!playing) repaint.current?.();
   }
   const [economy, showEconomy] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
@@ -829,6 +885,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
         zoom,
         field.level,
         camera.current,
+        selfLabel,
       );
     repaint.current = paint;
     const render = (now: number) => {
@@ -879,6 +936,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     field.level,
     rival,
     playing ? 0 : position,
+    selfLabel,
     zoom,
     hidden,
   ]);
@@ -1023,6 +1081,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
           <section key={team} className={"squad" + team}>
             <h3>
               <span>
+                <i className="teamShape" aria-hidden="true" />
                 {t(team ? "enemy" : "mine")} ·{" "}
                 {(rd.side === 2) !== !!team ? "T" : "CT"}
               </span>
@@ -1067,7 +1126,10 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
       </aside>
       <div className="screen">
         <div className="roundMenu">
-          <strong className="squad0">{score[0]}</strong>
+          <strong className="squad0" aria-label={t("mine") + " " + score[0]}>
+            <i className="teamShape" aria-hidden="true" />
+            {score[0]}
+          </strong>
           <button
             className="icon"
             disabled={index === 0}
@@ -1097,7 +1159,10 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
           >
             <ChevronRight size={18} />
           </button>
-          <strong className="squad1">{score[1]}</strong>
+          <strong className="squad1" aria-label={t("enemy") + " " + score[1]}>
+            {score[1]}
+            <i className="teamShape" aria-hidden="true" />
+          </strong>
         </div>
         <div className="mapStage">
           <canvas
@@ -1105,7 +1170,31 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
             height={H * 2}
             ref={ref}
             aria-label={game.map + " · " + t("film")}
-            aria-description={t("panHint")}
+            role="img"
+            aria-description={t("markerKey") + " " + t("panHint")}
+            tabIndex={zoom > 1 && focus < 0 ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (
+                zoom <= 1 ||
+                focus >= 0 ||
+                !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
+                  e.key,
+                ) ||
+                e.altKey ||
+                e.ctrlKey ||
+                e.metaKey
+              )
+                return;
+              e.preventDefault();
+              e.stopPropagation();
+              moveCamera(
+                45 *
+                  (Number(e.key === "ArrowRight") -
+                    Number(e.key === "ArrowLeft")),
+                45 *
+                  (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp")),
+              );
+            }}
             className={
               zoom > 1 ? (focus < 0 ? "pannable" : "tracking") : "zoomable"
             }
@@ -1132,17 +1221,9 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
               const { clientWidth: w, clientHeight: h } = e.currentTarget;
               const k = zoom * Math.min(w / W, h / H);
               if (!k) return;
-              const limit = (v: number, length: number) => {
-                const pad = length / (2 * zoom);
-                return Math.max(pad, Math.min(length - pad, v));
-              };
-              camera.current = {
-                x: limit(camera.current.x - (e.clientX - last.x) / k, W),
-                y: limit(camera.current.y - (e.clientY - last.y) / k, H),
-              };
+              moveCamera((last.x - e.clientX) / k, (last.y - e.clientY) / k);
               last.x = e.clientX;
               last.y = e.clientY;
-              if (!playing) repaint.current?.();
             }}
           />
           {offFloor && (
@@ -1220,6 +1301,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
         {economy && rd.economy && (
           <EconomySheet
             buy={rd.economy}
+            me={game.me}
             side={rd.side}
             names={game.names}
             round={index + 1}
@@ -1251,10 +1333,22 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
                   " · " +
                   t(r.side === r.winner ? "win" : "loss")
                 }
+                aria-label={
+                  t("oneRound") +
+                  " " +
+                  (i + 1) +
+                  " · " +
+                  t(r.side === r.winner ? "win" : "loss")
+                }
                 aria-pressed={i === index}
                 className={r.side === r.winner ? "visitWin" : "visitLoss"}
                 onClick={() => jump(i)}
               >
+                {r.side === r.winner ? (
+                  <Check size={11} aria-hidden="true" />
+                ) : (
+                  <X size={11} aria-hidden="true" />
+                )}
                 {i + 1}
               </button>
             ))}
@@ -1279,6 +1373,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
               step="any"
               value={position}
               aria-label={t("seek")}
+              aria-valuetext={time(position) + " / " + time(rd.duration)}
               style={
                 {
                   "--done": (100 * position) / rd.duration + "%",
@@ -1424,7 +1519,7 @@ export default function Viewer({
         <button className="guidePanel" onClick={() => explain(false)}>
           <Clock3 size={18} />
           <span>
-            {t("guideBody")} {t("panHint")}
+            {t("markerKey")} {t("guideBody")} {t("panHint")}
             <br />
             <br />
             {t("hudGuide")}
