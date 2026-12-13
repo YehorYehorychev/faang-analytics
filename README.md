@@ -9,10 +9,12 @@
 </p>
 
 <p align="center">
-  English · <a href="README.ru.md">Русский</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="SECURITY.md">Security</a>
+  English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
 > **Design stage.** This repository documents the proposed CS2 review experience. There is no runnable application, browser extension or hosted service yet. FACEIT data and demo access are pending.
+
+The website and extension are planned for **English, Russian and Ukrainian**. Switching languages will keep your filters, selected players and replay position. See the [interface glossary](docs/INTERFACE.md).
 
 ## From a match to a question
 
