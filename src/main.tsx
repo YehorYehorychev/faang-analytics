@@ -208,7 +208,7 @@ function App() {
                           spellCheck={false}
                           ref={input}
                           aria-label={t("field")}
-                          placeholder={t("field")}
+                          placeholder={t("fieldHint")}
                           value={query}
                           maxLength={300}
                           onChange={(e) => {

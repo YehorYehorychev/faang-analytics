@@ -45,14 +45,14 @@ function Token({ id, active = false }: { id: Utility; active?: boolean }) {
       style={{ color: def.color }}
       viewBox="0 0 24 24"
       aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={2.25}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      fill="currentColor"
+      fillRule="evenodd"
     >
       <title>{t(def.key)}</title>
-      <path d={def.shape} />
+      <g transform={id === "HE" ? undefined : "rotate(18 12 12)"}>
+        <path d={def.shape} fill="#d7e0ed" />
+        <path d={def.stripe} />
+      </g>
     </svg>
   );
 }
@@ -107,13 +107,12 @@ export function PlayerCard({
   return (
     <button
       className={p ? "" : "dead"}
-      title={label}
       aria-label={label}
       aria-pressed={selected}
       onClick={follow}
     >
       <b>{i + 1}</b>
-      <span className="playerTag">
+      <span className="playerTag" title={name}>
         {name}
         {self ? " •" : ""}
       </span>

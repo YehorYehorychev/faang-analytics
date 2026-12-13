@@ -178,16 +178,25 @@
 }
 .dropdown {
   position: relative;
+  display: block;
+  min-width: 0;
   max-width: 100%;
+  --arrow-inset: 11px;
+  --field-start: 14px;
 }
 .dropdown > svg {
   position: absolute;
-  right: 12px;
+  right: var(--arrow-inset);
   top: 50%;
   transform: translateY(-50%);
   pointer-events: none;
+  color: #c2ccda;
+  stroke-width: 2;
 }
-select,
+.dropdown:focus-within > svg {
+  color: white;
+}
+.dropdown select,
 .subBtn {
   background: #1a1c21;
   border: 1px solid #34363e;
@@ -197,15 +206,24 @@ select,
   padding: 0 16px;
   color: var(--text);
 }
-select {
+.dropdown select {
+  display: block;
   appearance: none;
-  padding-right: 35px;
+  margin: 0;
+  padding-inline: var(--field-start) calc(var(--arrow-inset) + 23px);
   width: 100%;
-  max-width: 100%;
   text-overflow: ellipsis;
 }
+.dropdown select:focus-visible {
+  outline-offset: 2px;
+}
+@media (forced-colors: active) {
+  .dropdown > svg {
+    color: ButtonText;
+  }
+}
 .subBtn:hover,
-select:hover {
+.dropdown select:hover {
   background: #282a31;
   border-color: #454852;
 }
@@ -362,17 +380,15 @@ select:hover {
   align-items: center;
 }
 .gameLink {
-  gap: 8px;
-  position: relative;
+  gap: 4px;
+  padding-left: 20px;
+  justify-content: center;
+  white-space: nowrap;
   font-weight: 750;
   font-size: clamp(22px, 3.2vw, 34px);
   letter-spacing: -0.04em;
   margin: 8px 0 14px;
   min-height: 44px;
-}
-.gameLink svg {
-  position: absolute;
-  left: calc(100% + 5px);
 }
 .gameLink:hover {
   color: var(--loss);
@@ -602,13 +618,13 @@ th:nth-child(2) {
   .versus {
     gap: 42px;
   }
+  .versus .dropdown {
+    --field-start: 7px;
+    --arrow-inset: 7px;
+  }
   .versus select {
     font-size: 12px;
     text-align: center;
-    padding: 0 20px 0 4px;
-  }
-  .versus .dropdown > svg {
-    right: 4px;
   }
   .statLine {
     font-size: 13px;
@@ -689,6 +705,24 @@ th:nth-child(2) {
 .wide {
   max-height: 94svh;
 }
+.wide .panel > header button {
+  margin-right: 0;
+}
+@media (max-width: 360px) {
+  .compareArea {
+    padding-inline: 9px;
+  }
+  .versus .dropdown {
+    --field-start: 6px;
+    --arrow-inset: 6px;
+  }
+  .roster :is(td, th):first-child {
+    width: 30%;
+  }
+  .roster :is(td, th):nth-child(2) {
+    width: 26%;
+  }
+}
 .wide header {
   position: sticky;
   top: 0;
@@ -739,7 +773,7 @@ th:nth-child(2) {
     gap: 44px;
   }
   .versus select {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 @media (max-height: 510px) {

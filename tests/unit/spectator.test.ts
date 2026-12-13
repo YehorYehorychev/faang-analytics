@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { trackLabel, conflict, type Box } from "../../src/replay/radar";
-import { heat, defaults, routes } from "../../src/replay/heat";
+import { aliveChange } from "../../src/replay/motion";
+import { heat, defaults, routes, openingLoss } from "../../src/replay/heat";
 import {
   carried,
   itemName,
@@ -8,7 +9,7 @@ import {
   utilityOf,
 } from "../../src/replay/loadout";
 import { lossMoney } from "../../src/replay/parse";
-import type { Replay } from "../../src/replay/types";
+import type { Replay, Round, Marker } from "../../src/replay/types";
 
 test("labels stay separate at a crossing and their offsets are speed limited", () => {
   const last = new Map<number, Box>();
@@ -165,4 +166,104 @@ test("missing loss counters are not zero, and the standard bonus has a ceiling",
     3400,
     3400,
   ]);
+});
+
+const death = (t: number, by: number, target: number): Marker => ({
+  t,
+  by,
+  target,
+  x: 200,
+  y: 400,
+  z: 0,
+  kind: "death",
+});
+const roundWith = (...events: Marker[]): Round => ({
+  events,
+  duration: 40,
+  side: 2,
+  winner: 3,
+  frames: [
+    {
+      t: 14.9,
+      players: Array.from({ length: 10 }, () => ({
+        hp: 100,
+        yaw: 0,
+        x: 200,
+        y: 400,
+        z: 0,
+        place: "Middle",
+      })),
+    },
+  ],
+});
+
+test("a response is from a teammate, against the same opponent, up to five seconds later", () => {
+  const loss = death(15, 6, 1);
+  expect(
+    openingLoss(roundWith(loss, death(15.2, 2, 5), death(20, 3, 6)))?.answer,
+  ).toBe(5);
+  for (const other of [
+    death(20.01, 3, 6),
+    death(16, 7, 6),
+    death(16, 1, 6),
+    death(16, 3, 7),
+    death(16, -1, 6),
+  ]) {
+    expect(openingLoss(roundWith(loss, other))?.answer).toBeUndefined();
+  }
+  for (const first of [
+    death(1, 2, 1),
+    death(1, -1, 4),
+    death(1, 6, -1),
+    death(15, 2, 5),
+  ]) {
+    expect(openingLoss(roundWith(first, loss))).toBeUndefined();
+  }
+});
+test("opening deaths are selected before applying player, time, side and floor filters", () => {
+  const game: Replay = {
+    map: "de_nuke",
+    me: 1,
+    names: [],
+    rounds: [
+      roundWith(death(15, 6, 1), death(18, 3, 6)),
+      roundWith(death(12, 1, 6), death(14, 8, 1)),
+      { ...roundWith(death(11, 6, 1)), side: 3 },
+    ],
+  };
+  const filter = {
+    ...defaults,
+    kind: "deaths" as const,
+    opening: true,
+    until: 15,
+    side: 2,
+    player: 10,
+  };
+  const d = heat(game, filter, (p) => p);
+  expect(d.count).toBe(2);
+  expect(d.eventRounds).toBe(1);
+  expect(d.moments).toMatchObject([
+    { answer: 3, round: 0, player: 1, won: false },
+  ]);
+  expect(heat(game, filter, (p) => p, "lower").eventRounds).toBe(0);
+  const both = heat(game, { ...filter, player: -1, group: -1 }, (p) => p);
+  expect(both.moments.map((x) => x.won)).toEqual([false, true]);
+  const enemy = heat(
+    game,
+    { ...filter, player: -1, side: 3, group: 1 },
+    (p) => p,
+  );
+  expect(enemy.moments).toMatchObject([
+    { round: 1, player: 6, won: true, answer: 2 },
+  ]);
+  expect(heat(game, { ...filter, opening: false }, (p) => p).eventRounds).toBe(
+    2,
+  );
+});
+test("alive counts use all losses between frames and group equal timestamps", () => {
+  const rd = roundWith(death(14.92, 1, 5), death(15, 3, 6), death(15, 7, 0));
+  expect(aliveChange(rd, 15)).toEqual({ before: [5, 4], after: [4, 3] });
+  expect(aliveChange(rd, 14)).toBeUndefined();
+  expect(aliveChange(roundWith(death(15, -1, -1)), 15)).toBeUndefined();
+  expect(aliveChange(roundWith(death(16, 3, 6)), 16)).toBeUndefined();
 });

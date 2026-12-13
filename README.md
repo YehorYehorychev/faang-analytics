@@ -39,9 +39,11 @@ Positions are sampled up to 16 times per second with interpolation. Streaks show
 
 **+** selects an uncropped square PNG or WebP for this tab. For a batch, include the current map and floor. Reset removes the override. A reload clears tab imports.
 
-In the kill feed, the latest row has a time marker. Your kills and deaths have text badges. Player cards show the primary or sidearm, current selection, remaining utility, armor, kit and C4 from the replay. A numbered flight tag identifies the thrower when recorded. Fire on the ground is labeled FIRE.
+In the kill feed, the latest row has a time marker. Your kills and deaths have text badges. Player cards show the primary or sidearm, current selection, remaining utility, armor, kit and C4 from the replay. A short colored trail follows each throw. Smoke and fire show the remaining seconds when the demo includes an end time.
 
-The [FACEIT Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) is shown when supplied. A manually verified owner snapshot is local only. The 30-match rating requires all 30 IDs to match and the snapshot expires for display after 24 hours. Missing scores stay blank.
+The **Heatmap → Deaths → Opening deaths** shows the first recorded death in a round, excluding ambiguous ties, unknown participants and deaths outside opposing teams. Open the row below the map to see how quickly a teammate eliminated the same opponent (up to 5 s) and whether the team that lost a player first won the round. The time range applies to the death. The response can fall outside that range. Pick an episode to start 5 s earlier. The kill feed shows the players alive on both teams before and after the latest event where the replay has enough data. Your team is on the left.
+
+[FACEIT Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) is shown when supplied. A manually verified owner snapshot is local only. The 30-match rating requires all 30 IDs to match and the snapshot expires for display after 24 hours. Missing scores stay blank.
 
 ## Run locally
 

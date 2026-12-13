@@ -13,6 +13,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
+  ChevronDown,
   Map as MapIcon,
   Activity,
   Trash2,
@@ -26,7 +27,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Replay } from "./types";
-import { useUI } from "../ui";
+import { Dropdown, useUI } from "../ui";
 import type { Key } from "../i18n";
 import { nameOf, W, H, visible, type Level } from "./map";
 import type { Terrain } from "./terrain";
@@ -45,6 +46,7 @@ import {
 } from "./heat";
 import { draw, interpolate, type Box } from "./radar";
 import "./viewer.css";
+import { aliveChange } from "./motion";
 import { EconomySheet } from "./Economy";
 import { Kill, PlayerCard, UtilityLegend } from "./Hud";
 
@@ -64,7 +66,7 @@ function Choice({
 }) {
   const { t } = useUI();
   return (
-    <select
+    <Dropdown
       value={v}
       aria-label={t(label)}
       onChange={(e) => set(e.target.value)}
@@ -74,10 +76,71 @@ function Choice({
           {text}
         </option>
       ))}
-    </select>
+    </Dropdown>
   );
 }
 type Jump = (index: number, item: Visit) => void;
+function OpeningReview({
+  data,
+  onMoment,
+}: {
+  data: Density;
+  onMoment: (v: Visit) => void;
+}) {
+  const { t, lang } = useUI();
+  const { moments } = data;
+  const delay = new Intl.NumberFormat(lang, {
+    style: "unit",
+    unit: "second",
+    unitDisplay: "narrow",
+    maximumFractionDigits: 2,
+  });
+  return (
+    <details className="openingReview">
+      <summary>
+        <span>
+          {t("answerCount")}{" "}
+          <b>
+            {moments.filter((m) => m.answer != null).length} / {moments.length}
+          </b>
+        </span>
+        <span>
+          {t("afterOpening")}{" "}
+          <b>
+            {moments.filter((m) => m.won).length} / {moments.length}
+          </b>
+        </span>
+        <ChevronDown aria-hidden="true" size={16} />
+      </summary>
+      <div className="openingList">
+        {moments.map((m) => (
+          <button
+            key={m.round}
+            onClick={() => onMoment(m)}
+            title={t("previewBefore")}
+          >
+            <span>
+              <Play size={11} aria-hidden="true" />
+              <b>R{m.round + 1}</b> {time(m.t)}
+            </span>
+            <span>
+              {data.group === -1 && t(m.player < 5 ? "mine" : "enemy") + " · "}
+              {m.place && nameOf(m.place)}
+            </span>
+            <span>
+              {m.answer != null
+                ? "+" + delay.format(m.answer)
+                : t("unanswered")}
+            </span>
+            <strong className={m.won ? "visitWin" : "visitLoss"}>
+              {t(m.won ? "win" : "loss")}
+            </strong>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
 function HeatView({
   bg,
   data,
@@ -124,20 +187,26 @@ function HeatView({
         </span>
       </figcaption>
       {data.kind !== "presence" && (
-        <div className="eventSummary">
+        <div
+          className={
+            data.opening ? "eventSummary openingSummary" : "eventSummary"
+          }
+        >
           <div className="eventRatio">
             {t(
-              data.kind === "deaths"
-                ? "mapDeaths"
-                : data.kind === "kills"
-                  ? "mapKills"
-                  : "mapContact",
+              data.opening
+                ? "openingOnly"
+                : data.kind === "deaths"
+                  ? "mapDeaths"
+                  : data.kind === "kills"
+                    ? "mapKills"
+                    : "mapContact",
             )}
             <strong>
               {data.count ? data.eventRounds + " / " + data.count : "—"}
             </strong>
           </div>
-          {data.moments.length > 0 && (
+          {!data.opening && data.moments.length > 0 && (
             <div
               className="eventJumps"
               role="group"
@@ -157,7 +226,7 @@ function HeatView({
                 </button>
               ))}
               {data.moments.length > 2 && (
-                <select
+                <Dropdown
                   aria-label={t("allMoments")}
                   value=""
                   onChange={(e) => {
@@ -174,7 +243,7 @@ function HeatView({
                       {m.place ? " · " + nameOf(m.place) : ""}
                     </option>
                   ))}
-                </select>
+                </Dropdown>
               )}
             </div>
           )}
@@ -213,6 +282,9 @@ function HeatView({
         />
         {!data.peak && <b>{t("noEvents")}</b>}
       </div>
+      {data.opening && data.moments.length > 0 && (
+        <OpeningReview data={data} onMoment={onMoment} />
+      )}
       {data.kind === "presence" && lanes.length > 0 && (
         <div className="lanes" role="group" aria-label={t("accessAreas")}>
           {lanes.map((name) => {
@@ -280,6 +352,10 @@ export function Heatmaps({
     [a, b, filter, project, level],
   );
   const max = Math.max(...views.map((v) => v.peak));
+  function jumpTo(i: number, visit: Visit) {
+    // Keep the whole team and follow-up visible after an opening death.
+    onJump(i, views[i].opening ? { ...visit, player: -1, lead: 5 } : visit);
+  }
   // Keep a missing area selectable at zero even in short windows or a 1v1.
   const baseAreas = useMemo(() => {
     const all = new Map<string, { x: number; y: number; n: number }>();
@@ -413,6 +489,16 @@ export function Heatmaps({
             ]),
           ]}
         />
+        {filter.kind === "deaths" && (
+          <button
+            className="flowToggle openingToggle"
+            aria-pressed={!!filter.opening}
+            onClick={() => update({ opening: !filter.opening })}
+          >
+            <Clock3 size={15} aria-hidden="true" />
+            {t("openingOnly")}
+          </button>
+        )}
         {filter.kind === "presence" && (
           <button
             className="flowToggle"
@@ -424,6 +510,9 @@ export function Heatmaps({
           </button>
         )}
       </div>
+      {filter.kind === "deaths" && filter.opening && (
+        <p className="contactNote">{t("openingNote")}</p>
+      )}
       {filter.kind === "presence" && filter.arrows && (
         <p className="contactNote">{t("flowHelp")}</p>
       )}
@@ -448,7 +537,7 @@ export function Heatmaps({
                   outlines,
                 }}
                 title={titles[i]}
-                onMoment={(v) => onJump(i, { ...v, lead: 5 })}
+                onMoment={(v) => jumpTo(i, { ...v, lead: 5 })}
               />
             ))}
           </div>
@@ -492,7 +581,9 @@ export function Heatmaps({
             {t("reviewZone")}
           </h3>
           <p>{t("chooseZone")}</p>
-          {filter.group === -1 && <p>{t("bothHint")}</p>}
+          {filter.group === -1 && (
+            <p>{t(views[0].opening ? "bothOpeningHint" : "bothHint")}</p>
+          )}
           {zone && (
             <>
               <Choice
@@ -602,7 +693,7 @@ export function Heatmaps({
                           .map((visit) => (
                             <button
                               key={visit.round}
-                              onClick={() => onJump(i, visit)}
+                              onClick={() => jumpTo(i, visit)}
                               title={
                                 visit.opponent == null
                                   ? t("roundMark") + " " + (visit.round + 1)
@@ -671,10 +762,18 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     const el = rail.current,
       target = el?.children[index] as HTMLElement | undefined;
     if (!target || !el) return;
-    const offset =
-      target.getBoundingClientRect().left - el.getBoundingClientRect().left;
-    if (offset < 0 || offset + target.offsetWidth > el.clientWidth)
-      el.scrollLeft += offset - (el.clientWidth - target.offsetWidth) / 2;
+    const reveal = () => {
+      const bounds = el.getBoundingClientRect();
+      const slot = target.getBoundingClientRect();
+      if (slot.left < bounds.left - 0.5 || slot.right > bounds.right + 0.5)
+        el.scrollLeft +=
+          slot.left - bounds.left - (bounds.width - slot.width) / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(el);
+    observer.observe(target);
+    return () => observer.disconnect();
   }, [index, hidden]);
   const tags = useRef(new Map<number, Box>());
   const rd = game.rounds[index];
@@ -700,6 +799,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   useEffect(() => {
     if (!seekTo) return;
     if (seekTo.level) field.setFloor(seekTo.level);
+    if (seekTo.player === -1) setZoom(1);
     select(seekTo.round);
     follow(seekTo.player);
     pair(seekTo.opponent ?? -1);
@@ -874,6 +974,10 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   const active = plays.reduce(
     (a, e, i) => (e.num === index && position >= e.t ? i : a),
     -1,
+  );
+  const strength = useMemo(
+    () => (active >= 0 ? aliveChange(rd, plays[active].t) : undefined),
+    [rd, plays, active],
   );
   const feed = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1072,7 +1176,25 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
       <aside className="feed">
         <h3>
           {t("feed")}{" "}
-          <small>{rival >= 0 ? t("allRounds") : plays.length}</small>
+          {strength ? (
+            <small
+              className="aliveChange"
+              title={t("aliveChange")}
+              aria-label={
+                t("aliveChange") +
+                " " +
+                strength.before.join(" v ") +
+                " → " +
+                strength.after.join(" v ")
+              }
+            >
+              <span>{strength.before.join("v")} → </span>
+              <b className="squad0">{strength.after[0]}</b>v
+              <b className="squad1">{strength.after[1]}</b>
+            </small>
+          ) : (
+            <small>{rival >= 0 ? t("allRounds") : plays.length}</small>
+          )}
         </h3>
         <div className="duels" ref={feed}>
           {plays.map((e, i) => (
@@ -1171,7 +1293,10 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
                   key={i}
                   className={squad(e.by)}
                   style={{
-                    left: (100 * e.t) / rd.duration + "%",
+                    left:
+                      "clamp(0px, " +
+                      (100 * e.t) / rd.duration +
+                      "%, 100% - 3px)",
                     background: e.kind === "bomb" ? "#ff5d58" : undefined,
                   }}
                 />

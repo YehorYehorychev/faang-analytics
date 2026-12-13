@@ -1,4 +1,4 @@
-import type { Replay, Point, Position } from "./types";
+import type { Replay, Round, Point, Position } from "./types";
 import { interpolate } from "./motion";
 import { W, H, type Project, visible, type Level } from "./map";
 export type Filter = {
@@ -7,6 +7,7 @@ export type Filter = {
   until: number;
   player: number;
   arrows?: boolean;
+  opening?: boolean;
   kind: "presence" | "contact" | "kills" | "deaths";
 };
 export const defaults: Filter = {
@@ -21,6 +22,7 @@ export type Visit = {
   level?: Level;
   from?: string;
   opponent?: number;
+  answer?: number;
   initiator?: number;
   round: number;
   t: number;
@@ -37,6 +39,31 @@ type Site = {
 const step = 5,
   width = W / step,
   height = H / step;
+// Measure only an observed response to the first death in the round.
+// The time window for the opening never truncates the follow-up.
+export function openingLoss(rd: Round) {
+  const first = rd.events.find((e) => e.kind === "death");
+  if (
+    !first ||
+    first.by < 0 ||
+    first.target < 0 ||
+    first.by < 5 === first.target < 5 ||
+    rd.events.some((e) => e !== first && e.kind === "death" && e.t === first.t)
+  )
+    return;
+  const response = rd.events.find(
+    (e) =>
+      e.kind === "death" &&
+      e.t > first.t &&
+      e.t <= first.t + 5 &&
+      e.target === first.by &&
+      e.by >= 0 &&
+      e.by !== first.target &&
+      e.by < 5 === first.target < 5,
+  );
+  return { first, answer: response ? response.t - first.t : undefined };
+}
+
 export function heat(
   game: Replay,
   f: Filter,
@@ -62,6 +89,7 @@ export function heat(
   // Coarse lookup for clicks on observed events. Keep all co-located callouts.
   const samples = new Map<number, Set<string>>();
   let count = 0;
+  const opening = f.kind === "deaths" && !!f.opening;
   const player = f.player === 10 ? game.me : f.player;
   const group = player >= 0 ? Number(player >= 5) : f.group;
   for (const [round, rd] of game.rounds.entries()) {
@@ -72,6 +100,8 @@ export function heat(
       { name: string; since: number; prior?: string }
     >();
     count++;
+    const loss = opening ? openingLoss(rd) : undefined;
+    if (opening && !loss) continue;
     function record(
       i: number,
       p: Position,
@@ -107,15 +137,18 @@ export function heat(
       // First contact has two participants. A multi-kill still counts once.
       if (f.kind !== "presence") {
         eventRounds.add(round);
-        if (player >= 0)
+        if (player >= 0 || opening)
           moments.push({
+            answer: loss?.answer,
             round,
             level,
             t,
             player: i,
             opponent,
             initiator,
-            won: rd.winner === side,
+            won:
+              rd.winner ===
+              (opening && group === -1 && i >= 5 ? 5 - rd.side : side),
             place: p.place,
           });
       }
@@ -176,7 +209,9 @@ export function heat(
           opponent,
           initiator,
           from: from !== p.place ? from : undefined,
-          won: rd.winner === side,
+          won:
+            rd.winner ===
+            (opening && group === -1 && i >= 5 ? 5 - rd.side : side),
         });
       sites.set(p.place, v);
     }
@@ -230,12 +265,21 @@ export function heat(
     } else
       for (const e of rd.events) {
         if (e.kind !== "death" || (f.until && e.t > f.until)) continue;
+        if (loss && e !== loss.first) continue;
         const killed = f.kind === "deaths",
           i = killed ? e.target : e.by;
         if (!killed && (e.by < 0 || e.target < 0 || e.by < 5 === e.target < 5))
           continue;
         const pos = interpolate(rd.frames, Math.max(0, e.t - 0.065))[i];
-        if (pos) record(i, killed ? { ...pos, x: e.x, y: e.y } : pos, e.t, 1);
+        if (killed) {
+          // A death marker can fall between two sampled frames.
+          record(
+            i,
+            { yaw: 0, hp: 0, ...pos, x: e.x, y: e.y, z: e.z ?? pos?.z },
+            e.t,
+            1,
+          );
+        } else if (pos) record(i, pos, e.t, 1);
       }
   }
   // Gaussian smoothing of real player-seconds or events per eligible round.
@@ -283,6 +327,7 @@ export function heat(
     moments,
     arrows,
     group,
+    opening,
     kind: f.kind,
   };
 }

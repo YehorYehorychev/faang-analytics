@@ -32,7 +32,7 @@ import {
   type Detail,
   type Member,
 } from "./model";
-import { Dialog, Loader, request, useUI } from "./ui";
+import { Dialog, Dropdown, Loader, request, useUI } from "./ui";
 import { message, type T, type Locale, type Key } from "./i18n";
 import type { View } from "./main";
 import "./dashboard.css";
@@ -54,6 +54,20 @@ const date = (m: Match, lang: Locale) =>
         month: "short",
         year: "2-digit",
       })
+    : "—";
+// The full score is already above each picker. Short dates leave room
+// to distinguish multiple matches played on the same day.
+const matchTime = (m: Match, lang: Locale) =>
+  m.time
+    ? new Date(m.time * 1000)
+        .toLocaleString(lang, {
+          day: "2-digit",
+          month: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hourCycle: "h23",
+        })
+        .replace(",", "")
     : "—";
 const result = (m: Match, t: T) =>
   m.win === null ? "—" : t(m.win ? "win" : "loss");
@@ -136,16 +150,13 @@ function Select({
   children: ReactNode;
 }) {
   return (
-    <div className="dropdown">
-      <select
-        value={value}
-        onChange={(e) => change(e.currentTarget.value)}
-        aria-label={label}
-      >
-        {children}
-      </select>
-      <ChevronDown size={15} />
-    </div>
+    <Dropdown
+      value={value}
+      onChange={(e) => change(e.currentTarget.value)}
+      aria-label={label}
+    >
+      {children}
+    </Dropdown>
   );
 }
 function useBoards(rows: Match[]) {
@@ -669,7 +680,7 @@ function Compare({
                   .filter((o) => o.win === m.win)
                   .map((x) => (
                     <option key={x.id} value={x.id}>
-                      {date(x, lang)} · {score(x)}
+                      {matchTime(x, lang)}
                     </option>
                   ))}
               </Select>

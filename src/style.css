@@ -70,7 +70,14 @@ select:focus-visible,
 summary:focus-visible,
 .language:focus-within {
   outline: 2px solid #fc9898;
-  outline-offset: 4px;
+  outline-offset: 3px;
+}
+.segmented button:focus-visible,
+.roundsRail button:focus-visible,
+.radarStyles button:focus-visible,
+.teamLens button:focus-visible,
+.layerLens button:focus-visible {
+  outline-offset: -2px;
 }
 svg {
   flex: none;
@@ -676,6 +683,7 @@ summary {
     gap: 10px;
   }
   .search label {
+    width: 100%;
     background: #16171bf5;
     border: 1px solid #37383e;
     border-radius: 9px;
@@ -802,7 +810,7 @@ summary {
 .cardSearch label {
   font-size: 13px;
   font-weight: 600;
-  color: var(--muted);
+  color: var(--sub);
 }
 .cardSearch input {
   display: block;
@@ -814,4 +822,15 @@ summary {
   margin-top: 9px;
   min-height: 46px;
   color: white;
+}
+
+.cardSearch input:focus-visible {
+  border-color: #ff7676;
+  box-shadow: 0 0 0 3px #f7444426;
+}
+@media (max-width: 720px) {
+  .search input,
+  .cardSearch input {
+    font-size: 16px;
+  }
 }

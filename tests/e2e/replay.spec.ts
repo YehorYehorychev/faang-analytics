@@ -168,6 +168,51 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
     await page.setViewportSize({ width: 1280, height: 800 });
   }
   await expect(start).toHaveValue("0");
+  const lastRound = String(rounds - 1);
+  await start.selectOption(lastRound);
+  await page.locator(".transport select").selectOption("0.25");
+  for (const [width, height] of [
+    [320, 568],
+    [568, 320],
+    [812, 375],
+    [768, 1024],
+    [1280, 720],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() =>
+        page.locator(".roundsRail [aria-pressed=true]").evaluate((el) => {
+          const a = el.getBoundingClientRect(),
+            b = el.parentElement!.getBoundingClientRect();
+          return a.left >= b.left - 1 && a.right <= b.right + 1;
+        }),
+      )
+      .toBe(true);
+    await expect(page.locator(".transport button")).toBeInViewport({
+      ratio: 0.98,
+    });
+    const checks = await page
+      .locator(".roundMenu select, .transport select")
+      .evaluateAll((fields) =>
+        fields.map((el) => {
+          const r = el.getBoundingClientRect(),
+            svg = el.nextElementSibling!;
+          const icon = svg.getBoundingClientRect(),
+            style = getComputedStyle(el);
+          return (
+            Math.abs((r.top + r.bottom - icon.top - icon.bottom) / 2) < 1 &&
+            r.right - icon.right >= 7 &&
+            parseFloat(style.paddingRight) > r.right - icon.left + 3 &&
+            style.appearance === "none" &&
+            getComputedStyle(svg).pointerEvents === "none"
+          );
+        }),
+      );
+    expect(checks).toEqual([true, true]);
+  }
+  await start.selectOption("0");
+  await page.locator(".transport select").selectOption("1");
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.locator(".economyBtn").click();
   await expect(page.locator(".ecoTeams .ecoLine b")).toHaveCount(10);
   await page.keyboard.press("Escape");
@@ -403,6 +448,29 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   expect(Math.abs(tops[0] - tops[1])).toBeLessThan(1);
   await filters.first().selectOption("0");
   await filters.last().selectOption("0");
+  await filters.nth(1).selectOption("-1");
+  await pair.locator(".teamLens button").first().click();
+  const openings = pair.locator(".openingToggle");
+  await openings.click();
+  const lists = pair.locator(".openingReview");
+  if (await lists.count()) {
+    await lists.first().locator("summary").click();
+    const y = await pair
+      .locator(".thermal canvas")
+      .evaluateAll((maps) => maps.map((el) => el.getBoundingClientRect().top));
+    expect(Math.abs(y[0] - y[1])).toBeLessThan(1);
+    const jump = pair
+      .locator(".openingReview[open] .openingList button")
+      .first();
+    const n = Number((await jump.locator("b").innerText()).slice(1));
+    await jump.click();
+    await expect(page.locator(".roundMenu select")).toHaveValue(String(n - 1));
+    await expect(page.locator(".people [aria-pressed=true]")).toHaveCount(0);
+    await page.locator(".compareReplay").click();
+    await expect(openings).toHaveAttribute("aria-pressed", "true");
+  }
+  await openings.click();
+  await filters.nth(1).selectOption("10");
   const moments = pair.locator(".eventJumps select").first();
   if (await moments.count()) {
     const last = moments.locator("option").last();

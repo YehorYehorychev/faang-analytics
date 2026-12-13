@@ -1,32 +1,8 @@
 import type { Replay, Point, Round, Marker } from "./types";
 import { W, H, visible, type Level, type Project } from "./map";
 import { interpolate } from "./motion";
-import { effects, utilityOf, type Utility } from "./loadout";
-type Tag = {
-  p: Point;
-  label: string;
-  color: string;
-  utility?: Utility;
-  centered?: boolean;
-  owner?: number;
-};
-const glyphs = new Map<Utility, Path2D>();
-function paintTag(c: Pen, id: Utility, b: Box, size: number) {
-  let icon = glyphs.get(id);
-  if (!icon) {
-    icon = new Path2D(effects[id].shape);
-    glyphs.set(id, icon);
-  }
-  c.save();
-  c.translate(b.x - b.w / 2 + 4 * size, b.y - 8 * size);
-  c.scale((16 * size) / 24, (16 * size) / 24);
-  c.strokeStyle = effects[id].color;
-  c.lineWidth = 2.6;
-  c.lineCap = "round";
-  c.lineJoin = "round";
-  c.stroke(icon);
-  c.restore();
-}
+import { effects, utilityOf } from "./loadout";
+type Timer = { p: Point; label: string; color: string };
 export { interpolate } from "./motion";
 export { transform } from "./map";
 export { defaults, heat } from "./heat";
@@ -217,7 +193,7 @@ function effect(
   project: Project,
   level: Level,
   map: string,
-  timers: Tag[],
+  timers: Timer[],
 ) {
   const age = t - e.t;
   if (age < 0) return;
@@ -249,14 +225,6 @@ function effect(
     c.restore();
     dot(c, now, 7, "#0c111d");
     dot(c, now, 5, color);
-    if (utility)
-      timers.push({
-        p: now,
-        color,
-        label: effects[utility].label,
-        utility,
-        owner: e.by >= 0 ? e.by : undefined,
-      });
   } else if (e.kind === "fire" && age < 0.16) {
     const angle = (-(e.angle ?? 0) * Math.PI) / 180;
     const along = (n: number) => ({
@@ -333,7 +301,6 @@ function effect(
     const flash = e.kind === "flash",
       utility = flash ? "FB" : "HE",
       hue = effects[utility].color;
-    timers.push({ p, color: hue, label: effects[utility].label, utility });
     const progress = cap(age / (flash ? 0.85 : 0.72), 0, 1),
       wave = 1 - (1 - progress) ** 3;
     c.save();
@@ -380,19 +347,23 @@ function effect(
     c.restore();
   } else if (e.kind === "decoy" && age < 1) {
     const color = effects.DC.color;
-    timers.push({ p, color, label: effects.DC.label, utility: "DC" });
     c.save();
-    c.globalAlpha = 1 - age;
-    c.lineWidth = 2;
+    // Staggered ripples read as sound even without the purple hue.
+    c.lineWidth = 2.4;
     c.strokeStyle = color;
-    c.beginPath();
-    c.arc(p.x, p.y, 4 + 32 * age, 0, tau);
-    c.stroke();
+    for (const delay of [0, 0.22, 0.44]) {
+      const phase = (age - delay) / 0.56;
+      if (phase < 0 || phase >= 1) continue;
+      c.globalAlpha = 1 - phase;
+      c.beginPath();
+      c.arc(p.x, p.y, 4 + 32 * phase, 0, tau);
+      c.stroke();
+    }
     c.restore();
   } else if (e.kind === "smoke" || e.kind === "burn") {
     const smoke = e.kind === "smoke";
     const remaining = (e.end ?? Infinity) - t;
-    if (remaining < 0) return;
+    if (remaining <= 0) return;
     const grow = cap(0.3 + age * 1.6, 0.2, 1);
     const unit = Math.abs(project({ x: e.x + 20, y: e.y }).x - p.x);
     const radius = (smoke ? 8 : 6.5) * unit * grow;
@@ -440,15 +411,8 @@ function effect(
     );
     c.stroke();
     c.restore();
-    timers.push({
-      p,
-      utility,
-      centered: age >= 1.1,
-      label:
-        (age < 1.1 || !e.end ? (smoke ? "SMOKE" : "FIRE") : "") +
-        (e.end ? " " + Math.ceil(remaining) + "s" : ""),
-      color,
-    });
+    if (e.end != null)
+      timers.push({ p, label: Math.ceil(remaining) + "s", color });
   } else if (e.kind === "bomb") {
     glow(c, p, 22 + 6 * Math.cos(age * 6), "#ff4a45");
     timers.push({ p, label: "C4", color: "#ff9393" });
@@ -489,7 +453,7 @@ export function draw(
   c.translate(dx, dy);
   c.scale(zoom, zoom);
   c.drawImage(bg, 0, 0, W, H);
-  const timers: Tag[] = [];
+  const timers: Timer[] = [];
   const blinded = new Map<number, number>();
   const confirmed = new Set(
     round.events
@@ -570,7 +534,7 @@ export function draw(
   // Resolve the complete layout first. Draw all leaders under the markers
   // and plates so that a late label cannot cross another player's text.
   const labels: { i: number; tag: Box; hue: string }[] = [];
-  const badges: (Tag & { b: Box })[] = [];
+  const badges: (Timer & { b: Box })[] = [];
   for (const { i, p, hue } of markers) {
     const label = game.names[i],
       height = 21 * size;
@@ -597,17 +561,8 @@ export function draw(
   for (const timer of timers) {
     const p = screen(timer.p);
     if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
-    c.font = "bold " + 14 * size + "px Arial";
-    const w =
-      c.measureText(timer.label.trim()).width +
-      ((timer.utility ? 28 : 13) + (timer.owner == null ? 0 : 19)) * size;
-    const b = arrange(
-      p,
-      w,
-      22 * size,
-      used,
-      timer.utility && !timer.centered ? 23 * size : 0,
-    );
+    // Reserve a stable footprint as the countdown goes from 10 to 9.
+    const b = arrange(p, 30 * size, 17 * size, used, 0);
     if (!b) continue;
     if (b.y !== p.y || b.x !== p.x) line(c, p, b, 1, timer.color);
     badges.push({ b, ...timer });
@@ -653,26 +608,15 @@ export function draw(
     );
     c.restore();
   }
-  for (const { b, label, color, utility, owner } of badges) {
-    box(c, b, "#09111bf5");
-    c.strokeStyle = color + "a8";
-    c.lineWidth = 1.15 * size;
-    c.stroke();
-    if (utility) paintTag(c, utility, b, size);
-    c.font = "bold " + 14 * size + "px Arial";
+  // A small text halo keeps the timer legible over smoke and floor textures.
+  c.font = "bold " + 14 * size + "px Arial";
+  c.lineJoin = "round";
+  c.lineWidth = 3.6 * size;
+  c.strokeStyle = "#07101de6";
+  for (const { b, label, color } of badges) {
     c.fillStyle = color;
-    c.fillText(
-      label.trim(),
-      b.x + (owner != null ? -0.5 : utility ? 9 : 0) * size,
-      b.y + size * 0.55,
-    );
-    if (owner != null) {
-      const pos = { x: b.x + b.w / 2 - 12 * size, y: b.y };
-      dot(c, pos, 8 * size, ink[Number(owner >= 5)]);
-      c.font = "bold " + 11.75 * size + "px Arial";
-      c.fillStyle = "#08111a";
-      c.fillText(String(owner + 1), pos.x, pos.y + 0.4 * size);
-    }
+    c.strokeText(label, b.x, b.y + size * 0.55);
+    c.fillText(label, b.x, b.y + size * 0.55);
   }
   c.restore();
   return used;

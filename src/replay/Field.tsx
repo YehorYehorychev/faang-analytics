@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { ExternalLink } from "lucide-react";
-import { useUI } from "../ui";
+import { Dropdown, useUI } from "../ui";
 import type { Replay } from "./types";
 import { compile, surveyFor, type Atlas } from "./terrain";
 import {
@@ -248,7 +248,7 @@ export function useField(a: Replay, b?: Replay, sharedFloor?: FloorState) {
   const caption = (
     <div className="fieldNote" data-background={style}>
       {split !== undefined && (
-        <select
+        <Dropdown
           value={level}
           aria-label={t("floor")}
           onChange={(e) => {
@@ -258,7 +258,7 @@ export function useField(a: Replay, b?: Replay, sharedFloor?: FloorState) {
         >
           <option value="upper">{t("upper")}</option>
           <option value="lower">{t("downstairs")}</option>
-        </select>
+        </Dropdown>
       )}
       {!local &&
         !waiting &&

@@ -1,13 +1,23 @@
 import { createContext, useContext, useEffect, useRef } from "react";
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
 import mark from "../brand/FAANG_F.svg";
-import type { ReactNode } from "react";
+import type { ComponentPropsWithoutRef, ReactNode } from "react";
 import { translate, type Locale } from "./i18n";
 export const Context = createContext({
   lang: "en" as Locale,
   t: translate("en"),
 });
 export const useUI = () => useContext(Context);
+// Keep the native picker for touch, keyboard and assistive technology.
+export function Dropdown(props: ComponentPropsWithoutRef<"select">) {
+  return (
+    <span className="dropdown">
+      <select {...props} />
+      <ChevronDown size={16} aria-hidden="true" />
+    </span>
+  );
+}
+
 export function Dialog({
   title,
   children,

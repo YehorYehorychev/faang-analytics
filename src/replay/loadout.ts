@@ -2,43 +2,41 @@
 export const effects = {
   SM: {
     color: "#93deff",
-    label: "SMOKE",
     key: "smokeLabel",
-    shape: "M5 17a4 4 0 1 1 1-8 6 6 0 0 1 11.5 0A4 4 0 1 1 18 17ZM5 21h12",
+    shape: "M9 2h6l4 3v5h-2V6l-2-1v2H9zM6 8h11v3H6zm0 5h11v7l-1 2H7l-1-2z",
+    stripe: "M6 11h11v2H6z",
   },
   FB: {
     color: "#ffe985",
-    label: "FLASH",
     key: "flashLabel",
     shape:
-      "M12 2l2 7 8 3-8 2-2 8-2-8-8-2 8-3zM4 4l1 1m14 14 1 1M4 20l1-1M19 5l1-1",
+      "M9 2h6l4 3v5h-2V6l-2-1v2H9zM6 7h11v3H6zm2 3h7v9H8zm-2 9h11v3H6zM10 11h3v2h-3zm0 4h3v2h-3z",
+    stripe: "M6 19h11v3H6z",
   },
   HE: {
     color: "#ff7885",
-    label: "HE",
     key: "heLabel",
-    shape: "M12 3l9 6-3.5 11h-11L3 9zM12 8v5m0 3v.1",
+    shape: "M9 3h7l4 4v4l-5-5v2H9zM4 12q1-4 8-4t8 4zm0 2h16a8 8 0 0 1-16 0",
+    stripe: "M4 12h16v2H4z",
   },
   MO: {
     color: "#ff9d51",
-    label: "MOLLY",
     key: "mollyLabel",
-    shape:
-      "M12 2C13 8 4 9 5 15a7 7 0 0 0 14-1c0-2-1-4-2-5l-2 3c1-5-1-9-3-10zM12 14l-2 4a2 2 0 0 0 4 0z",
+    shape: "M10 2h5v3h-1v4l3 3v9l-1 1H7l-1-1v-9l4-3zm5 1 5-2-1 3 2 3z",
+    stripe: "M6 14h11v4H6z",
   },
   IN: {
     color: "#ff9d51",
-    label: "INC",
     key: "incLabel",
-    shape:
-      "M12 2C13 8 4 9 5 15a7 7 0 0 0 14-1c0-2-1-4-2-5l-2 3c1-5-1-9-3-10zM9 15h6m-5 3h4",
+    shape: "M8 2h7l4 4v4l-4-5v2H8zM6 8h11l1 3v9l-2 2H7l-2-2v-9z",
+    stripe: "M5 11h13v8H5z",
   },
   DC: {
     color: "#d8abff",
-    label: "DECOY",
     key: "decoyLabel",
     shape:
-      "M12 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4M7 6a8 8 0 0 0 0 12m10 0a8 8 0 0 0 0-12M4 3a12 12 0 0 0 0 18M20 3a12 12 0 0 1 0 18",
+      "M9 2h6l4 3v5h-2V6l-2-1v2H9zM6 7h11v3H6zm2 4h7v3H8zm0 4h7v3H8zm-2 4h11v3H6z",
+    stripe: "M6 7h11v3H6zm0 12h11v3H6z",
   },
 } as const;
 export type Utility = keyof typeof effects;

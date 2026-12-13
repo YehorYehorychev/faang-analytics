@@ -160,6 +160,20 @@ const copy = {
     "Наибольшая разница по доле раундов",
     "Найбільша різниця за часткою раундів",
   ],
+  aliveChange: [
+    "Players alive before and after the last event. Your team comes first.",
+    "Сколько игроков в живых до и после последнего события. Твоя команда слева.",
+    "Скільки гравців живі до та після останньої події. Твоя команда ліворуч.",
+  ],
+  openingOnly: ["Opening deaths", "Первые смерти", "Перші смерті"],
+  openingNote: [
+    "First death in each round. A trade counts if a teammate eliminates the same opponent within 5 seconds. Results are for the team that lost a player first.",
+    "Первая смерть в раунде. Размен засчитан, если союзник убил того же соперника за 5 секунд. Итог показан для команды, которая первой потеряла игрока.",
+    "Перша смерть у раунді. Розмін зараховано, якщо союзник убив того самого суперника за 5 секунд. Результат для команди, яка першою втратила гравця.",
+  ],
+  answerCount: ["Traded in 5s", "Размен за 5 с", "Розмін за 5 с"],
+  afterOpening: ["Rounds recovered", "Выиграно", "Виграно"],
+  unanswered: ["Untraded", "Без размена", "Без розміну"],
   mapDeaths: ["Rounds with a death", "Раунды со смертью", "Раунди зі смертю"],
   mapKills: ["Rounds with a kill", "Раунды с убийством", "Раунди з убивством"],
   mapContact: [
@@ -231,6 +245,11 @@ const copy = {
     "Analyze your FACEIT matches, discover your strongest maps and compare wins with losses.",
     "Анализируй матчи FACEIT, находи свои сильные карты и сравнивай победы с поражениями.",
     "Аналізуй матчі FACEIT, знаходь свої сильні мапи та порівнюй перемоги з поразками.",
+  ],
+  fieldHint: [
+    "Nickname or FACEIT link",
+    "Ник или ссылка FACEIT",
+    "Нік або посилання FACEIT",
   ],
   field: [
     "FACEIT nickname or profile link",
@@ -497,6 +516,11 @@ const copy = {
     "Each area counts once per round. Routes use the first entrant’s previous area (≥0.4 s). Wins refer to the selected team.",
     "Раунд учитывается один раз в каждой зоне. Маршрут — предыдущая зона первого вошедшего игрока (от 0,4 с). Победы указаны для выбранной команды.",
     "Раунд враховано один раз у кожній зоні. Маршрут — попередня зона першого гравця, що увійшов (від 0,4 с). Перемоги вказано для обраної команди.",
+  ],
+  bothOpeningHint: [
+    "Side filters refer to your team. Each result is for the team that lost a player first.",
+    "Фильтр стороны относится к твоей команде. Результат указан для команды, первой потерявшей игрока.",
+    "Фільтр сторони стосується твоєї команди. Результат вказано для команди, яка першою втратила гравця.",
   ],
   bothHint: [
     "Both teams combined. Side and round results refer to your team.",
