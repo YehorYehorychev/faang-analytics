@@ -118,16 +118,22 @@ export function trackLabel(
     y: start.y + (ideal.y - start.y) * ease,
   });
   const open = (q: Box) => !used.some((b) => conflict(b, q));
+  // Start moving before a name actually collides. Leave the final few
+  // pixels as a buffer while easing toward a free slot.
+  const tight = (b: Box, q: Box) =>
+    Math.abs(b.x - q.x) < (b.w + q.w) / 2 + 7 &&
+    Math.abs(b.y - q.y) < (b.h + q.h) / 2 + 7;
+  const spacious = (q: Box) => !used.some((b) => tight(b, q));
   let goal: Box | undefined;
-  if (open(near)) goal = near;
+  if (spacious(near)) goal = near;
   else {
     const options = [clamp(start)];
     for (const b of used) {
-      if (!conflict(b, near) && !conflict(b, start)) continue;
+      if (!tight(b, near) && !tight(b, start)) continue;
       for (const d of [-1, 1]) {
         options.push(
-          clamp({ ...near, x: b.x + d * ((b.w + w) / 2 + 3.5) }),
-          clamp({ ...near, y: b.y + d * ((b.h + h) / 2 + 3.5) }),
+          clamp({ ...near, x: b.x + d * ((b.w + w) / 2 + 7.5) }),
+          clamp({ ...near, y: b.y + d * ((b.h + h) / 2 + 7.5) }),
         );
       }
     }
@@ -135,6 +141,7 @@ export function trackLabel(
       Math.hypot(a.x - start.x, a.y - start.y) +
       0.15 * Math.hypot(a.x - ideal.x, a.y - ideal.y);
     goal =
+      options.filter(spacious).sort((a, b) => cost(a) - cost(b))[0] ??
       options.filter(open).sort((a, b) => cost(a) - cost(b))[0] ??
       arrange(p, w, h, [...used], up, start);
   }
@@ -511,6 +518,41 @@ export function draw(
   }
   c.textAlign = "center";
   c.textBaseline = "middle";
+  // Resolve the complete layout first. Draw all leaders under the markers
+  // and plates so that a late label cannot cross another player's text.
+  const labels: { i: number; tag: Box; hue: string }[] = [];
+  const badges: { b: Box; label: string; color: string }[] = [];
+  for (const { i, p, hue } of markers) {
+    const label = game.names[i],
+      height = 21 * size;
+    c.font = "bold " + 15 * size + "px Arial";
+    const width = Math.min(165 * size, c.measureText(label).width + 14 * size);
+    const tag = trackLabel(
+      p,
+      width,
+      height,
+      used,
+      r + height * 0.5 + 9,
+      previous.get(i),
+      t,
+    );
+    if (!tag) continue;
+    previous.set(i, tag);
+    if (!tag.opacity) continue;
+    labels.push({ i, tag, hue });
+    c.save();
+    c.globalAlpha = tag.opacity * 0.7;
+    line(c, p, tag, 1.35, hue);
+    c.restore();
+  }
+  for (const timer of timers) {
+    const p = screen(timer.p);
+    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
+    const b = arrange(p, 34 * size, 19 * size, used, 0);
+    if (!b) continue;
+    if (b.y !== p.y || b.x !== p.x) line(c, p, b, 1, timer.color);
+    badges.push({ b, ...timer });
+  }
   for (const { i, p, hue } of [...markers].reverse()) {
     const nearest = markers.reduce(
       (best, m) =>
@@ -534,26 +576,12 @@ export function draw(
       c.stroke();
     }
   }
-  for (const { i, p, hue } of markers) {
-    const label = game.names[i],
-      height = 21 * size;
-    c.font = "bold " + 15 * size + "px Arial";
-    const width = Math.min(165 * size, c.measureText(label).width + 14 * size);
-    const tag = trackLabel(
-      p,
-      width,
-      height,
-      used,
-      r + height * 0.5 + 6,
-      previous.get(i),
-      t,
-    );
-    if (!tag) continue;
-    previous.set(i, tag);
-    if (!tag.opacity) continue;
+  c.font = "bold " + 15 * size + "px Arial";
+  for (const { i, tag, hue } of labels) {
+    const { w: width, h: height } = tag;
+    const label = game.names[i];
     c.save();
-    c.globalAlpha = tag.opacity;
-    line(c, { x: p.x, y: p.y + Math.sign(tag.y - p.y) * r }, tag, 1.6, hue);
+    c.globalAlpha = tag.opacity ?? 1;
     box(c, tag, follow === i ? "#f6f9ff" : "#080e18f2");
     c.fillStyle = follow === i ? "#101823" : hue;
     c.fillText(label, tag.x, tag.y, width - 7);
@@ -566,16 +594,11 @@ export function draw(
     );
     c.restore();
   }
-  for (const timer of timers) {
-    const p = screen(timer.p);
-    if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
-    const b = arrange(p, 34 * size, 19 * size, used, 0);
-    if (!b) continue;
-    if (b.y !== p.y) line(c, p, b, 1, timer.color);
+  for (const { b, label, color } of badges) {
     box(c, b, "#0c1421e8");
     c.font = "bold " + 14 * size + "px Arial";
-    c.fillStyle = timer.color;
-    c.fillText(timer.label, b.x, b.y);
+    c.fillStyle = color;
+    c.fillText(label, b.x, b.y);
   }
   c.restore();
   return used;

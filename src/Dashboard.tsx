@@ -819,6 +819,9 @@ export default function Dashboard({
   const comparable = (row: Match) => matches.some((m) => same(m, row));
   function compare(row: Match | null) {
     open(null);
+    // A replay opened from the pair sits over an existing comparison. Keep
+    // its matches, selected round filter and scroll position on return.
+    if (mode === "compare") return;
     setStart(row);
     setMode("compare");
     window.scrollTo(0, 0);

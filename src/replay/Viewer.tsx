@@ -1,5 +1,6 @@
 import {
   useState,
+  useLayoutEffect,
   useEffect,
   useMemo,
   useRef,
@@ -87,7 +88,9 @@ function HeatView({
   centers,
   lanes,
   terrain,
+  onMoment,
 }: {
+  onMoment: (v: Visit) => void;
   terrain?: Terrain;
   lanes: string[];
   centers: ReturnType<typeof sharedSites>;
@@ -118,6 +121,63 @@ function HeatView({
           {t("rounds")} · {data.count}
         </span>
       </figcaption>
+      {data.kind !== "presence" && (
+        <div className="eventSummary">
+          <div className="eventRatio">
+            {t(
+              data.kind === "deaths"
+                ? "mapDeaths"
+                : data.kind === "kills"
+                  ? "mapKills"
+                  : "mapContact",
+            )}
+            <strong>
+              {data.count ? data.eventRounds + " / " + data.count : "—"}
+            </strong>
+          </div>
+          {data.moments.length > 0 && (
+            <div
+              className="eventJumps"
+              role="group"
+              aria-label={t("allMoments")}
+            >
+              {data.moments.slice(0, 2).map((m, i) => (
+                <button
+                  type="button"
+                  key={i}
+                  title={t("previewBefore")}
+                  onClick={() => onMoment(m)}
+                >
+                  <Play size={11} aria-hidden="true" />
+                  <b>R{m.round + 1}</b>
+                  {time(m.t)}
+                  {m.place && <span>{nameOf(m.place)}</span>}
+                </button>
+              ))}
+              {data.moments.length > 2 && (
+                <select
+                  aria-label={t("allMoments")}
+                  value=""
+                  onChange={(e) => {
+                    const moment = data.moments[Number(e.target.value)];
+                    if (moment) onMoment(moment);
+                  }}
+                >
+                  <option value="" disabled>
+                    {t("allMoments")} ({data.moments.length})
+                  </option>
+                  {data.moments.map((m, i) => (
+                    <option key={i} value={i}>
+                      R{m.round + 1} · {time(m.t)}
+                      {m.place ? " · " + nameOf(m.place) : ""}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <div className="thermal">
         <canvas
           width={W}
@@ -370,6 +430,7 @@ export function Heatmaps({
                 key={i}
                 {...{ bg, data, max, zone, pick, centers, lanes, terrain }}
                 title={titles[i]}
+                onMoment={(v) => onJump(i, { ...v, lead: 5 })}
               />
             ))}
           </div>
@@ -439,7 +500,12 @@ export function Heatmaps({
                     start = median(first);
                   return (
                     <section key={i}>
-                      <h4>{titles[i]}</h4>
+                      <h4>
+                        {titles[i]}
+                        {filter.kind !== "presence" && (
+                          <small> · {t("inArea")}</small>
+                        )}
+                      </h4>
                       <strong>
                         {view.count
                           ? Math.round((100 * first.length) / view.count) + "%"
@@ -563,7 +629,9 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
   const [index, select] = useState(initial?.round ?? 0);
   const [playing, play] = useState(false),
     [speed, setSpeed] = useState(1);
-  const [position, setPosition] = useState(Math.max(0, (initial?.t ?? 0) - 2));
+  const [position, setPosition] = useState(
+    Math.max(0, (initial?.t ?? 0) - (initial?.lead ?? 2)),
+  );
   const [focus, follow] = useState(initial?.player ?? -1),
     [rival, pair] = useState(initial?.opponent ?? -1),
     [zoom, setZoom] = useState(1);
@@ -616,7 +684,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
     select(seekTo.round);
     follow(seekTo.player);
     pair(seekTo.opponent ?? -1);
-    seek(Math.max(0, seekTo.t - 2));
+    seek(Math.max(0, seekTo.t - (seekTo.lead ?? 2)));
     play(false);
   }, [seekTo, seek]);
   useEffect(() => {
@@ -1149,6 +1217,12 @@ export default function Viewer({
   const [full, setFull] = useState(false),
     [help, explain] = useState(false);
   const shell = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    // The two tabs share a scroll container. After selecting a round low
+    // on a phone, place the player and its controls back in view.
+    const panel = shell.current?.closest(".panel");
+    if (panel) panel.scrollTop = 0;
+  }, [showHeat, visit]);
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", update);

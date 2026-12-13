@@ -82,6 +82,53 @@ test("side, win and previous zone all follow the selected team including after s
   expect(heat(game, { ...f, group: 0, player: 5 }, (p) => p).count).toBe(2);
   expect(heat(game, { ...f, group: -1 }, (p) => p).count).toBe(1);
 });
+test("personal event shortcuts count rounds once and include unnamed places", () => {
+  const round: Replay["rounds"][number] = {
+    winner: 3,
+    side: 3,
+    duration: 45,
+    frames: [
+      {
+        t: 0,
+        players: Array.from({ length: 10 }, (_, i) => ({
+          x: 100 + i * 5,
+          y: 80,
+          yaw: 0,
+          hp: 100,
+        })),
+      },
+    ],
+    events: [
+      { kind: "death", by: 0, target: 5, x: 125, y: 80, t: 11 },
+      { kind: "death", by: 0, target: 6, x: 130, y: 80, t: 12 },
+      { kind: "death", by: 7, target: 0, x: 100, y: 80, t: 35 },
+    ],
+  };
+  const game: Replay = {
+    names: [],
+    me: 0,
+    map: "test",
+    rounds: [round, { ...round, events: [] }, { ...round, side: 2 }],
+  };
+  const selected = { ...defaults, side: 3, player: 10, until: 30 };
+  const kills = heat(game, { ...selected, kind: "kills" }, (p) => p);
+  expect(kills.count).toBe(2);
+  expect(kills.eventRounds).toBe(1);
+  expect(kills.sites.size).toBe(0);
+  expect(kills.moments.map((m) => [m.round, m.t, m.player])).toEqual([
+    [0, 11, 0],
+    [0, 12, 0],
+  ]);
+  expect(
+    heat(game, { ...selected, kind: "deaths" }, (p) => p).eventRounds,
+  ).toBe(0);
+  expect(
+    heat(game, { ...selected, kind: "deaths", until: 0 }, (p) => p).moments,
+  ).toHaveLength(1);
+  const team = heat(game, { ...defaults, kind: "kills" }, (p) => p);
+  expect(team.eventRounds).toBe(2);
+  expect(team.moments).toEqual([]);
+});
 test("missing loss counters are not zero, and the standard bonus has a ceiling", () => {
   expect([undefined, NaN, -1, 0, 1, 4, 9].map(lossMoney)).toEqual([
     null,

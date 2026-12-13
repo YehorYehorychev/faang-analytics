@@ -18,7 +18,7 @@
 
 1. Paste a FACEIT profile link or enter a nickname. Filter by map and result. The history includes all lineups. Open a completed match for the scoreboard.
 2. On the configured local profile, choose **Demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
-3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. An event opens two seconds before it happened.
+3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. Feed and zone links start two seconds before the event. Select a single player on the heatmap to see the total number of affected rounds and jump back five seconds before each event.
 4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by team, side, player, event and time window. Select a zone to jump to the first matching moment in any round.
 
 **Economy** pauses playback and shows each side’s cash after buying, spending, equipment, armor and utility at freeze end. The next loss bonus is a per-player estimate from the demo counter and the standard schedule. Live inventory and cash in the roster follow playback. Use comma or period to step by 1/16 s.

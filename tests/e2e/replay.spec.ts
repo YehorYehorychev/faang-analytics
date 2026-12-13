@@ -177,6 +177,26 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   await options.nth(1).selectOption("10");
   await page.locator(".layerLens button").last().click();
   await options.last().selectOption("30");
+  await options.first().selectOption("0");
+  await expect(page.locator(".eventRatio strong")).toBeVisible();
+  const moment = page.locator(".eventJumps button").first();
+  if (await moment.count()) {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const roundIndex =
+      Number((await moment.locator("b").innerText()).slice(1)) - 1;
+    await moment.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    await moment.click();
+    await expect(page.locator(".roundMenu select")).toHaveValue(
+      String(roundIndex),
+    );
+    await expect(page.locator(".film canvas")).toBeInViewport();
+    await expect
+      .poll(() => page.locator("dialog .panel").evaluate((el) => el.scrollTop))
+      .toBe(0);
+    await page.locator(".viewHeader .segmented button").nth(1).click();
+    await expect(options.nth(1)).toHaveValue("10");
+    await expect(options.last()).toHaveValue("30");
+  }
   for (const width of [320, 430, 768, 1280]) {
     await page.setViewportSize({ width, height: 740 });
     expect(
@@ -300,5 +320,43 @@ test("a win and a loss open together, with a jump to the marked round", async ({
       );
     });
     expect(collisions, "header width " + width).toBe(false);
+  }
+  await page.locator(".compareReplay").click();
+  await expect(teams.nth(1)).toHaveAttribute("aria-pressed", "true");
+  const filters = pair.locator(".choices select");
+  await filters.nth(1).selectOption("10");
+  await filters.first().selectOption("0");
+  const second = pair
+    .locator(".zoneResults section")
+    .nth(1)
+    .locator(".visitList button");
+  const zones = await pick.locator("option").count();
+  for (let index = 0; index < zones && !(await second.count()); index++) {
+    await pick.selectOption({ index });
+  }
+  const area = await pick.inputValue();
+  const right = await selectors.last().inputValue();
+  await second.first().click();
+  await expect(page.locator(".film canvas")).toBeVisible();
+  await page.locator(".compareReplay").click();
+  await expect(selectors.last()).toHaveValue(right);
+  await expect(filters.nth(1)).toHaveValue("10");
+  await expect(filters.last()).toHaveValue("30");
+  await expect(pick).toHaveValue(area);
+  await filters.first().selectOption("3");
+  await pair.locator(".layerLens button").last().click();
+  await expect(pair.locator(".eventRatio")).toHaveCount(2);
+  const tops = await pair
+    .locator(".thermal canvas")
+    .evaluateAll((maps) => maps.map((el) => el.getBoundingClientRect().top));
+  expect(Math.abs(tops[0] - tops[1])).toBeLessThan(1);
+  await filters.first().selectOption("0");
+  await filters.last().selectOption("0");
+  const moments = pair.locator(".eventJumps select").first();
+  if (await moments.count()) {
+    const last = moments.locator("option").last();
+    const round = Number((await last.innerText()).split(" ")[0].slice(1)) - 1;
+    await moments.selectOption((await last.getAttribute("value"))!);
+    await expect(page.locator(".roundMenu select")).toHaveValue(String(round));
   }
 });

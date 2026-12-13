@@ -17,6 +17,7 @@ export const defaults: Filter = {
   kind: "presence",
 };
 export type Visit = {
+  lead?: number;
   level?: Level;
   from?: string;
   opponent?: number;
@@ -56,6 +57,8 @@ export function heat(
   >();
   const grid = new Float32Array(width * height);
   const sites = new Map<string, Site>();
+  const eventRounds = new Set<number>();
+  const moments: (Visit & { place?: string })[] = [];
   // Coarse lookup for clicks on observed events. Keep all co-located callouts.
   const samples = new Map<number, Set<string>>();
   let count = 0;
@@ -100,6 +103,22 @@ export function heat(
         y = Math.round(pt.y / step);
       if (x < 0 || x >= width || y < 0 || y >= height) return;
       grid[y * width + x] += weight;
+      // Count affected rounds across the whole map before grouping by area.
+      // First contact has two participants. A multi-kill still counts once.
+      if (f.kind !== "presence") {
+        eventRounds.add(round);
+        if (player >= 0)
+          moments.push({
+            round,
+            level,
+            t,
+            player: i,
+            opponent,
+            initiator,
+            won: rd.winner === side,
+            place: p.place,
+          });
+      }
       if (f.arrows && next && visible(level, next, game.map)) {
         const q = project(next),
           dx = q.x - pt.x,
@@ -260,6 +279,8 @@ export function heat(
     peak,
     sites,
     samples,
+    eventRounds: eventRounds.size,
+    moments,
     arrows,
     group,
     kind: f.kind,

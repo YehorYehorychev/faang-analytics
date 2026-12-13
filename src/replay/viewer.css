@@ -539,6 +539,74 @@ dialog.wide:has(.viewer) {
   color: #b2bbc9;
   font-size: 12px;
 }
+.eventSummary {
+  margin: 0 0 9px;
+  border-block: 1px solid #283341;
+  padding: 8px 0;
+  font-variant-numeric: tabular-nums;
+}
+.eventRatio,
+.eventJumps,
+.eventJumps button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.eventRatio {
+  justify-content: space-between;
+  color: #c5d0df;
+  font-size: 13px;
+}
+.eventRatio strong {
+  color: #fff;
+  white-space: nowrap;
+}
+.eventJumps {
+  flex-wrap: wrap;
+  margin-top: 7px;
+}
+.eventJumps select {
+  width: 148px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 4px 6px;
+  font-size: 12px;
+}
+.eventJumps button {
+  max-width: 100%;
+  background: #1b283b;
+  min-height: 34px;
+  border: 1px solid #31425a;
+  border-radius: 6px;
+  font-size: 12px;
+  padding: 5px 9px;
+  color: #fff;
+}
+.eventJumps button:hover {
+  background: #30435f;
+}
+.eventJumps span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #bed1ea;
+}
+.eventJumps svg {
+  color: #ff8185;
+}
+.zoneResults h4 small {
+  font-weight: 500;
+  color: #bdcbde;
+}
+.heatPanel:not(.paired) .heatViews figure:has(.eventSummary) {
+  max-width: max(330px, calc((100dvh - 395px) * 1.11));
+}
+@media (max-width: 900px) {
+  .heatPanel:not(.paired) .heatViews figure:has(.eventSummary) {
+    max-width: 630px;
+  }
+}
 .thermal {
   position: relative;
 }
@@ -648,6 +716,13 @@ dialog.wide:has(.viewer) {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
+}
+.paired .heatViews figure:has(.eventSummary) {
+  display: flex;
+  flex-direction: column;
+}
+.paired .eventSummary {
+  flex-grow: 1;
 }
 .paired .zoneReview {
   max-height: none;
@@ -864,6 +939,11 @@ dialog.wide:has(.viewer) {
   }
   .screen {
     height: calc(90vw + 89px);
+  }
+}
+@media (max-width: 420px) {
+  .choices select:first-child {
+    flex-basis: 100%;
   }
 }
 @media (max-width: 394px) {
