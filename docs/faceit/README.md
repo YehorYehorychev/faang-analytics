@@ -2,7 +2,7 @@
 
 [Project](../../README.md) · **English** · [Русский](README.ru.md) · [Українська](README.uk.md) · **[HTTP reference](HTTP.md)**
 
-**13 December 2026 · Design stage.** We checked the published schemas and guides. Live responses, permissions and browser downloads still need testing. One shared [HTTP reference](HTTP.md) lists the paths, headers, parameters and response fields used below. The decisions here describe the planned FAANG client.
+**Local prototype · 13 December 2026**. D1, D3, D4, D6 and D7 have been exercised on real CS2 data. The local replay path uses D6 + D7 and a user-selected file. FACEIT has paused Downloads API applications. The Connect and signed-download flows below are future work.
 
 | User action | Calls in order | Stop condition |
 | --- | --- | --- |

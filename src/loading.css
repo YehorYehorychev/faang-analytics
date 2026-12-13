@@ -1,0 +1,99 @@
+html,
+body {
+  background: #090a0d;
+  color: #f6f6f8;
+  margin: 0;
+}
+.boot {
+  display: grid;
+  gap: 22px;
+  align-content: center;
+  height: 100svh;
+  width: min(88%, 1320px);
+  margin: auto;
+}
+.ghost {
+  height: 60px;
+  border-radius: 8px;
+}
+.ghost:nth-child(1) {
+  width: 23%;
+  height: 20px;
+}
+.ghost:nth-child(2) {
+  width: 50%;
+  height: clamp(125px, 20vw, 220px);
+}
+.ghost:nth-child(3) {
+  width: 55%;
+}
+.ghost:nth-child(4) {
+  height: 140px;
+  margin-top: 5vh;
+}
+.shimmer {
+  background-color: #181a20;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 25%,
+    #ffffff0c 48%,
+    transparent 70%
+  );
+  animation: shimmer 1.55s ease-in-out infinite;
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+@keyframes shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+.flight {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #090a0deb, transparent 220px);
+  animation: show 0.18s ease-out both;
+}
+.flight img {
+  animation: flight 1.46s cubic-bezier(0.48, 0.01, 0.26, 0.99) infinite;
+  filter: drop-shadow(0 3px 16px #e72b2a70);
+}
+@keyframes flight {
+  0%,
+  10% {
+    transform: perspective(380px) rotateY(0deg) rotateZ(0deg) scale(0.92);
+  }
+  43% {
+    transform: perspective(380px) rotateY(168deg) rotateZ(-15deg) scale(1.13);
+  }
+  82%,
+  100% {
+    transform: perspective(380px) rotateY(360deg) rotateZ(0deg) scale(0.92);
+  }
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -2,7 +2,7 @@
 
 [English overview](README.md) · [Русский](docs/ru/ROADMAP.md) · [Українська](docs/uk/ROADMAP.md)
 
-The milestones below are planned. Each has a concrete test for completion. The project currently contains documentation only.
+A local prototype covers history, 2D playback, team layers and paired comparisons. The milestones below describe release criteria. Hosted replay access, map calibration and a broader device pilot remain open.
 
 | Milestone | Ready when |
 | --- | --- |

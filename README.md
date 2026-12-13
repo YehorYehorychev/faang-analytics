@@ -12,33 +12,40 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **Design stage.** This repository documents the proposed CS2 review experience. There is no runnable application, browser extension or hosted service yet. The FACEIT application is registered. Live data checks and demo approval are pending.
+> **Local prototype** · Real FACEIT CS2 history, scoreboards, 2D replays and heatmaps in English, Russian and Ukrainian. No hosted service or extension. Automatic downloads are on hold.
 
-The website and extension are planned for **English, Russian and Ukrainian**. Switching languages will keep your filters, selected players and replay position. See the [interface glossary](docs/INTERFACE.md).
+## Review a match
 
-## From a match to a question
+1. Paste a FACEIT profile link or enter a nickname. Filter by map and result. The history includes all lineups. Open a completed match for the scoreboard.
+2. On the configured local profile, choose **Open demo** and select your own recording. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
+3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. An event opens two seconds before it happened.
+4. In **Heatmap**, filter by your side, team, player, time window or event. In **Compare**, choose a win and a loss on the same map and open both scores to load their recordings. The two views share a scale.
 
-Suppose your team played the same map twice. One match was a win, the other a loss. You want to know where the two teams first met, how often that happened and what changed in the rounds you won.
+The map traces recorded movement at 8 samples per second. Unvisited areas have no geometry. Floors are combined. Purple indicates overlapping activity across the selected rounds, possibly at different times. Check individual events before concluding that players met. Comparisons assume the same map revision.
 
-FAANG Analytics is being designed around that question. Start with your match history, compare both sides on the same time scale, then open the rounds behind a difference on the map.
+## Run locally
 
-| Planned view | What you can investigate |
-| --- | --- |
-| Match history | Filter recent games by map and result. Keep every lineup and see which games have a replay. |
-| 2D replay | Follow any participant, scrub through events, or review encounters between two players. |
-| Team movement | Separate T and CT rounds. Explore time spent in each area, routes, arrivals, site entries and simultaneous presence. |
-| Comparison | Put a win and a loss side by side, swap the order, or compare groups of matches using a shared scale. |
-| Review | Open a matching round and a counterexample. Pick one change to evaluate in later games. |
+Use Node.js 24 and an authorised [FACEIT Data API](https://docs.faceit.com/api/data/) server key. Copy `.env.example` to `.env.local`. Set `FACEIT_API_KEY` and, for replay testing, `FAANG_OWNER_ID` to your FACEIT player UUID. Keep this file private.
 
-## How to read a heatmap
+```sh
+npm ci
+npm run dev
+```
 
-Two teams can visit the same spot at different times. A bright area in both layers alone cannot tell you whether the teams met there. The planned comparison distinguishes visits, time spent and simultaneous presence within individual rounds. Each observation will link back to its underlying events and show how many matches were available.
+Open the loopback address printed by Vite. Use `npm run check` for unit tests and a production build. Run the commands below for browser checks. Live cases are opt-in via `FAANG_TEST_PROFILE` and an optional `FAANG_TEST_DEMO` path to an original FACEIT download from the first page of history.
 
-## Architecture and access
+```sh
+npx playwright install
+npm run test:e2e
+```
 
-One Netlify site will host the React and TypeScript interface, with Canvas 2D for playback and a browser worker for parsing. Netlify Functions will handle sign-in, credentials and participant checks. An optional Chrome extension will open the same web app from a FACEIT match room.
+## File handling and limits
 
-[Data API](https://docs.faceit.com/api/data/), [FACEIT Connect](https://docs.faceit.com/getting-started/authentication/oauth2/) and [Downloads API](https://docs.faceit.com/getting-started/Guides/download-api/) have distinct roles. The replay design depends on authorised downloads and support for direct browser access. The plan limits replays to participants in completed matches and excludes voice and chat.
+Select a CS2 `.dem`, a single Zstandard frame (`.dem.zst`), gzip (`.dem.gz`) or a standard ZIP containing one unencrypted demo (stored or Deflate). Detection uses the bytes. No nested archives, disk images or older CS:GO replays. Maximum 512 MiB compressed and expanded, 64 MiB Zstandard window, three minutes per import.
+
+A dedicated browser worker parses the selected file with [cs2parser](https://www.npmjs.com/package/cs2parser/v/3.1.1) (MPL-2.0). The app keeps up to two parsed games in memory until you leave the profile. No replay uploads, chat or voice in the viewer. Profile and match requests use a server-side adapter. Keep the dev server local. The owner setting is for testing only. Hosted playback requires verified sign-in and authorisation.
+
+[FACEIT download instructions](https://support.faceit.com/hc/en-us/articles/10622392832412-How-to-download-and-watch-a-CS2-demo) · [Downloads API](https://docs.faceit.com/getting-started/Guides/download-api/) · [Interface glossary](docs/INTERFACE.md)
 
 [FACEIT integration guide](docs/faceit/README.md) · [HTTP reference](docs/faceit/HTTP.md)
 

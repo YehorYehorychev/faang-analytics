@@ -1,0 +1,45 @@
+export type Verification = {
+  owner: string;
+  salt: string;
+  me: number;
+  map: string;
+  score: number[];
+  names: string[];
+  hashes: string[];
+};
+export async function fingerprint(salt: string, id: string) {
+  const bytes = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(salt + "|" + id),
+  );
+  return Array.from(new Uint8Array(bytes), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+export type Point = { x: number; y: number };
+export type Position = Point & { yaw: number; hp: number };
+export type Frame = { t: number; players: (Position | null)[] };
+export type Marker = Point & {
+  t: number;
+  by: number;
+  target: number;
+  kind: "death" | "fire" | "smoke" | "flash" | "he" | "bomb";
+};
+export type Round = {
+  frames: Frame[];
+  events: Marker[];
+  side: number;
+  winner: number;
+  duration: number;
+};
+export type Replay = {
+  rounds: Round[];
+  names: string[];
+  map: string;
+  me: number;
+};
+export type Update =
+  | { progress: number }
+  | { error: "format" | "zip" | "large" | "mismatch" | "broken" }
+  | { result: Replay };

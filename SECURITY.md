@@ -2,7 +2,7 @@
 
 [Project overview](README.md) · [Русский](docs/ru/SECURITY.md) · [Українська](docs/uk/SECURITY.md)
 
-This project is in the design stage. There are no live releases to patch yet. We welcome reports of accidental disclosures or security issues in the repository and future releases.
+This is a local prototype. Bind only to loopback. A configured owner and roster match are checks for a private test, not online authentication. Never expose a dev server to other users. Open only recordings you trust and have permission to review. Keep credentials and test files outside version control.
 
 [Report a vulnerability privately on GitHub](https://github.com/YehorYehorychev/faang-analytics/security/advisories/new). Include the affected revision, expected behavior, impact and the minimum steps needed to reproduce with fictional data. Redact credentials, cookies, player identities and signed URLs. Do not attach match recordings.
 

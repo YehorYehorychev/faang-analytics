@@ -4,6 +4,8 @@
 
 Read the [roadmap](ROADMAP.md) before opening a proposal. At this stage, the most useful contributions are questions about match review, corrections to metric definitions, accessibility feedback and copy improvements in English, Russian or Ukrainian.
 
+Run `npm run check` and the browser tests described in the README. Use synthetic fixtures for regression tests. Keep changes to the website and documentation aligned across all three languages.
+
 ## Propose a change
 
 1. Search [existing issues](https://github.com/YehorYehorychev/faang-analytics/issues). Explain the decision a player is trying to make.

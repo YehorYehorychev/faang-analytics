@@ -11,6 +11,12 @@ private/
 local/
 *.dem
 *.dem.*
+*.zst
+*.gz
+*.zip
+*.bz2
+*.rar
+*.7z
 *.pcap
 *.har
 *.log
