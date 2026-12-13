@@ -1,0 +1,337 @@
+import type { Replay, Point, Position } from "./types";
+import { interpolate } from "./motion";
+import { W, H, type Project, visible, type Level } from "./map";
+export type Filter = {
+  group: number;
+  side: number;
+  until: number;
+  player: number;
+  arrows?: boolean;
+  kind: "presence" | "contact" | "kills" | "deaths";
+};
+export const defaults: Filter = {
+  group: 0,
+  side: 0,
+  until: 0,
+  player: -1,
+  kind: "presence",
+};
+export type Visit = {
+  level?: Level;
+  opponent?: number;
+  initiator?: number;
+  round: number;
+  t: number;
+  player: number;
+  won: boolean;
+};
+type Site = {
+  count: number;
+  seconds: number;
+  first: Visit[];
+  x: number;
+  y: number;
+};
+const step = 5,
+  width = W / step,
+  height = H / step;
+export function heat(
+  game: Replay,
+  f: Filter,
+  project: Project,
+  level: Level = "all",
+) {
+  const vectors = new Map<
+    number,
+    {
+      x: number;
+      y: number;
+      dx: number;
+      dy: number;
+      length: number;
+      last: number;
+      rounds: number;
+    }
+  >();
+  const grid = new Float32Array(width * height);
+  const sites = new Map<string, Site>();
+  let count = 0;
+  const player = f.player === 10 ? game.me : f.player;
+  for (const [round, rd] of game.rounds.entries()) {
+    if (f.side && rd.side !== f.side) continue;
+    count++;
+    function record(
+      i: number,
+      p: Position,
+      t: number,
+      weight: number,
+      opponent?: number,
+      initiator?: number,
+      next?: Position | null,
+    ) {
+      if (
+        !visible(level, p) ||
+        !weight ||
+        i < 0 ||
+        (player >= 0 && i !== player) ||
+        (player < 0 && f.group !== -1 && f.group !== Number(i >= 5))
+      )
+        return;
+      const pt = project(p),
+        x = Math.round(pt.x / step),
+        y = Math.round(pt.y / step);
+      if (x < 0 || x >= width || y < 0 || y >= height) return;
+      grid[y * width + x] += weight;
+      if (f.arrows && next && visible(level, next)) {
+        const q = project(next),
+          dx = q.x - pt.x,
+          dy = q.y - pt.y,
+          d = Math.hypot(dx, dy);
+        // Ignore stationary jitter, teleports and gaps, then accumulate net flow.
+        if (d > 0.45 && d < 16) {
+          const key = Math.floor(pt.x / 70) + 16 * Math.floor(pt.y / 70);
+          const v = vectors.get(key) ?? {
+            x: 0,
+            y: 0,
+            dx: 0,
+            dy: 0,
+            length: 0,
+            last: -1,
+            rounds: 0,
+          };
+          v.x += pt.x * d;
+          v.y += pt.y * d;
+          v.dx += dx;
+          v.dy += dy;
+          v.length += d;
+          if (round !== v.last) {
+            v.rounds++;
+            v.last = round;
+          }
+          vectors.set(key, v);
+        }
+      }
+      if (!p.place) return;
+      const v = sites.get(p.place) ?? {
+        count: 0,
+        seconds: 0,
+        first: [],
+        x: 0,
+        y: 0,
+      };
+      v.count++;
+      v.seconds += weight;
+      v.x += pt.x;
+      v.y += pt.y;
+      if (v.first.at(-1)?.round !== round)
+        v.first.push({
+          level,
+          round,
+          t,
+          player: i,
+          opponent,
+          initiator,
+          won: rd.winner === rd.side,
+        });
+      sites.set(p.place, v);
+    }
+    if (f.kind === "presence") {
+      const end = Math.min(rd.duration, f.until || Infinity);
+      for (let j = 0; j < rd.frames.length; j++) {
+        const frame = rd.frames[j];
+        if (frame.t >= end) break;
+        const dt = Math.min(end, rd.frames[j + 1]?.t ?? end) - frame.t;
+        frame.players.forEach((p, i) => {
+          if (p)
+            record(
+              i,
+              p,
+              frame.t,
+              dt,
+              undefined,
+              undefined,
+              rd.frames[j + 1]?.t <= end ? rd.frames[j + 1].players[i] : null,
+            );
+        });
+      }
+    } else if (f.kind === "contact") {
+      // The first opposing HP loss is common to both views. Apply team,
+      // player, time and elevation filters only after finding that event.
+      const e = rd.events.find(
+        (ev) =>
+          ev.kind === "hit" &&
+          (ev.amount ?? 0) > 0 &&
+          ev.by >= 0 &&
+          ev.target >= 0 &&
+          ev.by < 5 !== ev.target < 5 &&
+          ev.dest,
+      );
+      if (!e?.dest || (f.until && e.t > f.until)) continue;
+      const people = interpolate(rd.frames, Math.max(0, e.t - 0.065));
+      const participant = (i: number, other: number, point: Point) => {
+        const pos = people[i];
+        if (pos)
+          record(
+            i,
+            { ...pos, x: point.x, y: point.y, z: point.z ?? pos.z },
+            e.t,
+            1,
+            other,
+            e.by,
+          );
+      };
+      participant(e.by, e.target, e);
+      participant(e.target, e.by, e.dest);
+    } else
+      for (const e of rd.events) {
+        if (e.kind !== "death" || (f.until && e.t > f.until)) continue;
+        const killed = f.kind === "deaths",
+          i = killed ? e.target : e.by;
+        if (!killed && (e.by < 0 || e.target < 0 || e.by < 5 === e.target < 5))
+          continue;
+        const pos = interpolate(rd.frames, Math.max(0, e.t - 0.065))[i];
+        if (pos) record(i, killed ? { ...pos, x: e.x, y: e.y } : pos, e.t, 1);
+      }
+  }
+  // Gaussian smoothing of real player-seconds or events per eligible round.
+  const smooth = new Float32Array(grid.length);
+  let peak = 0;
+  for (let i = 0; i < grid.length; i++)
+    if (grid[i] > 0) {
+      const cx = i % width,
+        cy = Math.floor(i / width);
+      for (let y = Math.max(0, cy - 9); y <= Math.min(height - 1, cy + 9); y++)
+        for (
+          let x = Math.max(0, cx - 9);
+          x <= Math.min(width - 1, cx + 9);
+          x++
+        ) {
+          const d = (x - cx) ** 2 + (y - cy) ** 2;
+          if (d > 81) continue;
+          const j = y * width + x;
+          smooth[j] += (grid[i] * Math.exp(-d / 10)) / count;
+          peak = Math.max(peak, smooth[j]);
+        }
+    }
+  const arrows: { x: number; y: number; angle: number }[] = [];
+  for (const v of [...vectors.values()].sort((a, b) => b.length - a.length)) {
+    if (
+      v.rounds < 2 ||
+      v.length < 42 ||
+      Math.hypot(v.dx, v.dy) < 0.68 * v.length
+    )
+      continue;
+    const x = v.x / v.length,
+      y = v.y / v.length;
+    if (arrows.some((p) => Math.hypot(p.x - x, p.y - y) < 61)) continue;
+    arrows.push({ x, y, angle: Math.atan2(v.dy, v.dx) });
+    if (arrows.length >= 18) break;
+  }
+  return { smooth, count, peak, sites, arrows, kind: f.kind };
+}
+export type Density = ReturnType<typeof heat>;
+export function sharedSites(views: Density[]) {
+  const sites = new Map<string, Point>();
+  for (const view of views)
+    for (const [name, site] of view.sites) {
+      const p = { x: site.x / site.count, y: site.y / site.count };
+      const other = sites.get(name);
+      sites.set(
+        name,
+        other ? { x: (p.x + other.x) / 2, y: (p.y + other.y) / 2 } : p,
+      );
+    }
+  return sites;
+}
+export function nearest(sites: Map<string, Point>, p: Point) {
+  let best = "",
+    distance = Infinity;
+  for (const [name, s] of sites) {
+    const d = Math.hypot(s.x - p.x, s.y - p.y);
+    if (d < distance) {
+      distance = d;
+      best = name;
+    }
+  }
+  return best;
+}
+export const ramp = [
+  [28, 103, 241],
+  [43, 205, 255],
+  [40, 235, 175],
+  [254, 226, 86],
+  [255, 111, 38],
+  [238, 32, 41],
+];
+export function tint(v: number) {
+  const f = Math.max(0, Math.min(1, v)) * (ramp.length - 1);
+  const index = Math.min(ramp.length - 2, Math.floor(f));
+  return ramp[index].map((a, i) =>
+    Math.round(a + (ramp[index + 1][i] - a) * (f - index)),
+  );
+}
+export function drawHeat(
+  c: CanvasRenderingContext2D,
+  bg: HTMLCanvasElement,
+  data: Density,
+  max: number,
+  s?: Point,
+) {
+  c.drawImage(bg, 0, 0, W, H);
+  if (!max && !s) return;
+  const el = document.createElement("canvas");
+  el.width = width;
+  el.height = height;
+  const pen = el.getContext("2d")!,
+    pixels = pen.createImageData(width, height);
+  for (let i = 0; i < data.smooth.length; i++) {
+    const sum = data.smooth[i];
+    if (!sum) continue;
+    const v =
+      data.kind === "presence"
+        ? Math.log1p((55 * sum) / max) / Math.log(56)
+        : Math.sqrt(sum / max);
+    pixels.data.set([...tint(v), Math.min(214, 275 * Math.sqrt(v))], i * 4);
+  }
+  pen.putImageData(pixels, 0, 0);
+  c.drawImage(el, 0, 0, W, H);
+  for (const a of data.arrows) {
+    if (s && Math.hypot(s.x - a.x, s.y - a.y) < 46) continue;
+    c.save();
+    c.translate(a.x, a.y);
+    c.rotate(a.angle);
+    c.lineCap = "round";
+    c.lineJoin = "round";
+    c.beginPath();
+    c.moveTo(-13, 0);
+    c.lineTo(13, 0);
+    c.lineTo(3, -9);
+    c.moveTo(13, 0);
+    c.lineTo(3, 9);
+    c.strokeStyle = "#081524df";
+    c.lineWidth = 8;
+    c.stroke();
+    c.strokeStyle = "white";
+    c.lineWidth = 3.5;
+    c.stroke();
+    c.restore();
+  }
+  if (s) {
+    const { x, y } = s;
+    c.save();
+    c.strokeStyle = "#0c121c";
+    c.lineWidth = 6;
+    c.beginPath();
+    c.arc(x, y, 36, 0, Math.PI * 2);
+    c.stroke();
+    c.lineWidth = 3;
+    c.strokeStyle = "white";
+    c.stroke();
+    c.restore();
+  }
+}
+export function median(visits: Visit[]) {
+  const times = visits.map((v) => v.t).sort((a, b) => a - b);
+  const m = Math.floor(times.length / 2);
+  return times.length ? (times[m] + times[times.length - 1 - m]) / 2 : null;
+}

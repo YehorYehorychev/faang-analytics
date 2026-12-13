@@ -8,7 +8,7 @@ import {
   type Match,
 } from "../../src/model";
 import { profile, history, board, number } from "../../server/normalize";
-import { api } from "../../server/api";
+import { api, attachRatings } from "../../server/api";
 
 const row: Match = {
   id: "a",
@@ -216,4 +216,36 @@ test("history and statistics use different time units and offsets", async () => 
   expect(calls[1].searchParams.get("to")).toBe("9999");
   expect(calls[2].searchParams.get("to")).toBe("1234999");
   expect(await r.text()).not.toContain("omitted");
+});
+test("local profile rating requires a current, exact window and the same owner", () => {
+  const matches = Array.from({ length: 30 }, (_, i) => ({
+    ...row,
+    id: String(i),
+  }));
+  const sheet = {
+    owner: player.id,
+    ratings: Object.fromEntries(matches.map((m) => [m.id, 1.24])),
+    summary: 1.31,
+    checked: 100000000,
+  };
+  const make = () => ({
+    player: { ...player },
+    matches: structuredClone(matches),
+    next: null,
+    partial: false,
+  });
+  const fresh = make();
+  attachRatings(fresh, sheet, sheet.checked);
+  expect(fresh.player.rating30).toBe(1.31);
+  expect(fresh.matches[0].rating).toBe(1.24);
+  const other = make();
+  attachRatings(other, { ...sheet, owner: "different" }, sheet.checked);
+  attachRatings(other, sheet, sheet.checked + 86400001);
+  expect(other.player.rating30).toBeUndefined();
+  expect(other.matches[0].rating).toBeUndefined();
+  other.matches[0].id = "new";
+  attachRatings(other, sheet, sheet.checked);
+  expect(other.player.rating30).toBeUndefined();
+  expect(other.matches[0].rating).toBeUndefined();
+  expect(other.matches[1].rating).toBe(1.24);
 });

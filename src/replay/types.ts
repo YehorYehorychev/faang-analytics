@@ -17,14 +17,39 @@ export async function fingerprint(salt: string, id: string) {
   ).join("");
 }
 
-export type Point = { x: number; y: number };
-export type Position = Point & { yaw: number; hp: number };
+export type Point = { x: number; y: number; z?: number };
+export type Position = Point & {
+  yaw: number;
+  hp: number;
+  z?: number;
+  place?: string;
+  cash?: number;
+  blind?: boolean;
+};
 export type Frame = { t: number; players: (Position | null)[] };
 export type Marker = Point & {
   t: number;
   by: number;
   target: number;
-  kind: "death" | "fire" | "smoke" | "flash" | "he" | "bomb";
+  kind:
+    | "death"
+    | "fire"
+    | "smoke"
+    | "flash"
+    | "he"
+    | "bomb"
+    | "hit"
+    | "burn"
+    | "blind"
+    | "arc";
+  end?: number;
+  id?: number;
+  angle?: number;
+  head?: boolean;
+  item?: string;
+  amount?: number;
+  dest?: Point;
+  path?: (Point & { t: number })[];
 };
 export type Round = {
   frames: Frame[];

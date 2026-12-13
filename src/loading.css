@@ -67,20 +67,28 @@ body {
   animation: show 0.18s ease-out both;
 }
 .flight img {
-  animation: flight 1.46s cubic-bezier(0.48, 0.01, 0.26, 0.99) infinite;
-  filter: drop-shadow(0 3px 16px #e72b2a70);
+  animation: flight 1.95s linear infinite;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  filter: drop-shadow(0 4px 15px #ef272840);
+}
+.flight::before {
+  content: "";
+  position: absolute;
+  width: 90px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #ee414166;
+  border-top-color: #ff6262;
+  border-right-color: transparent;
+  animation: flight 2.5s linear infinite reverse;
 }
 @keyframes flight {
-  0%,
-  10% {
-    transform: perspective(380px) rotateY(0deg) rotateZ(0deg) scale(0.92);
+  from {
+    transform: rotate(0turn);
   }
-  43% {
-    transform: perspective(380px) rotateY(168deg) rotateZ(-15deg) scale(1.13);
-  }
-  82%,
-  100% {
-    transform: perspective(380px) rotateY(360deg) rotateZ(0deg) scale(0.92);
+  to {
+    transform: rotate(1turn);
   }
 }
 @keyframes show {

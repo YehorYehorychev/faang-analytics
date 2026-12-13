@@ -121,7 +121,7 @@ test("private opt-in check against real FACEIT history", async ({
     await expect(gamesToCompare.last()).toHaveValue(before);
     for (const w of widths) await fit(page, w);
     await page.locator(".compareArea .subBtn").click();
-    await expect(page.locator(".statLine")).toHaveCount(10);
+    await expect(page.locator(".statLine")).toHaveCount(11);
     await page.locator("nav select").selectOption("uk");
     await expect(gamesToCompare.last()).toHaveValue(before);
   }
@@ -134,4 +134,61 @@ test("private opt-in check against real FACEIT history", async ({
   }
   await page.goBack();
   await expect(page.locator("input")).toBeVisible();
+});
+test("home stays visible and each feature opens its own profile form", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".art.ready img")).toBeVisible();
+  await page.locator(".brand").click();
+  await expect(page.locator(".art.ready img")).toHaveCSS("opacity", "1");
+  for (let i = 0; i < 3; i++) {
+    await page.locator(".card").nth(i).click();
+    const field = page.locator(".cardSearch input");
+    await field.fill("");
+    await page.locator(".cardSearch button").click();
+    await expect(page.locator(".cardSearch [role=alert]")).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".motionSwitch")).toHaveCount(0);
+  await expect(page.locator(".art.ready img")).toHaveCSS("opacity", "1");
+});
+test("all eight standalone community diagrams decode and have visible detail", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const result = await page.evaluate(async () => {
+    const images = [
+      "ancient",
+      "anubis",
+      "cache",
+      "cobblestone",
+      "dust2",
+      "inferno",
+      "mirage",
+      "nuke",
+    ];
+    return Promise.all(
+      images.map(async (name) => {
+        const img = new Image();
+        img.src = "/maps/" + name + ".svg";
+        await img.decode();
+        const c = document.createElement("canvas");
+        c.width = c.height = 512;
+        const ctx = c.getContext("2d")!;
+        ctx.drawImage(img, 0, 0, 512, 512);
+        const pixels = ctx.getImageData(0, 0, 512, 512).data;
+        let opaque = 0;
+        for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 96) opaque++;
+        return (
+          img.naturalWidth === 1024 &&
+          img.naturalHeight === 1024 &&
+          opaque > 10000 &&
+          opaque < 250000
+        );
+      }),
+    );
+  });
+  expect(result).toEqual(Array(8).fill(true));
 });

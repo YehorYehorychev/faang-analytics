@@ -41,6 +41,7 @@ export function profile(raw: unknown): Profile {
 function values(s: Dict): Values {
   return {
     kills: number(s.Kills),
+    rating: number(s["FACEIT Rating"]),
     deaths: number(s.Deaths),
     assists: number(s.Assists),
     hs: number(s["Headshots %"]),
@@ -48,7 +49,7 @@ function values(s: Dict): Values {
     rounds: number(s.Rounds),
   };
 }
-export const pageSize = 20;
+export const pageSize = 30;
 export function history(
   p: Profile,
   raw: unknown,

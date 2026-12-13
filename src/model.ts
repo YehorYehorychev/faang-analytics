@@ -1,4 +1,5 @@
 export type Values = {
+  rating?: number | null;
   kills: number | null;
   deaths: number | null;
   assists: number | null;
@@ -15,6 +16,8 @@ export type Match = Values & {
   series: boolean;
 };
 export type Profile = {
+  rating30?: number;
+  checked?: number;
   name: string;
   id: string;
   level: number | null;

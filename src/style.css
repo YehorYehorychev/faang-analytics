@@ -104,7 +104,6 @@ form small,
 .primary,
 .search,
 .search label,
-.eyebrow,
 .panel header,
 .icon {
   display: flex;
@@ -196,7 +195,7 @@ option {
   z-index: -1;
   overflow: hidden;
 }
-.art img {
+.art :is(img, canvas) {
   position: absolute;
   inset: 0;
   margin: auto;
@@ -209,7 +208,8 @@ option {
   filter: saturate(0.92);
   transition: opacity 0.45s;
 }
-.art.ready img {
+.art.ready img,
+.art canvas.animated {
   opacity: 1;
 }
 .art:after {
@@ -239,26 +239,6 @@ option {
     opacity: 1;
     transform: none;
   }
-}
-.eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.2em;
-  font-weight: 730;
-  text-transform: uppercase;
-  color: #dbdbe0;
-  gap: 14px;
-  margin: 0 0 23px 3px;
-}
-.eyebrow i {
-  display: inline-block;
-  width: 5px;
-  height: 15px;
-  margin-right: 17px;
-  background: var(--red);
-  transform: skew(-29deg);
-  box-shadow:
-    8px 0 var(--red),
-    16px 0 var(--red);
 }
 h1 {
   font: 700 clamp(68px, 6.85vw, 105px)/1.045 var(--display);
@@ -539,7 +519,7 @@ summary {
   }
 }
 @media (min-width: 2000px) {
-  .art img {
+  .art :is(img, canvas) {
     mask-image: linear-gradient(
       90deg,
       transparent,
@@ -573,7 +553,7 @@ summary {
   .card p {
     font-size: 12px;
   }
-  .art img {
+  .art :is(img, canvas) {
     object-position: 54% 40%;
   }
 }
@@ -587,7 +567,7 @@ summary {
   .intro h1 {
     font-size: 65px;
   }
-  .art img {
+  .art :is(img, canvas) {
     object-position: 49% center;
   }
   .art:after {
@@ -660,7 +640,7 @@ summary {
     gap: 6px;
     padding-left: 7px;
   }
-  .art img {
+  .art :is(img, canvas) {
     height: 107%;
     object-position: 65% top;
     max-height: 420px;
@@ -687,63 +667,6 @@ summary {
     margin: 21px 0 23px;
     line-height: 1.52;
   }
-  .eyebrow {
-    font-size: 10px;
-    margin-bottom: 16px;
-  }
-  .search input {
-    font-size: 16px;
-  }
-  .search label {
-    width: 100%;
-    gap: 10px;
-  }
-  .primary {
-    font-size: 15px;
-  }
-  .features {
-    grid-template-columns: 1fr;
-    gap: 12px;
-  }
-  .card {
-    padding: 21px;
-    display: grid;
-    grid-template-columns: 30px 1fr;
-    gap: 6px 12px;
-    align-items: center;
-  }
-  .card h2 {
-    margin: 0;
-  }
-  .cardIcon {
-    grid-row: span 2;
-  }
-  .card p {
-    grid-column: 2;
-    max-width: 72%;
-    font-size: 13px;
-  }
-  .featureArt {
-    width: 30%;
-    mask-image: linear-gradient(90deg, transparent, black);
-  }
-  .panel {
-    padding: 14px 18px 20px;
-  }
-  h2 {
-    font-size: 21px;
-  }
-  footer,
-  footer div {
-    gap: 10px;
-  }
-  footer {
-    font-size: 11px;
-    flex-wrap: wrap;
-    padding: 12px 0;
-  }
-}
-@media (max-width: 550px) {
   .search {
     flex-direction: column;
     background: transparent;
@@ -770,7 +693,7 @@ summary {
   .search input::placeholder {
     font-size: 14px;
   }
-  .art img {
+  .art :is(img, canvas) {
     object-position: 68% top;
     height: 370px;
   }
@@ -795,7 +718,7 @@ summary {
   .card p {
     max-width: 80%;
   }
-  .art img {
+  .art :is(img, canvas) {
     object-position: 69% top;
   }
   .intro h1 {
@@ -828,7 +751,7 @@ summary {
   }
 }
 @media (max-width: 550px) {
-  .art img {
+  .art :is(img, canvas) {
     object-position: 62% top;
   }
   .card p {
@@ -845,7 +768,50 @@ summary {
   .intro > p {
     font-size: 14px;
   }
-  .art img {
+  .art :is(img, canvas) {
     height: 330px;
   }
+}
+.hero .motionSwitch {
+  position: absolute;
+  right: max(3%, (100vw - 1570px)/2);
+  bottom: 7%;
+  z-index: 2;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #ffffff32;
+  border-radius: 50%;
+  background: #090b0e90;
+  color: #d1d4da;
+}
+.hero .motionSwitch:hover {
+  background: #25272c;
+  color: #fff;
+}
+@media (max-width: 900px), (prefers-reduced-motion: reduce) {
+  .motionSwitch,
+  .art canvas {
+    display: none;
+  }
+}
+.cardSearch {
+  display: grid;
+  gap: 14px;
+  margin-top: 22px;
+}
+.cardSearch label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.cardSearch input {
+  display: block;
+  width: 100%;
+  padding: 0 12px;
+  background: #090b0f;
+  border: 1px solid #424550;
+  border-radius: 8px;
+  margin-top: 9px;
+  min-height: 46px;
+  color: white;
 }

@@ -41,6 +41,7 @@ const Viewer = lazy(() => import("./replay/Viewer"));
 const Heatmaps = lazy(() =>
   import("./replay/Viewer").then((m) => ({ default: m.Heatmaps })),
 );
+import type { Visit } from "./replay/heat";
 type Cache = Map<string, Replay>;
 
 const fmt = (n: number | null, dec = 0) => (n == null ? "—" : n.toFixed(dec));
@@ -69,6 +70,28 @@ const tabs = [
   ["maps", Layers],
   ["compare", ArrowLeftRight],
 ] as const;
+function Rating({ v }: { v?: number | null }) {
+  const { t } = useUI();
+  return (
+    <span
+      title={v == null ? t("ratingHelp") : "FACEIT Rating"}
+      className={
+        "grade " +
+        (v == null
+          ? "absent"
+          : v >= 1.8
+            ? "gold"
+            : v >= 1.3
+              ? "green"
+              : v >= 0.9
+                ? "white"
+                : "red")
+      }
+    >
+      {v == null ? "—" : v.toFixed(2)}
+    </span>
+  );
+}
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="metric">
@@ -170,12 +193,12 @@ function ReplayNote() {
     </p>
   );
 }
-function useDemo(save: (demo: Replay | null) => void) {
+function useDemo(save: (demo: Replay | null) => void, start = false) {
   const worker = useRef<Worker | null>(null);
   const timer = useRef(0);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<Key | null>(null);
-  const [watch, setWatch] = useState(false);
+  const [watch, setWatch] = useState(start);
   function stop() {
     worker.current?.terminate();
     worker.current = null;
@@ -221,6 +244,7 @@ function useDemo(save: (demo: Replay | null) => void) {
   return { watch, setWatch, progress, cancel, read, error };
 }
 function Scoreboard({
+  initial,
   row,
   id,
   close,
@@ -228,6 +252,7 @@ function Scoreboard({
   cached,
   save,
 }: {
+  initial?: Visit;
   cached?: Replay;
   save: (data: Replay | null) => void;
   row: Match;
@@ -241,7 +266,7 @@ function Scoreboard({
   const rounds = boards[0]?.boards ?? [];
   const b = rounds[index];
   const expected = boards[0]?.local;
-  const demo = useDemo(save);
+  const demo = useDemo(save, !!initial);
   const input = useRef<HTMLInputElement>(null);
   const mine = (players: Member[]) => players.some((m) => m.id === id);
   const teams = (b?.teams.slice() ?? []).sort(
@@ -272,6 +297,8 @@ function Scoreboard({
         <Suspense fallback={<Loader small />}>
           <Viewer
             game={cached}
+            initial={initial}
+            compare={compare}
             back={() => demo.setWatch(false)}
             clear={() => {
               save(null);
@@ -349,6 +376,10 @@ function Scoreboard({
       )}
       {me && (
         <div className="metrics mini">
+          <div className="metric">
+            <span>FACEIT Rating</span>
+            <Rating v={row.rating} />
+          </div>
           <Metric label={t("entry")} value={entry(me)} />
           <Metric label={t("utility")} value={fmt(me.utility)} />
           <Metric label={t("flashed")} value={fmt(me.flashed)} />
@@ -370,6 +401,9 @@ function Scoreboard({
                 <th>K/D</th>
                 <th>ADR</th>
                 <th>HS</th>
+                {b.teams.some((team) =>
+                  team.players.some((p) => p.rating != null),
+                ) && <th>Rating</th>}
               </tr>
             </thead>
             <tbody>
@@ -380,6 +414,13 @@ function Scoreboard({
                   <td>{fmt(kd(p), 2)}</td>
                   <td>{fmt(p.adr, 1)}</td>
                   <td>{pct(p.hs)}</td>
+                  {b.teams.some((team) =>
+                    team.players.some((p) => p.rating != null),
+                  ) && (
+                    <td>
+                      <Rating v={p.rating} />
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
@@ -437,31 +478,92 @@ function Deeper({ rows, id }: { rows: Match[]; id: string }) {
 }
 
 type Groups = ReturnType<typeof mapGroups>;
+type StoreReplay = (game: Replay | null, key: string, keep?: string) => void;
+function PairInput({
+  match,
+  other,
+  id,
+  save,
+}: {
+  match: Match;
+  other: Match;
+  id: string;
+  save: StoreReplay;
+}) {
+  const { t } = useUI();
+  const { boards, pending } = useBoards([match]);
+  const demo = useDemo((game) => save(game, match.id, other.id));
+  const input = useRef<HTMLInputElement>(null);
+  const local = boards[0]?.local;
+  if (pending) return <div className="pairPending">{pending}</div>;
+  if (!local || local.owner !== id) return <small>{t("notOwn")}</small>;
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        onChange={(e) => {
+          const f = e.currentTarget.files?.[0];
+          if (f) demo.read(f, local);
+          e.currentTarget.value = "";
+        }}
+      />
+      {demo.progress === null ? (
+        <button className="bringFile" onClick={() => input.current?.click()}>
+          <FileVideo size={16} />
+          {t("importDemo")}
+        </button>
+      ) : (
+        <button className="bringFile" onClick={demo.cancel}>
+          <LoaderCircle size={15} className="spin" />
+          {demo.progress}% · {t("cancel")}
+        </button>
+      )}
+      {demo.error && (
+        <small role="alert" className="error">
+          {t(demo.error)}
+        </small>
+      )}
+    </>
+  );
+}
 function Compare({
+  save,
   groups,
   start,
   id,
   open,
   cache,
 }: {
+  save: StoreReplay;
   cache: Cache;
   groups: Groups;
   start: Match | null;
   id: string;
-  open: (m: Match) => void;
+  open: (m: Match, at?: Visit) => void;
 }) {
   const { t, lang } = useUI();
   const pairs = groups.filter((g) => g.stats.wins && g.stats.losses);
-  const [map, pickMap] = useState(start?.map ?? "");
+  const cachedPair = pairs.find(
+    (g) =>
+      g.list.some((m) => cache.has(m.id) && m.win) &&
+      g.list.some((m) => cache.has(m.id) && m.win === false),
+  );
+  const [map, pickMap] = useState(start?.map ?? cachedPair?.name ?? "");
   const [first, pickFirst] = useState(start?.id ?? "");
   const [second, pickSecond] = useState("");
   const [deep, showDeep] = useState(false);
   const current = pairs.find((g) => g.name === map) ?? pairs[0];
   if (!current) return <div className="empty">{t("noPair")}</div>;
   const options = current.list.filter(only);
-  const a = options.find((m) => m.id === first) ?? options.find((m) => m.win)!;
+  const a =
+    options.find((m) => m.id === first) ??
+    options.find((m) => m.win && cache.has(m.id)) ??
+    options.find((m) => m.win)!;
   const b =
     options.find((m) => m.id === second && same(a, m)) ??
+    options.find((m) => same(a, m) && cache.has(m.id)) ??
     options.find((m) => same(a, m))!;
   const rows = [a, b];
   const win = a.win ? a : b,
@@ -469,6 +571,7 @@ function Compare({
   const delta = loss.adr != null && win.adr != null ? loss.adr - win.adr : 0;
   const metrics: [string, (m: Match) => string][] = [
     [t("rounds"), (m) => fmt(m.rounds)],
+    ["FACEIT Rating", (m) => fmt(m.rating ?? null, 2)],
     ["K / D / A", kdaLine],
     ["K/D", (m) => fmt(kd(m), 2)],
     ["KDA", (m) => fmt(kda(m), 2)],
@@ -533,6 +636,46 @@ function Compare({
             <ArrowLeftRight size={19} />
           </button>
         </div>
+        <section className="pairImport">
+          <h3>
+            <Layers size={18} />
+            {t("compareHeat")}
+          </h3>
+          {cache.has(a.id) && cache.has(b.id) ? (
+            <Suspense fallback={<Loader small />}>
+              <Heatmaps
+                a={cache.get(a.id)!}
+                b={cache.get(b.id)!}
+                onJump={(i, v) => open(rows[i], v)}
+                titles={rows.map((m) => result(m, t) + " · " + score(m))}
+              />
+            </Suspense>
+          ) : (
+            <>
+              <p>{t("pairGuide")}</p>
+              <div className="pairFiles">
+                {rows.map((m, i) => (
+                  <div key={m.id}>
+                    <b>
+                      {result(m, t)} · {score(m)}
+                    </b>
+                    {cache.has(m.id) ? (
+                      <span className="pairReady">✓ {t("fileReady")}</span>
+                    ) : (
+                      <PairInput
+                        key={m.id + rows[1 - i].id}
+                        match={m}
+                        other={rows[1 - i]}
+                        save={save}
+                        id={id}
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
         {metrics.map(([label, func]) => (
           <StatLine key={label} label={label} values={rows.map(func)} />
         ))}
@@ -543,17 +686,6 @@ function Compare({
             {t("details")}
             <ChevronRight size={16} />
           </button>
-        )}
-        {cache.has(a.id) && cache.has(b.id) ? (
-          <Suspense fallback={<Loader small />}>
-            <Heatmaps
-              a={cache.get(a.id)!}
-              b={cache.get(b.id)!}
-              titles={rows.map((m) => result(m, t) + " · " + score(m))}
-            />
-          </Suspense>
-        ) : (
-          <p className="notice">{t(cache.size ? "heatPair" : "replay")}</p>
         )}
       </div>
       <div className="insight">
@@ -598,19 +730,24 @@ export default function Dashboard({
   const { t, lang } = useUI();
   const [win, filter] = useState<boolean | null>(null);
   const [map, setMap] = useState("");
-  const [selected, open] = useState<Match | null>(null);
+  const [selected, setSelected] = useState<Match | null>(null);
+  const [initial, setInitial] = useState<Visit>();
+  function open(m: Match | null, at?: Visit) {
+    setSelected(m);
+    setInitial(at);
+  }
   const [start, setStart] = useState<Match | null>(null);
   const [help, explain] = useState(false);
   const { player, matches } = data;
   const [cache, setCache] = useState<Cache>(() => new Map());
-  function save(game: Replay | null) {
-    if (!selected) return;
-    const key = selected.id;
+  function save(game: Replay | null, key = selected?.id, keep?: string) {
+    if (!key) return;
     setCache((previous) => {
       const next = new Map(previous);
       next.delete(key);
       if (game) next.set(key, game);
-      while (next.size > 2) next.delete(next.keys().next().value!);
+      while (next.size > 2)
+        next.delete([...next.keys()].find((id) => id !== key && id !== keep)!);
       return next;
     });
   }
@@ -718,7 +855,29 @@ export default function Dashboard({
       </div>
       {mode !== "compare" && (
         <>
-          <section className="metrics">
+          <section className="metrics summaryMetrics">
+            <div className="metric ratingSummary">
+              <span>FACEIT Rating</span>
+              {player.rating30 != null ? (
+                <Rating v={player.rating30} />
+              ) : (
+                <a
+                  href={
+                    "https://www.faceit.com/en/players/" +
+                    encodeURIComponent(player.name)
+                  }
+                  rel="noopener noreferrer"
+                  target="_blank"
+                  aria-label={t("profileScore")}
+                  title={t("profileScore")}
+                >
+                  FACEIT <ExternalLink size={13} />
+                </a>
+              )}
+              <small>
+                {player.rating30 != null ? t("last30") : t("profileScore")}
+              </small>
+            </div>
             <Metric label={t("matchesShort")} value={String(shown.length)} />
             <Metric label={t("rate")} value={pct(s.winrate)} />
             <Metric label="AVG" value={fmt(s.avg, 1)} />
@@ -730,6 +889,13 @@ export default function Dashboard({
             <span>
               {t("shown")} {shown.length} / {matches.length} · {t("sample")}{" "}
               {Math.min(s.covered, s.damaged)}
+              {player.checked && (
+                <small className="snap">
+                  {" "}
+                  · {t("checked")} FACEIT ·{" "}
+                  {new Date(player.checked).toLocaleDateString(lang)}
+                </small>
+              )}
             </span>
             <button onClick={() => explain(true)}>
               <Info size={15} />
@@ -770,6 +936,7 @@ export default function Dashboard({
                 <span>K/D</span>
                 <span>ADR</span>
                 <span>HS</span>
+                <span>Rating</span>
               </div>
               {shown.map((m) => (
                 <button className="row game" key={m.id} onClick={() => open(m)}>
@@ -783,6 +950,7 @@ export default function Dashboard({
                   <span>{fmt(kd(m), 2)}</span>
                   <span>{fmt(m.adr, 1)}</span>
                   <span>{pct(m.hs)}</span>
+                  <Rating v={m.rating} />
                   <ChevronRight size={17} />
                 </button>
               ))}
@@ -857,6 +1025,7 @@ export default function Dashboard({
       )}
       {mode === "compare" && (
         <Compare
+          save={save}
           cache={cache}
           key={start?.id ?? "pairs"}
           groups={groups}
@@ -878,7 +1047,8 @@ export default function Dashboard({
       )}
       {selected && (
         <Scoreboard
-          save={save}
+          save={(g) => save(g)}
+          initial={initial}
           cached={cache.get(selected.id)}
           row={selected}
           id={player.id}
@@ -889,6 +1059,16 @@ export default function Dashboard({
       {help && (
         <Dialog title={t("metrics")} close={() => explain(false)}>
           <p>{t("formulas")}</p>
+          <br />
+          <p>
+            {t("ratingHelp")} {player.checked ? t("manualGuide") : ""}
+          </p>
+          <p className="ratingHelp">
+            <Rating v={0.89} />
+            <Rating v={0.9} />
+            <Rating v={1.3} />
+            <Rating v={1.8} />
+          </p>
         </Dialog>
       )}
     </>

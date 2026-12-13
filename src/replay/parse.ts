@@ -1,4 +1,4 @@
-import { DemoReader, EntityMode } from "cs2parser/browser";
+import { DemoReader, EntityMode, entityIdFromHandle } from "cs2parser/browser";
 import { consumeDemo } from "./archive.ts";
 import {
   fingerprint,
@@ -37,6 +37,7 @@ export async function parse(
   });
   r.gameEvents.on("round_freeze_end", () => {
     current = undefined;
+    airborne.clear();
     const rules = r.gameRules;
     if (!rules || rules.isWarmup) return;
     if (!identities.length) {
@@ -68,12 +69,37 @@ export async function parse(
       winner: 0,
     };
   });
-  function sample() {
+  const airborne = new Map<number, Marker>();
+  function sample(force = false) {
     if (!current) return;
     const t = time();
     const previous = current.frames.at(-1);
-    if (previous && t - previous.t < 0.125) return;
-    if (++frameCount > 48000) throw Error("large");
+    if (!force && previous && t - previous.t < 0.0625) return;
+    for (const [id, flight] of airborne) {
+      const ent = r.entities[id];
+      if (!ent?.className.endsWith("Projectile")) {
+        airborne.delete(id);
+        continue;
+      }
+      const base =
+        ent.className +
+        ".CBodyComponentBaseAnimGraph.m_skeletonInstance.m_vecOrigin.";
+      const props = ent.properties as Record<string, unknown>;
+      const coord = (d: string) =>
+        Number(props[base + "m_cell" + d]) * 512 -
+        16384 +
+        Number(props[base + "m_vec" + d] ?? 0);
+      const point = { t, x: coord("X"), y: coord("Y"), z: coord("Z") };
+      if (valid(point) && flight.path && flight.path.length < 140) {
+        const last = flight.path.at(-1);
+        if (!last || Math.hypot(point.x - last.x, point.y - last.y) > 0.5) {
+          flight.path.push(point);
+          flight.end = t;
+        }
+      }
+    }
+
+    if (++frameCount > 96000) throw Error("large");
     const players: Frame["players"] = Array(10).fill(null);
     for (const p of r.playerControllers) {
       const i = index(p.steamId);
@@ -84,48 +110,128 @@ export async function parse(
           x: Math.round(pos.x),
           y: Math.round(pos.y),
           hp: p.health,
+          z: Math.round(pos.z),
+          cash: p.money,
+          place: p.pawn?.entity?.properties[
+            "CCSPlayerPawn.m_szLastPlaceName"
+          ]?.slice(0, 48),
           yaw: Math.round(p.eyeAngles?.yaw ?? 0),
         };
     }
     current.frames.push({ t, players });
   }
-  r.on("tickend", sample);
+  r.on("tickend", () => sample());
   function mark(
     kind: Marker["kind"],
     pos: Point | null | undefined,
     by = -1,
     target = -1,
+    extra: Partial<Marker> = {},
   ) {
     if (!current || !valid(pos)) return;
     if (++events > 80000) throw Error("large");
-    current.events.push({ t: time(), kind, x: pos.x, y: pos.y, by, target });
+    const m = {
+      t: time(),
+      kind,
+      x: pos.x,
+      y: pos.y,
+      z: pos.z,
+      by,
+      target,
+      ...extra,
+    };
+    current.events.push(m);
+    return m;
   }
-  r.gameEvents.on("player_death", (e) =>
+  function stop(id: number, kind: Marker["kind"]) {
+    if (!current) return;
+    for (let i = current.events.length - 1; i >= 0; i--) {
+      const m = current.events[i];
+      if (m.id === id && m.kind === kind && !m.end) {
+        m.end = time();
+        break;
+      }
+    }
+  }
+  r.gameEvents.on("player_death", (e) => {
     mark(
       "death",
       e.player?.position,
       index(e.attackerPlayer?.steamId),
       index(e.player?.steamId),
-    ),
-  );
-  r.gameEvents.on("weapon_fire", (e) =>
-    mark("fire", e.player?.position, index(e.player?.steamId)),
-  );
-  r.gameEvents.on("smokegrenade_detonate", (e) =>
-    mark("smoke", e, index(e.player?.steamId)),
-  );
-  r.gameEvents.on("flashbang_detonate", (e) =>
-    mark("flash", e, index(e.player?.steamId)),
-  );
-  r.gameEvents.on("hegrenade_detonate", (e) =>
-    mark("he", e, index(e.player?.steamId)),
-  );
-  r.gameEvents.on("bomb_planted", (e) =>
-    mark("bomb", e.player?.position, index(e.player?.steamId)),
-  );
+      { head: e.headshot, item: e.weapon.slice(0, 36) },
+    );
+  });
+  // Use the game's own shot signal. A direction is not a recorded impact.
+  r.on("GE_FireBulletsId", (e) => {
+    if (!current || e.player == null) return;
+    const id = entityIdFromHandle(e.player);
+    const actor = r.playerControllers.find((p) => p.pawnEntityId === id);
+    const origin = e.origin;
+    const pos =
+      origin?.x != null && origin.y != null
+        ? { x: origin.x, y: origin.y, z: actor?.position?.z }
+        : actor?.position;
+    const angle = e.angles?.y ?? actor?.eyeAngles.yaw;
+    if (angle != null && Number.isFinite(angle))
+      mark("fire", pos, index(actor?.steamId), -1, { angle });
+  });
+  r.gameEvents.on("player_hurt", (e) => {
+    const a = e.attackerPlayer?.position,
+      b = e.player?.position;
+    if (valid(a) && valid(b))
+      mark(
+        "hit",
+        a,
+        index(e.attackerPlayer?.steamId),
+        index(e.player?.steamId),
+        {
+          amount: e.dmg_health,
+          dest: { x: b.x, y: b.y, z: b.z },
+          item: e.weapon,
+        },
+      );
+  });
+  r.gameEvents.on("grenade_thrown", (e) => {
+    if (e.entityid == null || airborne.size >= 50) return;
+    const m = mark("arc", e.player?.position, index(e.player?.steamId), -1, {
+      id: e.entityid,
+      item: e.weapon,
+      path: [],
+    });
+    if (m) airborne.set(e.entityid, m);
+  });
+  r.gameEvents.on("grenade_flight_end", (e) => airborne.delete(e.entityid));
+  r.gameEvents.on("smokegrenade_detonate", (e) => {
+    mark("smoke", e, index(e.player?.steamId), -1, { id: e.entityid });
+  });
+  r.gameEvents.on("smokegrenade_expired", (e) => stop(e.entityid, "smoke"));
+  r.gameEvents.on("flashbang_detonate", (e) => {
+    mark("flash", e, index(e.player?.steamId), -1, { id: e.entityid });
+  });
+  r.gameEvents.on("hegrenade_detonate", (e) => {
+    mark("he", e, index(e.player?.steamId));
+  });
+  r.gameEvents.on("inferno_startburn", (e) => {
+    mark("burn", e, -1, -1, { id: e.entityid });
+  });
+  r.gameEvents.on("inferno_expire", (e) => stop(e.entityid, "burn"));
+  r.gameEvents.on("inferno_extinguish", (e) => stop(e.entityid, "burn"));
+  r.gameEvents.on("player_blind", (e) => {
+    mark(
+      "blind",
+      e.player?.position,
+      index(e.attackerPlayer?.steamId),
+      index(e.player?.steamId),
+      { id: e.entityid, end: time() + Math.min(15, e.blind_duration) },
+    );
+  });
+  r.gameEvents.on("bomb_planted", (e) => {
+    mark("bomb", e.player?.position, index(e.player?.steamId));
+  });
   r.gameEvents.on("round_end", (e) => {
     if (!current) return;
-    sample();
+    sample(true);
     current.duration = time();
     current.winner = e.winner;
     if (

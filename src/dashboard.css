@@ -839,3 +839,245 @@ th:nth-child(2) {
     margin-left: 5px;
   }
 }
+.grade {
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
+  padding: 4px 9px;
+  width: max-content;
+  font-weight: 720;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.grade.red {
+  color: #ff7777;
+  background: #ff454517;
+}
+.grade.green {
+  color: #95dc72;
+  background: #8ddd5917;
+}
+.grade.white {
+  color: #e7edf4;
+  background: #c5d2e911;
+}
+.grade.gold {
+  color: #ffd466;
+  background: #e7a21d22;
+}
+.grade.absent {
+  color: #a9b4bd;
+}
+.ratingHelp {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.summaryMetrics {
+  grid-template-columns: 1.3fr repeat(6, 1fr);
+  align-items: center;
+}
+.metrics .ratingSummary {
+  align-content: center;
+  gap: 2px;
+}
+.ratingSummary small,
+.snap {
+  color: #aab1bc;
+  font-size: 11px;
+}
+.ratingSummary a {
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 3px 0;
+}
+.metrics .metric .grade {
+  font-size: clamp(20px, 2vw, 30px);
+  background: none;
+  padding: 0;
+  letter-spacing: -0.04em;
+}
+.list .row {
+  grid-template-columns: 1.45fr 1.08fr 0.92fr 1.22fr 0.82fr 0.76fr 0.7fr 0.72fr 17px;
+}
+.mini.metrics {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.mini.metrics .metric {
+  padding-inline: 13px;
+}
+.mini.metrics .metric .grade {
+  font-size: 21px;
+}
+@media (max-width: 1120px) {
+  .summaryMetrics .metric {
+    padding-inline: 13px;
+  }
+  .list .row {
+    gap: 6px;
+    font-size: 13px;
+  }
+}
+@media (max-width: 920px) {
+  .summaryMetrics.metrics {
+    grid-template-columns: 1.3fr repeat(3, 1fr);
+    gap: 13px 0;
+  }
+  .summaryMetrics .ratingSummary {
+    grid-row: 1/3;
+    align-self: stretch;
+  }
+  .summaryMetrics .metric:nth-child(3) {
+    border-right: 1px solid var(--border);
+  }
+  .summaryMetrics .metric:nth-child(4) {
+    border: 0;
+  }
+}
+@media (max-width: 820px) {
+  .list .row {
+    grid-template-columns: 1.4fr 1.27fr 0.93fr 1.3fr 0.75fr 0.75fr 0.8fr 16px;
+  }
+  .list .row .grade {
+    padding-inline: 6px;
+  }
+}
+@media (max-width: 670px) {
+  .list .titles {
+    display: none;
+  }
+  .list .game {
+    grid-template-columns: minmax(59px, 1fr) minmax(66px, 0.86fr) auto 14px;
+    gap: 4px 6px;
+  }
+  .list .game .outcome {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .game .grade {
+    grid-row: 2;
+    grid-column: 2;
+    font-size: 12px;
+  }
+  .mini.metrics {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px 0;
+  }
+  .mini.metrics .metric:nth-child(2) {
+    border-right: 0;
+  }
+  .mini.metrics .metric:nth-child(3) {
+    border-right: 1px solid var(--border);
+  }
+  .snap {
+    display: block;
+    margin-top: 4px;
+  }
+}
+@media (max-width: 500px) {
+  .summaryMetrics.metrics {
+    grid-template-columns: repeat(3, 1fr);
+    padding-top: 12px;
+  }
+  .summaryMetrics .ratingSummary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    grid-column: 1/-1;
+    grid-row: 1;
+    border: 0;
+    border-bottom: 1px solid var(--border);
+    padding: 0 14px 10px;
+    gap: 6px;
+  }
+  .ratingSummary .grade {
+    margin-left: auto;
+  }
+  .summaryMetrics .metric {
+    padding-inline: 8px;
+  }
+  .summaryMetrics .metric span {
+    font-size: 11px;
+  }
+}
+.compare:has(.paired) {
+  max-width: 1250px;
+}
+.pairImport {
+  border-block: 1px solid var(--line);
+  padding: 20px 0;
+  margin: 0 0 14px;
+}
+.pairImport h3,
+.bringFile,
+.pairReady {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.pairImport h3 {
+  font-size: 17px;
+}
+.pairImport > p {
+  max-width: 56ch;
+  color: #b5bbca;
+  text-align: center;
+  margin: 8px auto 18px;
+  line-height: 1.45;
+  font-size: 14px;
+}
+.pairFiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.pairFiles > div {
+  text-align: center;
+  background: #0c0e13;
+  border: 1px solid #292e37;
+  border-radius: 10px;
+  padding: 15px 8px;
+  font-size: 13px;
+  min-width: 0;
+}
+.pairFiles b {
+  display: block;
+  margin-bottom: 9px;
+}
+.bringFile,
+.pairReady {
+  border-radius: 7px;
+  min-height: 42px;
+  padding: 6px 10px;
+  margin: auto;
+  font-weight: 650;
+}
+.bringFile {
+  background: #b91c26;
+  color: white;
+}
+.bringFile:hover {
+  background: #d41d2b;
+}
+.pairReady {
+  color: #70e2af;
+}
+.pairFiles small {
+  display: block;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .pairFiles {
+    grid-template-columns: 1fr;
+  }
+  .pairImport > p {
+    font-size: 13px;
+  }
+}

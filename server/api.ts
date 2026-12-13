@@ -16,11 +16,49 @@ class Problem extends Error {
 const id = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const matchID = /^\d{1,4}-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
+// Optional owner-only cross-check for the local build. Never extrapolate
+// the published 30-game aggregate from per-game scores.
+export function attachRatings(
+  page: ReturnType<typeof history>,
+  raw: unknown,
+  now = Date.now(),
+) {
+  const sheet = obj(raw),
+    checked = sheet.checked,
+    data = obj(sheet.ratings);
+  if (
+    sheet.owner !== page.player.id ||
+    typeof checked !== "number" ||
+    checked > now ||
+    now - checked > 86400000
+  )
+    return;
+  const valid = (n: unknown): n is number =>
+    typeof n === "number" && n >= 0 && n < 100;
+  const ids = new Set(page.matches.slice(0, 30).map((m) => m.id));
+  for (const m of page.matches) {
+    const n = data[m.id];
+    if (m.rating == null && valid(n)) {
+      m.rating = n;
+      page.player.checked = checked;
+    }
+  }
+  if (
+    ids.size === 30 &&
+    Object.keys(data).length === 30 &&
+    [...ids].every((id) => valid(data[id])) &&
+    valid(sheet.summary)
+  ) {
+    page.player.rating30 = sheet.summary;
+    page.player.checked = checked;
+  }
+}
 export async function api(
   req: Request,
   key: string | undefined,
   send: typeof fetch = fetch,
   owner?: string,
+  ratings?: unknown,
 ) {
   const response = (body: unknown, status = 200, retry?: string) =>
     Response.json(body, {
@@ -125,7 +163,9 @@ export async function api(
           `${prefix}/games/cs2/stats?limit=${pageSize + 10}&to=${end * 1000 + 999}`,
         ).catch(() => null)
       : { items: [] };
-    return response(history(p, rows, statistics, to, offset));
+    const page = history(p, rows, statistics, to, offset);
+    if (p.id === owner) attachRatings(page, ratings);
+    return response(page);
   } catch (e) {
     if (e instanceof Problem)
       return response({ error: e.code }, e.status, e.retry);

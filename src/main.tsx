@@ -25,6 +25,7 @@ import {
   type Key,
 } from "./i18n";
 import { Context, Loader, Dialog, request } from "./ui";
+import { Portrait } from "./Portrait";
 import { FeatureArt } from "./FeatureArt";
 import mark from "../brand/FAANG_F.svg";
 import "@fontsource-variable/inter/wght.css";
@@ -50,7 +51,7 @@ function App() {
   const [busy, setBusy] = useState<"open" | "refresh" | "more" | null>(null);
   const [error, setError] = useState<Key | null>(null);
   const [query, setQuery] = useState("");
-  const [art, setArt] = useState(false);
+
   const input = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
@@ -64,7 +65,7 @@ function App() {
     setError(null);
     setPage(null);
     setMode("matches");
-    setArt(false);
+
     window.scrollTo(0, 0);
     requestAnimationFrame(() => input.current?.focus());
   }
@@ -107,10 +108,13 @@ function App() {
     }
   }
   function start(view: View) {
+    if (!nickname(query)) {
+      setError("invalid");
+      return;
+    }
     setInfo(null);
     setMode(view);
-    if (page) return;
-    requestAnimationFrame(() => input.current?.focus());
+    void load("open");
   }
   const reset = () => {
     if (history.state?.faang) history.back();
@@ -179,23 +183,9 @@ function App() {
         {landing ? (
           <main>
             <section className="hero">
-              <div className={"art " + (art ? "ready" : "shimmer")}>
-                <img
-                  src="/hero.webp"
-                  srcSet="/hero-sm.webp 1100w, /hero.webp 1942w"
-                  sizes="(max-width: 680px) 1050px, 100vw"
-                  alt=""
-                  fetchPriority="high"
-                  onLoad={() => setArt(true)}
-                  onError={() => setArt(true)}
-                />
-              </div>
+              <Portrait />
               <div className="wrap">
                 <div className="intro">
-                  <div className="eyebrow">
-                    <i />
-                    Counter-Strike 2
-                  </div>
                   <h1>
                     {t("title")}
                     <strong>{t("accent")}</strong>
@@ -263,7 +253,14 @@ function App() {
             </section>
             <section className="wrap features">
               {cards.map(({ icon: Icon, key }, i) => (
-                <button key={key} className="card" onClick={() => setInfo(key)}>
+                <button
+                  key={key}
+                  className="card"
+                  onClick={() => {
+                    setError(null);
+                    setInfo(key);
+                  }}
+                >
                   <FeatureArt kind={i} />
                   <Icon className="cardIcon" size={24} />
                   <h2>{t(key)}</h2>
@@ -322,7 +319,13 @@ function App() {
           </div>
         </footer>
         {info && (
-          <Dialog title={t(info)} close={() => setInfo(null)}>
+          <Dialog
+            title={t(info)}
+            close={() => {
+              setInfo(null);
+              setError(null);
+            }}
+          >
             {info === "privacy" ? (
               <p>{t("privacyText")}</p>
             ) : (
@@ -343,10 +346,38 @@ function App() {
                   </>
                 )}
                 {info !== "help" && (
-                  <button className="primary" onClick={() => start(info)}>
-                    {t("search")}
-                    <ArrowRight size={18} />
-                  </button>
+                  <form
+                    className="cardSearch"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      start(info);
+                    }}
+                  >
+                    <label>
+                      {t("field")}
+                      <input
+                        autoFocus
+                        maxLength={300}
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={query}
+                        onChange={(e) => {
+                          setQuery(e.target.value);
+                          setError(null);
+                        }}
+                        aria-invalid={!!error}
+                      />
+                    </label>
+                    {error && (
+                      <div role="alert" className="error">
+                        {t(error)}
+                      </div>
+                    )}
+                    <button className="primary">
+                      {t("search")}
+                      <ArrowRight size={18} />
+                    </button>
+                  </form>
                 )}
               </>
             )}

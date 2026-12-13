@@ -1,0 +1,304 @@
+// Coordinates are in the original art's 1100 × 458 composition.
+// A shallow, textured helmet shell rotates about the collar in 3D.
+// Kept separate from the still so no animation runtime blocks the form.
+const outline = [
+  [653, 34],
+  [684, 8],
+  [711, -1],
+  [832, -1],
+  [864, 15],
+  [888, 44],
+  [908, 76],
+  [921, 117],
+  [922, 143],
+  [916, 160],
+  [902, 161],
+  [908, 189],
+  [900, 214],
+  [889, 229],
+  [847, 262],
+  [767, 319],
+  [721, 326],
+  [700, 301],
+  [667, 231],
+  [653, 224],
+  [632, 186],
+  [639, 175],
+  [614, 168],
+  [615, 123],
+  [609, 107],
+  [623, 71],
+  [638, 51],
+];
+function geometry() {
+  const vertices: number[] = [];
+  const vertex = (i: number, k: number) => {
+    const [x, y] = outline[i % outline.length],
+      a = (k * Math.PI) / 32;
+    vertices.push(
+      761 + (x - 761) * Math.sin(a),
+      149 + (y - 149) * Math.sin(a),
+      92 * Math.cos(a),
+    );
+  };
+  for (let k = 0; k < 16; k++)
+    for (let i = 0; i < outline.length; i++) {
+      vertex(i, k);
+      vertex(i + 1, k);
+      vertex(i, k + 1);
+      vertex(i + 1, k);
+      vertex(i + 1, k + 1);
+      vertex(i, k + 1);
+    }
+  // Two triangles for the backdrop, outside the depth range of the portrait.
+  for (const i of [0, 1, 2, 2, 1, 3])
+    vertices.push((i & 1) * 1100, (i >> 1) * 458, -1);
+  return new Float32Array(vertices);
+}
+// Interior edge of the glass, inset from the nose bridge and the metal rim.
+// Both renderers sample this contour in the visor's own texture space.
+const glassPath =
+  "M1143 326 Q1167 326 1192 317 Q1255 289 1326 270 L1343 314 Q1294 352 1248 377 Q1239 381 1195 348 Q1176 339 1168 355 L1168 371 Q1150 351 1143 326 Z";
+function glass() {
+  const mask = document.createElement("canvas");
+  mask.width = 256;
+  mask.height = 160;
+  const c = mask.getContext("2d")!;
+  c.translate(-1110, -240);
+  c.fillStyle = "white";
+  c.fill(new Path2D(glassPath));
+  return mask;
+}
+const vertexShader = `
+attribute vec3 p;
+uniform float time;
+varying vec2 uv;
+varying float head;
+varying vec3 normal;
+void main(){
+ vec3 point=p;
+ head=step(0.,p.z);
+ uv=p.xy/vec2(1100.,458.);
+ normal=vec3(0.,0.,1.);
+ if(head>0.){
+  float glance=smoothstep(.29,.89,sin(time*.78-.9));
+  float yaw=.029*sin(time*1.13)+.055*glance-.021;
+  float nod=.022*sin(time*1.44)+.019*sin(time*.78-.6);
+  mat3 turn=mat3(cos(yaw),0.,-sin(yaw),0.,1.,0.,sin(yaw),0.,cos(yaw))
+           *mat3(1.,0.,0.,0.,cos(nod),sin(nod),0.,-sin(nod),cos(nod));
+  normal=turn*normalize((p-vec3(761.,149.,0.))/vec3(154.,170.,92.));
+  vec3 neck=vec3(799.,284.,0.);
+  point=neck+turn*(p-neck);
+  point.y-=1.05*sin(time*1.44);
+  point.xy=vec2(761.,149.)+(point.xy-vec2(761.,149.))*1.009;
+ }
+ gl_Position=vec4(point.xy/vec2(550.,-229.)+vec2(-1.,1.),0.,1.);
+}`;
+const fragmentShader = `
+precision highp float;
+uniform float time;
+uniform sampler2D photo;
+uniform sampler2D visor;
+varying vec2 uv;
+varying float head;
+varying vec3 normal;
+float hash(vec2 p) {
+ vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+ q+=dot(q,q.yzx+33.33);
+ return fract((q.x+q.y)*q.z);
+}
+float noise(vec2 p) {
+ vec2 a=floor(p),u=fract(p);
+ u=u*u*(3.-2.*u);
+ return mix(mix(hash(a),hash(a+vec2(1,0)),u.x),
+            mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),u.x),u.y);
+}
+void main(){
+ vec3 col=texture2D(photo,uv).rgb;
+ vec2 p=uv*vec2(1100.,458.);
+ if(head>.5){
+  vec3 n=normalize(normal);
+  vec2 lens=uv*vec2(1942.,809.)-vec2(1110.,240.);
+  float glass=texture2D(visor,lens/vec2(256.,160.)).a;
+  float sweep=124.+124.*sin(time*.92-.45)+21.*sin(time*1.84-.9);
+  float glint=lens.x+.22*(lens.y-68.)+.0017*pow(abs(lens.y-64.),2.)-sweep-44.*n.x;
+  float strobe=.68+.28*cos(time*1.84);
+  float light=exp(-glint*glint*.0012)+.86*exp(-.085*glint*glint)+.4*exp(-.026*(glint+17.)*(glint+17.));
+  col+=glass*strobe*light*vec3(.31,.133,.086)*smoothstep(30.,58.,lens.y)*(1.-smoothstep(81.,148.,lens.y));
+  float rim=pow(max(0.,dot(n,normalize(vec3(.92,-.39,.15)))),7.);
+  col.r+=.085*rim*(1.+sin(time*1.44));
+ }else if(uv.x>.32){
+  float mask=(1.-smoothstep(218.,350.,p.y))*smoothstep(936.,1024.,p.x);
+  mask+=smoothstep(351.,500.,p.x)*(1.-smoothstep(552.,713.,p.x));
+  vec2 q=p*.012+time*vec2(-.118,.234);
+  float drift=noise(q+vec2(time*.065,0.));
+  float curl=noise(q*2.4+drift*2.+vec2(0.,time*.096));
+  float mist=smoothstep(.31,.84,drift*.54+curl*.32+.14*noise(6.*q+curl));
+  col+=mask*mist*vec3(.167,.034,.026);
+  vec2 s=(p+time*vec2(-26.,32.))/78.;
+  vec2 cell=floor(s);
+  vec2 v=(fract(s)-.5)*78.;
+  v+=19.*(vec2(hash(cell),hash(cell+.23))-.5);
+  v.x+=sin(time+cell.y)*5.;
+  v=mat2(.8,.6,-.6,.8)*v;
+  col+=mask*vec3(.8,.19,.049)*exp(-v.x*v.x*.038-v.y*v.y*.85)*smoothstep(.46,.91,hash(cell+11.))*abs(sin(time*1.3+cell.x));
+  col.r*=1.+.085*mask*sin(.85*time+uv.y*4.);
+ }
+ gl_FragColor=vec4(col,1.);
+}`;
+
+export function renderPortrait(
+  canvas: HTMLCanvasElement,
+  source: HTMLImageElement,
+) {
+  const gl = canvas.getContext("webgl", {
+    alpha: false,
+    antialias: true,
+    depth: false,
+    powerPreference: "low-power",
+    failIfMajorPerformanceCaveat: true,
+  });
+  if (!gl) return lightingOnly(canvas, source);
+  const program = gl.createProgram(),
+    texture = gl.createTexture(),
+    mask = gl.createTexture(),
+    buffer = gl.createBuffer();
+  const dispose = () => {
+    gl.deleteTexture(texture);
+    gl.deleteTexture(mask);
+    gl.deleteBuffer(buffer);
+    gl.deleteProgram(program);
+  };
+  if (!program || !texture || !mask || !buffer) {
+    dispose();
+    return;
+  }
+  try {
+    for (const [type, src] of [
+      [gl.VERTEX_SHADER, vertexShader],
+      [gl.FRAGMENT_SHADER, fragmentShader],
+    ] as const) {
+      const s = gl.createShader(type);
+      if (!s) {
+        dispose();
+        return;
+      }
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      gl.attachShader(program, s);
+      gl.deleteShader(s);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      dispose();
+      return;
+    }
+    gl.useProgram(program);
+    const mesh = geometry(),
+      count = mesh.length / 3 - 6;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, mesh, gl.STATIC_DRAW);
+    const pos = gl.getAttribLocation(program, "p");
+    gl.enableVertexAttribArray(pos);
+    gl.vertexAttribPointer(pos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, mask);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T])
+      gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      glass(),
+    );
+    gl.uniform1i(gl.getUniformLocation(program, "visor"), 1);
+    if (gl.getError() !== gl.NO_ERROR) {
+      dispose();
+      return;
+    }
+    const time = gl.getUniformLocation(program, "time");
+    const draw = (seconds: number) => {
+      gl.uniform1f(time, seconds);
+      gl.drawArrays(gl.TRIANGLES, count, 6);
+      gl.drawArrays(gl.TRIANGLES, 0, count);
+    };
+    draw(0);
+    return { draw, dispose };
+  } catch {
+    dispose();
+    return;
+  }
+}
+
+// No software 3D emulation on devices without accelerated WebGL.
+// Draw light on the original plate at a reduced rate and keep the subject still.
+function lightingOnly(canvas: HTMLCanvasElement, source: HTMLImageElement) {
+  const c = canvas.getContext("2d", { alpha: false });
+  if (!c) return;
+  let frame = -1;
+  const draw = (t: number) => {
+    if (Math.floor(t * 18) === frame) return;
+    frame = Math.floor(t * 18);
+    c.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    c.drawImage(source, 0, 0, 1100, 458);
+    c.save();
+    c.globalCompositeOperation = "screen";
+    for (let i = 0; i < 7; i++) {
+      const x = (i % 2 ? 1030 : 496) + 47 * Math.sin(0.47 * t + i * 2.3);
+      const y = 180 + 100 * Math.cos(0.26 * t + i * 3.1);
+      const mist = c.createRadialGradient(
+        x,
+        y,
+        0,
+        x,
+        y,
+        106 + 34 * Math.sin(i + t * 0.3),
+      );
+      mist.addColorStop(0, "#ff483720");
+      mist.addColorStop(1, "#bd141100");
+      c.fillStyle = mist;
+      c.fillRect(x - 140, y - 140, 280, 280);
+    }
+    for (let i = 0; i < 13; i++) {
+      const x = (i % 2 ? 967 : 461) + 63 * Math.sin(i * 7 + t * 0.54),
+        y = 370 - ((t * 25 + i * 71) % 350);
+      c.globalAlpha = 0.64 * Math.sin(i + t) ** 2;
+      c.strokeStyle = "#f95128";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + 5, y - 4);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    c.scale(1100 / 1942, 458 / 809);
+    c.clip(new Path2D(glassPath));
+    const x =
+      1234 + 124 * Math.sin(t * 0.92 - 0.45) + 21 * Math.sin(t * 1.84 - 0.9);
+    const g = c.createLinearGradient(x - 44, 309, x + 44, 326);
+    for (const [pos, color] of [
+      [0, "#fc503100"],
+      [0.28, "#f7492823"],
+      [0.32, "#ffa2654d"],
+      [0.37, "#d5482629"],
+      [0.46, "#ed612a52"],
+      [0.5, "#ffb38485"],
+      [0.55, "#fc654054"],
+      [1, "#f5503400"],
+    ] as const)
+      g.addColorStop(pos, color);
+    c.fillStyle = g;
+    c.fillRect(1120, 250, 246, 150);
+    c.restore();
+  };
+  draw(0);
+  return { draw, dispose() {} };
+}

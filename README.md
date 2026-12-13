@@ -19,9 +19,17 @@
 1. Paste a FACEIT profile link or enter a nickname. Filter by map and result. The history includes all lineups. Open a completed match for the scoreboard.
 2. On the configured local profile, choose **Open demo** and select your own recording. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
 3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. An event opens two seconds before it happened.
-4. In **Heatmap**, filter by your side, team, player, time window or event. In **Compare**, choose a win and a loss on the same map and open both scores to load their recordings. The two views share a scale.
+4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by your side, team, player, event and time window. Select a zone to jump to the first matching moment in any round.
 
-The map traces recorded movement at 8 samples per second. Unvisited areas have no geometry. Floors are combined. Purple indicates overlapping activity across the selected rounds, possibly at different times. Check individual events before concluding that players met. Comparisons assume the same map revision.
+**Direction** is optional on the presence heatmap. The arrows indicate net movement within a cell across at least two rounds. Opposing directions can cancel each other out. Compare T and CT separately.
+
+**First contact** marks the first opposing health damage in a round, including utility. Switch between your team and the opponents to see each participant’s position. The three most frequent zones are ranked separately per match. Click a round to follow the pair. This cannot establish line of sight or the cause of a loss.
+
+Heatmaps share a blue-to-red scale for player-seconds or events per eligible round. The percentage for a zone counts each round once. First visits use the recorded place name. The comparison ranks zones by the absolute difference in those percentages. Check the sample size and the map revision before interpreting the difference.
+
+Positions are sampled up to 16 times per second with interpolation. Streaks show direction. Damage and blindness are separate recorded events. Effect boundaries are illustrative. The [community minimaps by setpos.gg](https://github.com/setposgg/cs2-minimaps) use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplify cover. See [credits](public/maps/NOTICE.txt). Nuke has a separate floor selector and includes only upper artwork. Overpass and lower Nuke accept an uncropped, calibrated square PNG or WebP. Missing artwork falls back to zone labels. Other overlapping floors share one plane.
+
+The [FACEIT Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) is shown when supplied. A manually verified owner snapshot is local only. The 30-match rating requires all 30 IDs to match and the snapshot expires for display after 24 hours. Missing scores stay blank.
 
 ## Run locally
 
@@ -32,7 +40,7 @@ npm ci
 npm run dev
 ```
 
-Open the loopback address printed by Vite. Use `npm run check` for unit tests and a production build. Run the commands below for browser checks. Live cases are opt-in via `FAANG_TEST_PROFILE` and an optional `FAANG_TEST_DEMO` path to an original FACEIT download from the first page of history.
+Open the loopback address printed by Vite. Use `npm run check` for unit tests and a production build. Run the commands below for browser checks. Live cases are opt-in via `FAANG_TEST_PROFILE` and an optional `FAANG_TEST_DEMO` path to an original FACEIT download from the first page of history. For the comparison test set `FAANG_TEST_DEMO` to the loss and `FAANG_TEST_WIN` to the win on the same map.
 
 ```sh
 npx playwright install

@@ -55,7 +55,7 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   );
   await expect(page.locator(".pairPicker option")).toHaveCount(6);
   await page.locator(".pairPicker select").selectOption("0");
-  await expect(page.locator(".film h3 small")).toBeVisible();
+  await expect(page.locator(".film .feed h3 small")).toBeVisible();
   await page.locator(".transport select").selectOption("2");
   const range = page.locator("[type=range]");
   await range.fill("2");
@@ -74,7 +74,7 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
         .evaluate((el) => el.scrollWidth - el.clientWidth),
     ).toBeLessThanOrEqual(1);
   }
-  await page.locator(".viewHeader .segmented button").last().click();
+  await page.locator(".viewHeader .segmented button").nth(1).click();
   const options = page.locator(".choices select");
   await expect(page.locator(".heatPanel canvas")).toBeVisible();
   await expect(page.locator("figcaption span")).toContainText(String(rounds));
@@ -100,4 +100,79 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   expect(network).toBe(0);
   await page.locator(".viewHeader > .icon").click();
   await expect(upload).toHaveCount(1);
+});
+test("a win and a loss open together, with a jump to the marked round", async ({
+  page,
+}) => {
+  const {
+    FAANG_TEST_PROFILE: name,
+    FAANG_TEST_DEMO: loss,
+    FAANG_TEST_WIN: win,
+  } = process.env;
+  test.skip(
+    !name || !loss || !win,
+    "Requires the owner's opposite results on the same map.",
+  );
+  test.setTimeout(240000);
+  await page.goto("/");
+  await page.locator("input").fill(name!);
+  const res = page.waitForResponse((r) => r.url().endsWith("/api/faceit"));
+  await page.locator("input").press("Enter");
+  const data = await (await res).json();
+  for (const file of [loss!, win!]) {
+    const index = data.matches.findIndex((m: { id: string }) =>
+      basename(file).startsWith(m.id),
+    );
+    expect(index).toBeGreaterThanOrEqual(0);
+    await page.locator(".game").nth(index).click();
+    await page.locator("input[type=file]").setInputFiles(file);
+    await expect(page.locator(".film canvas")).toBeVisible({ timeout: 90000 });
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog")).toHaveCount(0);
+  }
+  await page.locator(".tabs button").last().click();
+  const pair = page.locator(".paired");
+  await expect(pair.locator("canvas")).toHaveCount(2);
+  await pair.locator(".choices select").first().selectOption("2");
+  const teams = pair.locator(".teamLens button");
+  await teams.nth(1).click();
+  await expect(teams.nth(1)).toHaveAttribute("aria-pressed", "true");
+  await pair.locator(".layerLens button").nth(1).click();
+  await expect(pair.locator(".contacts button").first()).toBeVisible();
+  await pair.locator(".layerLens button").first().click();
+  await pair.locator(".choices select").last().selectOption("30");
+  await expect(pair.locator(".zoneResults section")).toHaveCount(2);
+  const mark = pair.locator(".visitList button").first();
+  const expected =
+    Number((await mark.locator("span").innerText()).slice(1)) - 1;
+  await mark.click();
+  await expect(page.locator(".film canvas")).toBeVisible();
+  await expect(page.locator(".roundMenu select")).toHaveValue(String(expected));
+  await expect(page.locator(".people button[aria-pressed=true]")).toHaveCount(
+    1,
+  );
+  for (const width of [
+    320, 375, 640, 681, 730, 768, 820, 901, 1024, 1280, 1440, 1920,
+  ]) {
+    await page.setViewportSize({ width, height: width > 900 ? 720 : 820 });
+    const collisions = await page.locator("dialog").evaluate((d) => {
+      const items = Array.from(
+        d.querySelectorAll(
+          ".panel>header h2,.panel>header button,.viewHeader button,.roundMenu button,.roundMenu select,.roundMenu strong",
+        ),
+      )
+        .map((el) => el.getBoundingClientRect())
+        .filter((el) => el.width);
+      return items.some((a, i) =>
+        items
+          .slice(i + 1)
+          .some(
+            (b) =>
+              Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
+              Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1,
+          ),
+      );
+    });
+    expect(collisions, "header width " + width).toBe(false);
+  }
 });
