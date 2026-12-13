@@ -12,7 +12,7 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **Design stage.** This repository documents the proposed CS2 review experience. There is no runnable application, browser extension or hosted service yet. FACEIT data and demo access are pending.
+> **Design stage.** This repository documents the proposed CS2 review experience. There is no runnable application, browser extension or hosted service yet. The FACEIT application is registered. Live data checks and demo approval are pending.
 
 The website and extension are planned for **English, Russian and Ukrainian**. Switching languages will keep your filters, selected players and replay position. See the [interface glossary](docs/INTERFACE.md).
 
@@ -39,6 +39,8 @@ Two teams can visit the same spot at different times. A bright area in both laye
 One Netlify site will host the React and TypeScript interface, with Canvas 2D for playback and a browser worker for parsing. Netlify Functions will handle sign-in, credentials and participant checks. An optional Chrome extension will open the same web app from a FACEIT match room.
 
 [Data API](https://docs.faceit.com/api/data/), [FACEIT Connect](https://docs.faceit.com/getting-started/authentication/oauth2/) and [Downloads API](https://docs.faceit.com/getting-started/Guides/download-api/) have distinct roles. The replay design depends on authorised downloads and support for direct browser access. The plan limits replays to participants in completed matches and excludes voice and chat.
+
+[FACEIT integration guide](docs/faceit/README.md) · [HTTP reference](docs/faceit/HTTP.md)
 
 ## Participate
 
