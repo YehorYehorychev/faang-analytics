@@ -19,7 +19,11 @@
 1. Paste a FACEIT profile link or enter a nickname. Filter by map and result. The history includes all lineups. Open a completed match for the scoreboard.
 2. On the configured local profile, choose **Open demo** and select your own recording. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
 3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. An event opens two seconds before it happened.
-4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by your side, team, player, event and time window. Select a zone to jump to the first matching moment in any round.
+4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by team, side, player, event and time window. Select a zone to jump to the first matching moment in any round.
+
+**Economy** pauses playback and shows each side’s cash after buying, spending, equipment, armor and utility at freeze end. The next loss bonus is a per-player estimate from the demo counter and the standard schedule. Live inventory and cash in the roster follow playback. Use comma or period to step by 1/16 s.
+
+**Routes** follow the selected team's side and round result. In the combined view the side and result refer to your team. Select an area, then a route to see only those rounds. We use the first entrant’s previous named area held for at least 0.4 s. A round may include multiple areas. Visits without a clear approach stay in the total.
 
 **Direction** is optional on the presence heatmap. The arrows indicate net movement within a cell across at least two rounds. Opposing directions can cancel each other out. Compare T and CT separately.
 
@@ -27,7 +31,7 @@
 
 Heatmaps share a blue-to-red scale for player-seconds or events per eligible round. The percentage for a zone counts each round once. First visits use the recorded place name. The comparison ranks zones by the absolute difference in those percentages. Check the sample size and the map revision before interpreting the difference.
 
-Positions are sampled up to 16 times per second with interpolation. Streaks show direction. Damage and blindness are separate recorded events. Effect boundaries are illustrative. The [community minimaps by setpos.gg](https://github.com/setposgg/cs2-minimaps) use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplify cover. See [credits](public/maps/NOTICE.txt). Nuke has a separate floor selector and includes only upper artwork. Overpass and lower Nuke accept an uncropped, calibrated square PNG or WebP. Missing artwork falls back to zone labels. Other overlapping floors share one plane.
+Positions are sampled up to 16 times per second with interpolation. Streaks show direction. Damage and blindness are separate recorded events. Effect boundaries are illustrative. The [community minimaps by setpos.gg](https://github.com/setposgg/cs2-minimaps) use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplify cover. See [credits](public/maps/NOTICE.txt). Nuke has a separate floor selector and includes only upper artwork. Overpass and lower Nuke use a schematic of observed areas without inferred cover. On Mirage the B cover has lower contrast and the viewer supplements two overlapping routes with observed positions. The + control accepts an uncropped calibrated square PNG or WebP on any calibrated map. The image stays in memory. Smoke is estimated from one density sample per cloud when available. Other overlapping floors share one plane.
 
 The [FACEIT Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) is shown when supplied. A manually verified owner snapshot is local only. The 30-match rating requires all 30 IDs to match and the snapshot expires for display after 24 hours. Missing scores stay blank.
 

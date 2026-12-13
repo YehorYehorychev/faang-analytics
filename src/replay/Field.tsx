@@ -1,7 +1,25 @@
-import { useEffect, useState, useMemo, useRef } from "react";
+import {
+  useEffect,
+  useState,
+  useMemo,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 import { useUI } from "../ui";
 import type { Replay } from "./types";
 import { background, calibration, slug, transform, type Level } from "./map";
+const subscribers = new Set<() => void>();
+let version = 0;
+function subscribe(fn: () => void) {
+  subscribers.add(fn);
+  return () => {
+    subscribers.delete(fn);
+  };
+}
+function notify() {
+  version++;
+  for (const fn of subscribers) fn();
+}
 const extras = new WeakMap<Replay, Map<Level, ImageBitmap>>();
 export function useField(a: Replay, b?: Replay, initial?: Level) {
   const { t } = useUI();
@@ -16,7 +34,7 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
     img: HTMLImageElement;
   }>();
   const [failed, setFailed] = useState(false);
-  const [revision, refresh] = useState(0);
+  useSyncExternalStore(subscribe, () => version);
   const ref = useRef<HTMLInputElement>(null);
   const bundled = meta?.[3] && level !== "lower";
   useEffect(() => {
@@ -36,9 +54,9 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
     local ?? (bundled && loaded?.name === name ? loaded.img : undefined);
   const field = useMemo(() => {
     const games = b ? [a, b] : [a],
-      project = transform(games);
+      project = transform(games, level);
     return { bg: background(games, project, level, image), project };
-  }, [a, b, level, image, revision]);
+  }, [a, b, level, image]);
   async function choose(file: File) {
     try {
       if (file.size > 10 * 1024 * 1024) throw Error();
@@ -53,6 +71,25 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
         (data.getUint32(16) !== data.getUint32(20) || data.getUint32(16) > 4096)
       )
         throw Error();
+      if (webp) {
+        const fmt = data.getUint32(12);
+        const bits = data.getUint32(21, true);
+        const [w, h] =
+          fmt === 0x56503858
+            ? [
+                data.getUint32(24, true) & 0xffffff,
+                data.getUint32(27, true) & 0xffffff,
+              ]
+            : fmt === 0x5650384c
+              ? [bits & 16383, (bits >>> 14) & 16383]
+              : fmt === 0x56503820
+                ? [
+                    (data.getUint16(26, true) & 16383) - 1,
+                    (data.getUint16(28, true) & 16383) - 1,
+                  ]
+                : [-1, -2];
+        if (w !== h || w < 511 || w >= 4096) throw Error();
+      }
       const bmp = await createImageBitmap(file);
       if (bmp.width !== bmp.height || bmp.width < 512 || bmp.width > 4096) {
         bmp.close();
@@ -64,7 +101,7 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
         extras.set(game, assets);
       }
       setFailed(false);
-      refresh((r) => r + 1);
+      notify();
     } catch {
       setFailed(true);
     }
@@ -97,7 +134,7 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
       ) : (
         <span>{t("approx")}</span>
       )}
-      {meta && !bundled && (
+      {meta && (
         <>
           <input
             hidden
@@ -110,9 +147,28 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
               e.currentTarget.value = "";
             }}
           />
-          <button onClick={() => ref.current?.click()} title={t("radarFormat")}>
-            {t("radarFile")}
-          </button>
+          {local ? (
+            <button
+              onClick={() => {
+                extras.get(a)?.delete(level);
+                if (b) extras.get(b)?.delete(level);
+                setFailed(false);
+                notify();
+              }}
+            >
+              {t("resetRadar")}
+            </button>
+          ) : (
+            <button
+              className="swapRadar"
+              aria-label={t("radarFile")}
+              onClick={() => ref.current?.click()}
+              title={t("radarFile") + " · " + t("radarFormat")}
+            >
+              <span aria-hidden="true">＋</span>
+              <span>{t("radarFile")}</span>
+            </button>
+          )}
           {failed && <span role="alert">{t("radarFormat")}</span>}
         </>
       )}

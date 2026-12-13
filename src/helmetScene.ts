@@ -81,15 +81,20 @@ void main(){
  uv=p.xy/vec2(1100.,458.);
  normal=vec3(0.,0.,1.);
  if(head>0.){
-  float glance=smoothstep(.29,.89,sin(time*.78-.9));
-  float yaw=.029*sin(time*1.13)+.055*glance-.021;
-  float nod=.022*sin(time*1.44)+.019*sin(time*.78-.6);
+  // Asymmetric holds and a delayed return around the neck pivot.
+  float beat=mod(time,17.8);
+  float breath=sin(time*1.32+.22*sin(time*.58));
+  float turnLeft=smoothstep(1.35,2.46,beat)-smoothstep(4.15,6.4,beat);
+  float turnBack=smoothstep(9.27,10.69,beat)-smoothstep(13.9,15.5,beat);
+  float settle=smoothstep(1.58,2.38,beat)-smoothstep(2.52,3.78,beat);
+  float yaw=.034*turnLeft-.024*turnBack+.004*sin(time*.83);
+  float nod=.005*breath+.011*settle-.006*turnBack;
   mat3 turn=mat3(cos(yaw),0.,-sin(yaw),0.,1.,0.,sin(yaw),0.,cos(yaw))
            *mat3(1.,0.,0.,0.,cos(nod),sin(nod),0.,-sin(nod),cos(nod));
   normal=turn*normalize((p-vec3(761.,149.,0.))/vec3(154.,170.,92.));
   vec3 neck=vec3(799.,284.,0.);
   point=neck+turn*(p-neck);
-  point.y-=1.05*sin(time*1.44);
+  point.y-=.65*breath;
   point.xy=vec2(761.,149.)+(point.xy-vec2(761.,149.))*1.009;
  }
  gl_Position=vec4(point.xy/vec2(550.,-229.)+vec2(-1.,1.),0.,1.);

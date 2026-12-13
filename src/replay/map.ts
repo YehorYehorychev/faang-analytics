@@ -36,15 +36,32 @@ export function visible(level: Level, p: { z?: number }) {
     (p.z != null && Number.isFinite(p.z) && p.z < -495 === (level === "lower"))
   );
 }
-function rect(map: string) {
-  const size = slug(map) === "mirage" ? 1000 : H;
-  return { size, left: (W - size) / 2, top: (H - size) / 2 };
+function rect(map: string, level: Level) {
+  // Same crop in replay and comparison. Recenter Nuke's compact lower floor.
+  const key = slug(map);
+  const [size, cx, cy] =
+    key === "nuke"
+      ? level === "lower"
+        ? [1664, 618, 548]
+        : [1376, 536, 520]
+      : key === "mirage"
+        ? [1072, 512, 512]
+        : key === "ancient"
+          ? [965, 512, 500]
+          : key === "cache"
+            ? [975, 490, 512]
+            : [H, 512, 512];
+  return {
+    size,
+    left: W / 2 - (cx * size) / 1024,
+    top: H / 2 - (cy * size) / 1024,
+  };
 }
-export function transform(games: Replay[]): Project {
+export function transform(games: Replay[], level: Level = "all"): Project {
   const map = games[0].map,
     meta = calibration(map);
   if (meta) {
-    const { size, left, top } = rect(map),
+    const { size, left, top } = rect(map, level),
       [x, y, scale] = meta;
     const k = size / (1024 * scale);
     return (p) => ({ x: left + (p.x - x) * k, y: top + (y - p.y) * k });
@@ -80,8 +97,112 @@ export function nameOf(zone: string) {
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/([A-Z])Spawn/, "$1 Spawn");
 }
-// An unillustrated layer shows only the named areas observed in the recording.
-// Never infer obstacles, walls, or player paths from their coordinates.
+// Binary occupancy only. It deliberately carries no time, team or frequency.
+// A uniform silhouette is kept separate from the heat layer and cover.
+function observed(
+  c: CanvasRenderingContext2D,
+  games: Replay[],
+  project: Project,
+  level: Level,
+  underlay: boolean,
+) {
+  const res = 2,
+    width = W / res,
+    height = H / res;
+  const mask = new Uint16Array(width * height);
+  const distance = new Uint16Array(mask.length).fill(65535);
+  const names = [""];
+  const ids = new Map<string, number>();
+  const range = underlay ? 3 : level === "lower" ? 6 : 4;
+  for (const game of games)
+    for (const rd of game.rounds)
+      for (const frame of rd.frames)
+        for (const p of frame.players) {
+          if (!p || !visible(level, p)) continue;
+          if (underlay && p.place !== "Underpass" && p.place !== "PalaceAlley")
+            continue;
+          const q = project(p),
+            x = Math.floor(q.x / res),
+            y = Math.floor(q.y / res);
+          if (
+            x < 0 ||
+            x >= width ||
+            y < 0 ||
+            y >= height ||
+            distance[y * width + x] === 0
+          )
+            continue;
+          const name = p.place ?? "";
+          if (!ids.has(name) && ids.size < 256) {
+            ids.set(name, names.length);
+            names.push(name);
+          }
+          const id = ids.get(name) ?? 1;
+          for (
+            let j = Math.max(0, y - range);
+            j <= Math.min(height - 1, y + range);
+            j++
+          )
+            for (
+              let i = Math.max(0, x - range);
+              i <= Math.min(width - 1, x + range);
+              i++
+            ) {
+              const d = (i - x) ** 2 + (j - y) ** 2,
+                index = j * width + i;
+              if (d <= range * range + 1 && d < distance[index]) {
+                mask[index] = id;
+                distance[index] = d;
+              }
+            }
+        }
+  if (!underlay) {
+    // Where callouts meet, remove one-sample label changes from the schematic.
+    // The raw positions and analytics always keep the recorded callout.
+    const source = mask.slice(),
+      votes = new Uint8Array(names.length);
+    for (let y = 3; y < height - 3; y++)
+      for (let x = 3; x < width - 3; x++) {
+        const k = y * width + x;
+        if (!source[k]) continue;
+        let winner = source[k];
+        votes.fill(0);
+        for (let dy = -3; dy <= 3; dy++)
+          for (let dx = -3; dx <= 3; dx++) {
+            const id = source[k + dy * width + dx];
+            if (id && ++votes[id] > votes[winner]) winner = id;
+          }
+        mask[k] = winner;
+      }
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d")!;
+  const pixels = ctx.createImageData(width, height);
+  for (let i = 0; i < mask.length; i++) {
+    if (!mask[i]) continue;
+    const edge =
+      !mask[i - 1] || !mask[i + 1] || !mask[i - width] || !mask[i + width];
+    const zone = names[mask[i]];
+    const boundary = mask[i - 1] !== mask[i] || mask[i - width] !== mask[i];
+    const tint = /^Bombsite/.test(zone)
+      ? [86, 56, 65]
+      : zone.endsWith("Spawn")
+        ? [55, 67, 80]
+        : [43, 53, 65];
+    const color = underlay
+      ? [49, 58, 70]
+      : edge
+        ? [116, 129, 141]
+        : boundary
+          ? [54, 65, 79]
+          : tint;
+    pixels.data.set([...color, 255], 4 * i);
+  }
+  ctx.putImageData(pixels, 0, 0);
+  c.drawImage(canvas, 0, 0, W, H);
+}
 function zones(
   c: CanvasRenderingContext2D,
   games: Replay[],
@@ -105,7 +226,7 @@ function zones(
   c.textAlign = "center";
   c.textBaseline = "middle";
   c.font = "650 15px Inter Variable, Arial";
-  c.fillStyle = "#9daabf";
+  c.fillStyle = "#b0bfd0";
   for (const [name, v] of [...labels].sort((a, b) => b[1].n - a[1].n)) {
     const x = v.x / v.n,
       y = v.y / v.n;
@@ -129,8 +250,13 @@ export function background(
   c.fillStyle = "#0d121b";
   c.fillRect(0, 0, W, H);
   if (image) {
-    const { left, top, size } = rect(games[0].map);
+    const { left, top, size } = rect(games[0].map, level);
+    if (slug(games[0].map) === "mirage" && image instanceof HTMLImageElement)
+      observed(c, games, project, level, true);
     c.drawImage(image, left, top, size, size);
-  } else zones(c, games, project, level);
+  } else {
+    observed(c, games, project, level, false);
+    zones(c, games, project, level);
+  }
   return el;
 }

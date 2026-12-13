@@ -1080,3 +1080,316 @@ dialog.wide:has(.viewer) {
     font-size: 12px;
   }
 }
+.railTools {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+}
+.railTools .roundsRail {
+  flex: 1;
+  min-width: 0;
+}
+.economyBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: #213044;
+  color: #dbeaff;
+  border: 1px solid #364960;
+  border-radius: 6px;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.economyBtn:hover {
+  background: #304762;
+}
+.people button {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.people button > b {
+  grid-row: 1 / 4;
+}
+.people button > small {
+  display: flex;
+  grid-row: 2;
+  grid-column: 2/4;
+  justify-content: space-between;
+  font-size: 10px;
+  color: #c4ccda;
+  gap: 6px;
+  letter-spacing: 0.015em;
+  font-weight: 550;
+}
+.people button > small span + span {
+  flex: none;
+  color: #9ad8bf;
+  font-variant-numeric: tabular-nums;
+}
+.people button > i {
+  grid-row: 3;
+}
+.economySheet {
+  max-width: min(96vw, 1160px);
+  max-height: 90dvh;
+  background: #111722;
+  border: 1px solid #2d3b4e;
+  scrollbar-width: thin;
+}
+.economySheet > div {
+  padding: clamp(12px, 2vw, 26px);
+}
+.panel .economySheet header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 0;
+}
+.panel .economySheet header button {
+  margin: 0;
+}
+.economySheet p {
+  font-size: 12px;
+  color: #b8c4d4;
+  line-height: 1.6;
+  margin: 10px 0;
+}
+.ecoTeams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin: 18px 0;
+}
+.ecoTeams section {
+  min-width: 0;
+}
+.ecoTeams h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--hue);
+  font-size: 15px;
+  padding: 10px 0;
+}
+.ecoTeams h4 small {
+  color: #bec9d8;
+  font-weight: 550;
+  font-size: 12px;
+}
+.ecoLine {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.9fr 1fr;
+  align-items: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  gap: 5px;
+  border-top: 1px solid #263244;
+  padding: 10px 3px;
+}
+.ecoLine b,
+.ecoLine span:first-child {
+  text-align: left;
+  color: var(--hue);
+  overflow-wrap: anywhere;
+}
+.ecoLine small {
+  grid-column: 1/-1;
+  text-align: left;
+  font-size: 11px;
+  color: #bdc8d9;
+  overflow-wrap: anywhere;
+}
+.ecoKeys {
+  color: #a7b2c3;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.ecoTotals {
+  font-weight: 700;
+  background: #1a2433;
+}
+@media (max-width: 960px) {
+  .ecoTeams {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 480px) {
+  .ecoLine {
+    font-size: 11px;
+    gap: 3px;
+  }
+  .ecoKeys {
+    font-size: 10px;
+    line-height: 1.3;
+  }
+  .economyBtn {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+  .railTools {
+    gap: 6px;
+  }
+}
+.lanes {
+  display: flex;
+  gap: 6px;
+  margin: 8px 0;
+}
+.lanes button {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  background: #18212d;
+  color: #e2ebf9;
+  text-align: left;
+  padding: 10px;
+  min-width: 0;
+  border-radius: 7px;
+  border: 1px solid #2a3547;
+  font-size: 13px;
+  font-weight: 600;
+}
+.lanes button:hover {
+  background: #233042;
+}
+.lanes button[aria-pressed="true"] {
+  border-color: #7fc8fa;
+}
+.lanes span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lanes small,
+.lanes button > i {
+  grid-column: 1/-1;
+}
+.lanes small {
+  font-size: 11px;
+  color: #b2bece;
+}
+.lanes i {
+  height: 3px;
+  background: #344153;
+  border-radius: 4px;
+  display: block;
+}
+.lanes i i {
+  background: #7fc8fa;
+}
+.byRoute {
+  margin: 10px 0 14px;
+}
+.byRoute button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 0;
+  border-bottom: 1px solid #303947;
+  color: #dfecff;
+  font-size: 12px;
+}
+.byRoute button span:first-child {
+  flex: 1;
+  min-width: 65px;
+  overflow-wrap: anywhere;
+}
+.byRoute button span:last-child {
+  color: #8de6bc;
+  font-size: 11px;
+}
+.zoneReview .winCount b {
+  color: #8de6bc;
+}
+@media (max-width: 480px) {
+  .lanes button {
+    font-size: 12px;
+    padding: 8px 5px;
+    gap: 4px;
+  }
+  .lanes small {
+    font-size: 10px;
+  }
+}
+.mapTag .swapRadar span + span {
+  display: none;
+}
+.swapRadar span:first-child {
+  font-size: 16px;
+}
+.swapRadar {
+  min-width: 30px;
+}
+.fieldNote .swapRadar {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+}
+.economySheet header {
+  background: none;
+}
+.ecoTeams h4 {
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .mapTag .fieldNote > span,
+  .mapTag .fieldNote a {
+    max-width: 125px;
+  }
+  .mapTag .fieldNote:has(select) > span,
+  .mapTag .fieldNote:has(select) a {
+    display: none;
+  }
+}
+.byRoute button {
+  width: 100%;
+  text-align: left;
+  border-radius: 4px;
+  min-height: 32px;
+  padding-inline: 4px;
+}
+.byRoute button:hover,
+.byRoute button[aria-pressed="true"] {
+  background: #2a3b51;
+}
+.routeChip,
+.changeFloor {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  background: #1c3548;
+  color: #9edcff;
+  padding: 7px 10px;
+  border: 1px solid #356487;
+  border-radius: 6px;
+}
+.routeChip {
+  margin-bottom: 9px;
+}
+.changeFloor {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 25px);
+  width: max-content;
+  justify-content: center;
+}
+.heatPanel:not(.paired) .heatViews figure:has(.lanes) {
+  max-width: max(395px, calc((100dvh - 340px) * 1.11));
+}
+@media (max-width: 900px) {
+  .heatPanel:not(.paired) .heatViews figure:has(.lanes) {
+    max-width: 630px;
+  }
+}

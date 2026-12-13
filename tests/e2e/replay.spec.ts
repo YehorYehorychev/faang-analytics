@@ -46,6 +46,32 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   );
   await expect(page.locator(".roundMenu option")).toHaveCount(rounds);
   await expect(page.locator(".people button")).toHaveCount(10);
+  const radarFile = page.locator(".film .fieldNote input[type=file]");
+  if (await radarFile.count()) {
+    await radarFile.setInputFiles({
+      name: "invalid.png",
+      mimeType: "image/png",
+      buffer: invalid,
+    });
+    await expect(page.locator(".film .fieldNote [role=alert]")).toBeVisible();
+    const image = await page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = 512;
+      return canvas.toDataURL("image/png").split(",")[1];
+    });
+    await radarFile.setInputFiles({
+      name: "blank.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(image, "base64"),
+    });
+    await expect(page.locator(".film .fieldNote .swapRadar")).toHaveCount(0);
+    await page.locator(".film .fieldNote button").click();
+    await expect(page.locator(".film .swapRadar")).toBeVisible();
+  }
+  await page.locator(".economyBtn").click();
+  await expect(page.locator(".ecoTeams .ecoLine b")).toHaveCount(10);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".economySheet")).toHaveCount(0);
   await page.locator(".roundMenu button").last().click();
   await expect(page.locator(".roundMenu select")).toHaveValue("1");
   await page.locator(".people button").last().click();
@@ -59,6 +85,12 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   await page.locator(".transport select").selectOption("2");
   const range = page.locator("[type=range]");
   await range.fill("2");
+  await range.blur();
+  await page.keyboard.press("Period");
+  await expect
+    .poll(async () => Number(await range.inputValue()))
+    .toBeCloseTo(2.0625, 3);
+  await page.keyboard.press("Comma");
   await page.locator(".transport button").click();
   await expect
     .poll(async () => Number(await range.inputValue()))
@@ -86,8 +118,10 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
     );
   }
   expect(count).toBe(rounds);
-  await options.nth(2).selectOption("10");
-  await options.nth(3).selectOption("deaths");
+  await page.locator(".teamLens button").nth(1).click();
+  await expect(page.locator(".lanes button").first()).toBeVisible();
+  await options.nth(1).selectOption("10");
+  await page.locator(".layerLens button").last().click();
   await options.last().selectOption("30");
   for (const width of [320, 430, 768, 1280]) {
     await page.setViewportSize({ width, height: 740 });
@@ -142,6 +176,20 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   await pair.locator(".layerLens button").first().click();
   await pair.locator(".choices select").last().selectOption("30");
   await expect(pair.locator(".zoneResults section")).toHaveCount(2);
+  await expect(pair.locator(".lanes")).toHaveCount(2);
+  await pair.locator(".choices select").first().selectOption("3");
+  await pair
+    .locator(".lanes")
+    .first()
+    .getByRole("button", { name: /^B / })
+    .click();
+  const via = pair.locator(".byRoute button").first();
+  if (await via.count()) {
+    await via.click();
+    await expect(pair.locator(".routeChip")).toHaveCount(2);
+    await via.click();
+  }
+  await pair.locator(".choices select").first().selectOption("2");
   const mark = pair.locator(".visitList button").first();
   const expected =
     Number((await mark.locator("span").innerText()).slice(1)) - 1;

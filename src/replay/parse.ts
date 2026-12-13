@@ -2,6 +2,7 @@ import { DemoReader, EntityMode, entityIdFromHandle } from "cs2parser/browser";
 import { consumeDemo } from "./archive.ts";
 import {
   fingerprint,
+  type Economy,
   type Verification,
   type Replay,
   type Round,
@@ -10,6 +11,29 @@ import {
   type Frame,
 } from "./types.ts";
 
+const utilities = new Map([
+  ["smokegrenade", "SM"],
+  ["flashbang", "FB"],
+  ["hegrenade", "HE"],
+  ["molotov", "MO"],
+  ["incgrenade", "IN"],
+  ["decoy", "DC"],
+]);
+function grenades(items: readonly { name: string; quantity: number }[]) {
+  return items
+    .flatMap((it) => {
+      const tag = utilities.get(it.name);
+      return tag ? [tag + (it.quantity > 1 ? "×" + it.quantity : "")] : [];
+    })
+    .join(" ");
+}
+export function lossMoney(counter: unknown) {
+  return typeof counter === "number" &&
+    Number.isInteger(counter) &&
+    counter >= 0
+    ? 1400 + 500 * Math.min(counter, 4)
+    : null;
+}
 function valid(pt: Point | null | undefined): pt is Point {
   return !!pt && Math.abs(pt.x) < 32768 && Math.abs(pt.y) < 32768;
 }
@@ -38,6 +62,7 @@ export async function parse(
   r.gameEvents.on("round_freeze_end", () => {
     current = undefined;
     airborne.clear();
+    clouds.clear();
     const rules = r.gameRules;
     if (!rules || rules.isWarmup) return;
     if (!identities.length) {
@@ -61,7 +86,44 @@ export async function parse(
     start = r.currentTime;
     const ref = [...r.playerControllers].find((p) => index(p.steamId) === 0);
     if (!ref || ![2, 3].includes(ref.teamNumber)) mismatch();
+    const counters = Object.entries(rules.entity?.properties ?? {});
+    const economy: Economy = {
+      players: Array(10).fill(null),
+      losses: ["Terrorist", "CT"].map((team) =>
+        lossMoney(
+          counters.find(([key]) =>
+            key.endsWith("m_iNumConsecutive" + team + "Loses"),
+          )?.[1],
+        ),
+      ),
+    };
+    for (const p of r.playerControllers) {
+      const i = index(p.steamId);
+      if (i < 0 || !p.isConnected) continue;
+      const items = p.inventory?.items ?? [];
+      economy.players[i] = {
+        cash: p.money,
+        spent: p.cashSpentThisRound,
+        armor: p.armor,
+        helmet: p.hasHelmet,
+        kit: p.hasDefuser,
+        equipment:
+          p.pawn?.entity?.properties[
+            "CCSPlayerPawn.m_unFreezetimeEndEquipmentValue"
+          ],
+        items: items
+          .filter(
+            (it) =>
+              !utilities.has(it.name) &&
+              !it.name.includes("knife") &&
+              !it.name.includes("bayonet"),
+          )
+          .map((it) => it.name.slice(0, 36)),
+        utility: grenades(items),
+      };
+    }
     current = {
+      economy,
       side: ref.teamNumber,
       frames: [],
       events: [],
@@ -69,12 +131,36 @@ export async function parse(
       winner: 0,
     };
   });
+  const clouds = new Map<number, Marker>();
+  let cloudCount = 0;
   const airborne = new Map<number, Marker>();
   function sample(force = false) {
     if (!current) return;
     const t = time();
     const previous = current.frames.at(-1);
     if (!force && previous && t - previous.t < 0.0625) return;
+    // One bounded footprint per cloud, sampled after the initial expansion.
+    for (const [id, cloud] of clouds) {
+      if (t - cloud.t < 1) continue;
+      clouds.delete(id);
+      if (++cloudCount > 600) continue;
+      try {
+        const smoke = r.getSmoke(id);
+        if (!smoke?.hasVoxelData) continue;
+        const cells = new Map<string, Point>();
+        for (const pt of smoke.voxels)
+          if (valid(pt) && Math.hypot(pt.x - cloud.x, pt.y - cloud.y) < 420) {
+            cells.set(Math.round(pt.x) + "," + Math.round(pt.y), {
+              x: pt.x,
+              y: pt.y,
+            });
+            if (cells.size >= 512) break;
+          }
+        if (cells.size) cloud.smokeCells = [...cells.values()];
+      } catch {
+        /* Older builds can lack a readable density journal. */
+      }
+    }
     for (const [id, flight] of airborne) {
       const ent = r.entities[id];
       if (!ent?.className.endsWith("Projectile")) {
@@ -105,18 +191,22 @@ export async function parse(
       const i = index(p.steamId);
       if (i < 0 || !p.isAlive) continue;
       const pos = p.position;
-      if (valid(pos))
+      if (valid(pos)) {
+        const inv = p.inventory;
         players[i] = {
-          x: Math.round(pos.x),
-          y: Math.round(pos.y),
+          x: pos.x,
+          y: pos.y,
+          held: inv?.activeItem?.name?.slice(0, 36),
+          utility: grenades(inv?.items ?? []),
           hp: p.health,
           z: Math.round(pos.z),
           cash: p.money,
           place: p.pawn?.entity?.properties[
             "CCSPlayerPawn.m_szLastPlaceName"
           ]?.slice(0, 48),
-          yaw: Math.round(p.eyeAngles?.yaw ?? 0),
+          yaw: p.eyeAngles?.yaw ?? 0,
         };
+      }
     }
     current.frames.push({ t, players });
   }
@@ -203,7 +293,10 @@ export async function parse(
   });
   r.gameEvents.on("grenade_flight_end", (e) => airborne.delete(e.entityid));
   r.gameEvents.on("smokegrenade_detonate", (e) => {
-    mark("smoke", e, index(e.player?.steamId), -1, { id: e.entityid });
+    const cloud = mark("smoke", e, index(e.player?.steamId), -1, {
+      id: e.entityid,
+    });
+    if (cloud && clouds.size < 20) clouds.set(e.entityid, cloud);
   });
   r.gameEvents.on("smokegrenade_expired", (e) => stop(e.entityid, "smoke"));
   r.gameEvents.on("flashbang_detonate", (e) => {
@@ -265,6 +358,10 @@ export async function parse(
   // Put the profile's team first. Resolve the side separately after each swap.
   const refInOurTeam = remap(0) < 5;
   for (const round of rounds) {
+    if (round.economy) {
+      const buys = round.economy.players;
+      round.economy.players = order.map((i) => buys[i]);
+    }
     if (!refInOurTeam) round.side = 5 - round.side;
     for (const frame of round.frames)
       frame.players = order.map((i) => frame.players[i]);

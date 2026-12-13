@@ -30,7 +30,13 @@ function glow(c: Pen, p: Point, r: number, color: string) {
   c.fillRect(p.x - r, p.y - r, r * 2, r * 2);
 }
 const cap = (n: number, l: number, h: number) => Math.max(l, Math.min(h, n));
-export type Box = Point & { w: number; h: number; anchor?: Point };
+export type Box = Point & {
+  w: number;
+  h: number;
+  anchor?: Point;
+  time?: number;
+  opacity?: number;
+};
 export function conflict(a: Box, b: Box) {
   return (
     Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 3 &&
@@ -71,6 +77,100 @@ export function arrange(
   if (best) used.push(best);
   return best;
 }
+// Carry a tag with its owner. Push it only as far as the nearest free edge.
+// Never jump across a teammate just because the default slot became occupied.
+export function trackLabel(
+  p: Point,
+  w: number,
+  h: number,
+  used: Box[],
+  up: number,
+  last: Box | undefined,
+  t: number,
+): Box | undefined {
+  const dt = t - (last?.time ?? -1);
+  const anchor = { x: p.x, y: p.y };
+  if (
+    !last?.anchor ||
+    dt < 0 ||
+    dt > 0.28 ||
+    Math.hypot(p.x - last.anchor.x, p.y - last.anchor.y) > 90
+  ) {
+    const box = arrange(p, w, h, used, up);
+    return box && { ...box, anchor, time: t, opacity: 1 };
+  }
+  const start = {
+    x: last.x + p.x - last.anchor.x,
+    y: last.y + p.y - last.anchor.y,
+    w,
+    h,
+  };
+  const clamp = (a: Box) => ({
+    ...a,
+    x: cap(a.x, w / 2 + 3, W - w / 2 - 3),
+    y: cap(a.y, h / 2 + 3, H - h / 2 - 3),
+  });
+  const ease = 1 - Math.exp(-4 * dt);
+  const ideal = { x: p.x, y: p.y - up };
+  const near = clamp({
+    ...start,
+    x: start.x + (ideal.x - start.x) * ease,
+    y: start.y + (ideal.y - start.y) * ease,
+  });
+  const open = (q: Box) => !used.some((b) => conflict(b, q));
+  let goal: Box | undefined;
+  if (open(near)) goal = near;
+  else {
+    const options = [clamp(start)];
+    for (const b of used) {
+      if (!conflict(b, near) && !conflict(b, start)) continue;
+      for (const d of [-1, 1]) {
+        options.push(
+          clamp({ ...near, x: b.x + d * ((b.w + w) / 2 + 3.5) }),
+          clamp({ ...near, y: b.y + d * ((b.h + h) / 2 + 3.5) }),
+        );
+      }
+    }
+    const cost = (a: Box) =>
+      Math.hypot(a.x - start.x, a.y - start.y) +
+      0.15 * Math.hypot(a.x - ideal.x, a.y - ideal.y);
+    goal =
+      options.filter(open).sort((a, b) => cost(a) - cost(b))[0] ??
+      arrange(p, w, h, [...used], up, start);
+  }
+  if (!goal) return;
+  const dist = Math.hypot(goal.x - start.x, goal.y - start.y);
+  const ratio = dist ? Math.min(1, (Math.min(dt, 0.045) * h * 12) / dist) : 1;
+  let next = clamp({
+    ...start,
+    x: start.x + (goal.x - start.x) * ratio,
+    y: start.y + (goal.y - start.y) * ratio,
+  });
+  // If a straight path to the slot crosses another name, slide along the
+  // available edge first. Never displace player coordinates to make room.
+  if (!open(next) && dist > 0) {
+    const step = ratio * dist;
+    let best = Infinity;
+    for (let i = 0; i < 16; i++) {
+      const angle = (i * tau) / 16;
+      const candidate = clamp({
+        ...start,
+        x: start.x + step * Math.cos(angle),
+        y: start.y + step * Math.sin(angle),
+      });
+      if (!open(candidate)) continue;
+      const cost = Math.hypot(candidate.x - goal.x, candidate.y - goal.y);
+      if (cost < best) {
+        next = candidate;
+        best = cost;
+      }
+    }
+  }
+  const free = open(next);
+  const opacity = free ? Math.min(1, (last.opacity ?? 1) + dt * 9) : 0;
+  if (free) used.push(next);
+  return { ...next, anchor, opacity, time: t };
+}
 function box(c: Pen, b: Box, fill: string) {
   c.fillStyle = fill;
   c.beginPath();
@@ -82,6 +182,7 @@ function effect(
   e: Marker,
   t: number,
   project: Project,
+  level: Level,
   timers: { p: Point; label: string; color: string }[],
 ) {
   const age = t - e.t;
@@ -91,6 +192,7 @@ function effect(
     const path = e.path;
     let i = 0;
     while (i < path.length && path[i].t < t) i++;
+    if (!visible(level, path[Math.max(0, i - 1)] ?? e)) return;
     const a = i ? project(path[i - 1]) : p,
       b = project(path[i] ?? path.at(-1)!);
     const from = path[i - 1]?.t ?? e.t;
@@ -107,6 +209,7 @@ function effect(
     c.lineWidth = 2.5;
     c.beginPath();
     for (let j = Math.max(0, i - 10); j < i; j++) {
+      if (!visible(level, path[j])) continue;
       const q = project(path[j]);
       c.lineTo(q.x, q.y);
     }
@@ -148,11 +251,18 @@ function effect(
       const g = c.createLinearGradient(p.x, p.y, q.x, q.y);
       g.addColorStop(0, "#fff0ba22");
       g.addColorStop(1, "#fff4c8");
+      const travel = Math.min(1, age / 0.055);
+      dot(
+        c,
+        { x: p.x + (q.x - p.x) * travel, y: p.y + (q.y - p.y) * travel },
+        3.2,
+        "#fffbed",
+      );
       c.strokeStyle = g;
       c.lineWidth = 3;
       c.beginPath();
       c.moveTo(p.x, p.y);
-      c.lineTo(q.x, q.y);
+      c.lineTo(p.x + (q.x - p.x) * travel, p.y + (q.y - p.y) * travel);
       c.stroke();
     }
     glow(c, q, 26, "#ff5a40");
@@ -231,22 +341,40 @@ function effect(
     const smoke = e.kind === "smoke";
     const remaining = (e.end ?? Infinity) - t;
     if (remaining < 0) return;
-    const radius = (smoke ? 32 : 26) * cap(0.3 + age * 1.6, 0.2, 1);
+    const grow = cap(0.3 + age * 1.6, 0.2, 1);
+    const unit = Math.abs(project({ x: e.x + 20, y: e.y }).x - p.x);
+    const radius = (smoke ? 8 : 6.5) * unit * grow;
     const color = smoke ? "#b2c3d3" : "#ff9550";
     c.save();
     c.globalAlpha = Math.min(1, remaining) * 0.77;
-    for (let j = 0; j < 9; j++) {
-      const a = (tau * j) / 9 + Math.sin(t * 0.7) * 0.12;
-      glow(
-        c,
-        {
-          x: p.x + radius * 0.53 * Math.cos(a),
-          y: p.y + radius * 0.53 * Math.sin(a),
-        },
-        radius * (0.77 + 0.14 * Math.sin(j * 7 + t * (smoke ? 2 : 7))),
-        smoke ? "#afbecd" : j % 2 ? "#ffcd52" : "#ff5d28",
-      );
-    }
+    if (smoke && e.smokeCells?.length) {
+      c.save();
+      c.beginPath();
+      for (const cell of e.smokeCells) {
+        const q = project(cell);
+        const x = p.x + (q.x - p.x) * grow,
+          y = p.y + (q.y - p.y) * grow;
+        c.moveTo(x + unit * grow, y);
+        c.arc(x, y, unit * grow, 0, tau);
+      }
+      c.fillStyle = "#acbfd1ba";
+      c.fill();
+      c.clip();
+      glow(c, p, radius * 1.25, "#cedce9");
+      c.restore();
+    } else
+      for (let j = 0; j < 9; j++) {
+        const a = (tau * j) / 9 + Math.sin(t * 0.7) * 0.12;
+        glow(
+          c,
+          {
+            x: p.x + radius * 0.53 * Math.cos(a),
+            y: p.y + radius * 0.53 * Math.sin(a),
+          },
+          radius * (0.77 + 0.14 * Math.sin(j * 7 + t * (smoke ? 2 : 7))),
+          smoke ? "#afbecd" : j % 2 ? "#ffcd52" : "#ff5d28",
+        );
+      }
     c.strokeStyle = color;
     c.lineWidth = 2;
     c.beginPath();
@@ -288,10 +416,14 @@ export function draw(
   c.save();
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0);
   const players = interpolate(round.frames, t);
-  const center =
-    follow >= 0 && players[follow]
-      ? project(players[follow]!)
-      : { x: W / 2, y: H / 2 };
+  const tracked =
+    players[follow] ??
+    (follow >= 0
+      ? round.events.find(
+          (e) => e.kind === "death" && e.target === follow && e.t <= t,
+        )
+      : null);
+  const center = tracked ? project(tracked) : { x: W / 2, y: H / 2 };
   const dx = cap(W / 2 - zoom * center.x, W * (1 - zoom), 0),
     dy = cap(H / 2 - zoom * center.y, H * (1 - zoom), 0);
   c.translate(dx, dy);
@@ -299,9 +431,26 @@ export function draw(
   c.drawImage(bg, 0, 0, W, H);
   const timers: { p: Point; label: string; color: string }[] = [];
   const blinded = new Map<number, number>();
+  const confirmed = new Set(
+    round.events
+      .filter(
+        (e) =>
+          e.kind === "hit" &&
+          e.by >= 0 &&
+          e.t <= t &&
+          t - e.t < 0.18 &&
+          !/grenade|inferno|world|fall/.test(e.item ?? ""),
+      )
+      .map((e) => e.by),
+  );
   for (const e of round.events) {
-    if (e.t > t || !visible(level, e) || (e.dest && !visible(level, e.dest)))
+    if (
+      e.t > t ||
+      (e.kind !== "arc" && !visible(level, e)) ||
+      (e.dest && !visible(level, e.dest))
+    )
       continue;
+    if (e.kind === "fire" && confirmed.has(e.by)) continue;
     if (e.kind === "blind" && e.end && e.end > t)
       blinded.set(e.target, (e.end - t) / (e.end - e.t));
     if (
@@ -312,7 +461,7 @@ export function draw(
       e.kind === "smoke" ||
       e.kind === "burn"
     )
-      effect(c, e, t, project, timers);
+      effect(c, e, t, project, level, timers);
   }
   c.restore();
   c.save();
@@ -358,7 +507,7 @@ export function draw(
   }
   c.textAlign = "center";
   c.textBaseline = "middle";
-  for (const { i, p, hue } of markers) {
+  for (const { i, p, hue } of [...markers].reverse()) {
     const nearest = markers.reduce(
       (best, m) =>
         m.i === i ? best : Math.min(best, Math.hypot(p.x - m.p.x, p.y - m.p.y)),
@@ -386,33 +535,20 @@ export function draw(
       height = 21 * size;
     c.font = "bold " + 15 * size + "px Arial";
     const width = Math.min(165 * size, c.measureText(label).width + 14 * size);
-    const last = previous.get(i);
-    const up = r + height * 0.5 + 6;
-    const dx = p.x - (last?.anchor?.x ?? p.x),
-      dy = p.y - (last?.anchor?.y ?? p.y);
-    const carried =
-      last && Math.hypot(dx, dy) < 64 * size
-        ? { x: last.x + dx, y: last.y + dy, w: width, h: height }
-        : undefined;
-    let tag: Box | undefined;
-    if (
-      carried &&
-      carried.x > width / 2 &&
-      carried.x < W - width / 2 &&
-      carried.y > height / 2 &&
-      carried.y < H - height / 2 &&
-      !used.some((a) => conflict(a, carried))
-    ) {
-      const eased = {
-        ...carried,
-        x: carried.x + (p.x - carried.x) * 0.11,
-        y: carried.y + (p.y - up - carried.y) * 0.11,
-      };
-      tag = used.some((a) => conflict(a, eased)) ? carried : eased;
-      used.push(tag);
-    } else tag = arrange(p, width, height, used, up, carried);
+    const tag = trackLabel(
+      p,
+      width,
+      height,
+      used,
+      r + height * 0.5 + 6,
+      previous.get(i),
+      t,
+    );
     if (!tag) continue;
-    previous.set(i, { ...tag, anchor: { x: p.x, y: p.y } });
+    previous.set(i, tag);
+    if (!tag.opacity) continue;
+    c.save();
+    c.globalAlpha = tag.opacity;
     line(c, { x: p.x, y: p.y + Math.sign(tag.y - p.y) * r }, tag, 1.6, hue);
     box(c, tag, follow === i ? "#f6f9ff" : "#080e18f2");
     c.fillStyle = follow === i ? "#101823" : hue;
@@ -424,6 +560,7 @@ export function draw(
       ((width - 4) * players[i]!.hp) / 100,
       2.3,
     );
+    c.restore();
   }
   for (const timer of timers) {
     const p = screen(timer.p);

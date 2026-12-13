@@ -23,17 +23,19 @@ import {
   Skull,
   Scan,
   Clock3,
+  Wallet,
 } from "lucide-react";
 import type { Replay } from "./types";
 import { useUI } from "../ui";
 import type { Key } from "../i18n";
-import { nameOf, W, H } from "./map";
+import { nameOf, W, H, visible, type Level } from "./map";
 import { useField } from "./Field";
 import {
   heat,
   drawHeat,
   defaults,
   median,
+  routes,
   nearest,
   sharedSites,
   type Visit,
@@ -42,6 +44,7 @@ import {
 } from "./heat";
 import { draw, interpolate, type Box } from "./radar";
 import "./viewer.css";
+import { EconomySheet, itemName } from "./Economy";
 
 const time = (s: number) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -81,7 +84,9 @@ function HeatView({
   zone,
   pick,
   centers,
+  lanes,
 }: {
+  lanes: string[];
   centers: ReturnType<typeof sharedSites>;
   bg: HTMLCanvasElement;
   data: Density;
@@ -121,6 +126,34 @@ function HeatView({
         />
         {!data.peak && <b>{t("noEvents")}</b>}
       </div>
+      {data.kind === "presence" && lanes.length > 0 && (
+        <div className="lanes" role="group" aria-label={t("accessAreas")}>
+          {lanes.map((name) => {
+            const first = data.sites.get(name)?.first ?? [],
+              percent = data.count
+                ? Math.round((100 * first.length) / data.count)
+                : null;
+            return (
+              <button
+                key={name}
+                aria-pressed={name === zone}
+                onClick={() => pick(name)}
+              >
+                <span>
+                  {name.replace("Bombsite", "").replace(/^Middle$/, "Mid")}
+                </span>
+                <b>{percent == null ? "—" : percent + "%"}</b>
+                <i>
+                  <i style={{ width: (percent ?? 0) + "%" }} />
+                </i>
+                <small>
+                  {first.length} / {data.count} · {t("rounds")}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </figure>
   );
 }
@@ -137,7 +170,12 @@ export function Heatmaps({
 }) {
   const { t } = useUI();
   const [filter, change] = useState<Filter>(defaults);
-  const [chosen, pick] = useState("");
+  const [chosen, setZone] = useState("");
+  const [route, setRoute] = useState("");
+  function pick(zone: string) {
+    setZone(zone);
+    setRoute("");
+  }
   function update(values: Partial<Filter>) {
     change((old) => ({ ...old, ...values }));
     pick("");
@@ -149,74 +187,116 @@ export function Heatmaps({
     [a, b, filter, project, level],
   );
   const max = Math.max(...views.map((v) => v.peak));
-  const centers = useMemo(() => sharedSites(views), [views]);
+  // Keep a missing area selectable at zero even in short windows or a 1v1.
+  const baseAreas = useMemo(() => {
+    const all = new Map<string, { x: number; y: number; n: number }>();
+    for (const game of b ? [a, b] : [a])
+      for (const round of game.rounds)
+        for (const frame of round.frames)
+          for (const p of frame.players) {
+            if (
+              !p?.place ||
+              !visible(level, p) ||
+              ![
+                "Middle",
+                "Mid",
+                "Outside",
+                "Connector",
+                "BombsiteA",
+                "BombsiteB",
+              ].includes(p.place)
+            )
+              continue;
+            const x = all.get(p.place) ?? { x: 0, y: 0, n: 0 };
+            x.x += p.x;
+            x.y += p.y;
+            x.n++;
+            all.set(p.place, x);
+          }
+    return [...all].map(
+      ([k, p]) => [k, project({ x: p.x / p.n, y: p.y / p.n })] as const,
+    );
+  }, [a, b, level, project]);
+  useEffect(() => {
+    setRoute("");
+    setZone("");
+  }, [a, b, level]);
+  const centers = useMemo(() => {
+    const active = sharedSites(views);
+    if (filter.kind === "presence") {
+      for (const [name, p] of baseAreas)
+        if (!active.has(name)) active.set(name, p);
+    }
+    return active;
+  }, [views, filter.kind, baseAreas]);
   const zones = [...centers.keys()];
+  const lanes = [
+    "BombsiteA",
+    ["Middle", "Mid", "Outside", "Connector"].find((k) => centers.has(k)) ?? "",
+    "BombsiteB",
+  ].filter((k) => centers.has(k));
   const share = (z: string, i: number) =>
     (views[i]?.sites.get(z)?.first.length ?? 0) / (views[i]?.count || 1);
   const diff = (z: string) => Math.abs(share(z, 0) - share(z, 1));
-  zones.sort((x, y) => diff(y) - diff(x) || x.localeCompare(y));
+  const rank = (name: string) =>
+    Number(!name.endsWith("Spawn")) * 2 + Number(lanes.includes(name));
+  zones.sort(
+    (x, y) =>
+      (b ? diff(y) - diff(x) : rank(y) - rank(x)) ||
+      diff(y) - diff(x) ||
+      x.localeCompare(y),
+  );
   const zone = zones.includes(chosen) ? chosen : zones[0];
   const comparable = b && views.every((v) => v.count > 0);
   return (
     <section className={"heatPanel" + (b ? " paired" : "")}>
-      {b && (
-        <div className="compareLens">
-          <div className="teamLens" role="group" aria-label={t("team")}>
-            {(["mine", "enemy", "both"] as const).map((key, i) => {
-              const group = i === 2 ? -1 : i;
-              return (
-                <button
-                  key={key}
-                  aria-pressed={filter.player < 0 && filter.group === group}
-                  onClick={() => update({ group, player: -1 })}
-                >
-                  {t(key)}
-                </button>
-              );
-            })}
-          </div>
-          <div className="layerLens" role="group" aria-label={t("layer")}>
-            {(["presence", "contact", "kills", "deaths"] as const).map(
-              (kind) => (
-                <button
-                  key={kind}
-                  aria-pressed={filter.kind === kind}
-                  onClick={() => update({ kind })}
-                >
-                  {t(kind)}
-                </button>
-              ),
-            )}
-          </div>
+      <div className="compareLens">
+        <div className="teamLens" role="group" aria-label={t("team")}>
+          {(["mine", "enemy", "both"] as const).map((key, i) => {
+            const group = i === 2 ? -1 : i;
+            return (
+              <button
+                key={key}
+                aria-pressed={filter.player < 0 && filter.group === group}
+                onClick={() => update({ group, player: -1 })}
+              >
+                {t(key)}
+              </button>
+            );
+          })}
         </div>
-      )}
+        <div className="layerLens" role="group" aria-label={t("layer")}>
+          {(["presence", "contact", "kills", "deaths"] as const).map((kind) => (
+            <button
+              key={kind}
+              aria-pressed={filter.kind === kind}
+              onClick={() => update({ kind })}
+            >
+              {t(kind)}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="choices">
         <Choice
-          label="side"
+          label={filter.group === -1 ? "ourSide" : "side"}
           v={filter.side}
           set={(s) => update({ side: +s })}
           options={[
-            [0, t("side") + " · T + CT"],
-            [2, t("side") + " · T"],
-            [3, t("side") + " · CT"],
+            [0, t(filter.group === -1 ? "ourSide" : "side") + " · T + CT"],
+            [2, t(filter.group === -1 ? "ourSide" : "side") + " · T"],
+            [3, t(filter.group === -1 ? "ourSide" : "side") + " · CT"],
           ]}
         />
-        {!b && (
-          <Choice
-            label="team"
-            v={filter.group}
-            set={(s) => update({ group: +s, player: -1 })}
-            options={[
-              [-1, t("both")],
-              [0, t("mine")],
-              [1, t("enemy")],
-            ]}
-          />
-        )}
         <Choice
           label="player"
           v={filter.player}
-          set={(s) => update({ player: +s, group: +s === 10 ? 0 : -1 })}
+          set={(s) =>
+            update({
+              player: +s,
+              group: +s < 0 ? filter.group : +s === 10 || +s < 5 ? 0 : 1,
+            })
+          }
           options={[
             [-1, t("whole")],
             [10, t("meOnly")],
@@ -228,16 +308,6 @@ export function Heatmaps({
                 ])),
           ]}
         />
-        {!b && (
-          <Choice
-            label="layer"
-            v={filter.kind}
-            set={(s) => update({ kind: s as Filter["kind"] })}
-            options={(["presence", "contact", "kills", "deaths"] as const).map(
-              (k) => [k, t(k)],
-            )}
-          />
-        )}
         <Choice
           label="period"
           v={filter.until}
@@ -273,7 +343,7 @@ export function Heatmaps({
             {views.map((data, i) => (
               <HeatView
                 key={i}
-                {...{ bg, data, max, zone, pick, centers }}
+                {...{ bg, data, max, zone, pick, centers, lanes }}
                 title={titles[i]}
               />
             ))}
@@ -318,6 +388,7 @@ export function Heatmaps({
             {t("reviewZone")}
           </h3>
           <p>{t("chooseZone")}</p>
+          {filter.group === -1 && <p>{t("bothHint")}</p>}
           {zone && (
             <>
               <Choice
@@ -360,6 +431,40 @@ export function Heatmaps({
                         )}{" "}
                         <b>{start != null ? time(start) : "—"}</b>
                       </p>
+                      {first.length > 0 && view.group !== -1 && (
+                        <p className="winCount">
+                          {t("wonByTeam")}{" "}
+                          <b>
+                            {first.filter((v) => v.won).length} / {first.length}
+                          </b>
+                        </p>
+                      )}
+                      {filter.kind === "presence" &&
+                        view.group !== -1 &&
+                        routes(first).length > 0 && (
+                          <div className="byRoute">
+                            <small>{t("fromZone")}</small>
+                            {routes(first).map(([name, list]) => (
+                              <button
+                                key={name}
+                                aria-pressed={route === name}
+                                onClick={() =>
+                                  setRoute(route === name ? "" : name)
+                                }
+                              >
+                                <span>{nameOf(name)}</span>
+                                <b>
+                                  {list.length} / {first.length}
+                                </b>
+                                <span>
+                                  {t("win")} ·{" "}
+                                  {list.filter((v) => v.won).length}/
+                                  {list.length}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
                       {filter.kind === "contact" && first.length > 0 && (
                         <p>
                           {t("enemyFirst")}{" "}
@@ -373,34 +478,48 @@ export function Heatmaps({
                           </b>
                         </p>
                       )}
+                      {route && (
+                        <button
+                          className="routeChip"
+                          onClick={() => setRoute("")}
+                        >
+                          {nameOf(route)} → {nameOf(zone)} ·{" "}
+                          {first.filter((v) => v.from === route).length} ×
+                        </button>
+                      )}
                       <div className="visitList">
-                        {first.map((visit) => (
-                          <button
-                            key={visit.round}
-                            onClick={() => onJump(i, visit)}
-                            title={
-                              visit.opponent == null
-                                ? t("roundMark") + " " + (visit.round + 1)
-                                : [visit.player, visit.opponent]
-                                    .map((idx) => (i && b ? b : a).names[idx])
-                                    .join(" · ")
-                            }
-                          >
-                            <span
-                              className={visit.won ? "visitWin" : "visitLoss"}
+                        {first
+                          .filter((v) => !route || v.from === route)
+                          .map((visit) => (
+                            <button
+                              key={visit.round}
+                              onClick={() => onJump(i, visit)}
+                              title={
+                                visit.opponent == null
+                                  ? t("roundMark") + " " + (visit.round + 1)
+                                  : [visit.player, visit.opponent]
+                                      .map((idx) => (i && b ? b : a).names[idx])
+                                      .join(" · ")
+                              }
                             >
-                              R{visit.round + 1}
-                            </span>
-                            {time(visit.t)}
-                            <Play size={11} />
-                          </button>
-                        ))}
+                              <span
+                                className={visit.won ? "visitWin" : "visitLoss"}
+                              >
+                                R{visit.round + 1}
+                              </span>
+                              {time(visit.t)}
+                              <Play size={11} />
+                            </button>
+                          ))}
                       </div>
                     </section>
                   );
                 })}
               </div>
             </>
+          )}
+          {filter.kind === "presence" && filter.group !== -1 && (
+            <p>{t("routeHint")}</p>
           )}
           <small>{t(level === "all" ? "layersHelp" : "floorHelp")}</small>
         </aside>
@@ -425,10 +544,22 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
     [zoom, setZoom] = useState(1);
   const ref = useRef<HTMLCanvasElement>(null);
   const current = useRef(position);
+  const [economy, showEconomy] = useState(false);
+  const rail = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = rail.current,
+      target = el?.children[index] as HTMLElement | undefined;
+    if (!target || !el) return;
+    const offset =
+      target.getBoundingClientRect().left - el.getBoundingClientRect().left;
+    if (offset < 0 || offset + target.offsetWidth > el.clientWidth)
+      el.scrollLeft += offset - (el.clientWidth - target.offsetWidth) / 2;
+  }, [index, hidden]);
   const tags = useRef(new Map<number, Box>());
   const rd = game.rounds[index];
   const field = useField(game, undefined, initial?.level);
   const seek = useCallback((n: number) => {
+    tags.current.clear();
     current.current = n;
     setPosition(n);
   }, []);
@@ -495,7 +626,16 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
       else play(false);
     };
     render(last);
+    let lastWidth = c.canvas.clientWidth,
+      lastHeight = c.canvas.clientHeight;
     const watcher = new ResizeObserver(() => {
+      if (
+        c.canvas.clientWidth === lastWidth &&
+        c.canvas.clientHeight === lastHeight
+      )
+        return;
+      lastWidth = c.canvas.clientWidth;
+      lastHeight = c.canvas.clientHeight;
       tags.current.clear();
       paint();
     });
@@ -519,7 +659,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
     hidden,
   ]);
   useEffect(() => {
-    if (hidden) return;
+    if (hidden || economy) return;
     function key(e: KeyboardEvent) {
       if (
         e.altKey ||
@@ -531,6 +671,19 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
       if (e.code === "Space" && !(e.target as HTMLElement)?.closest("button")) {
         e.preventDefault();
         toggle();
+      }
+      if (e.code === "Comma" || e.code === "Period") {
+        e.preventDefault();
+        play(false);
+        seek(
+          Math.max(
+            0,
+            Math.min(
+              rd.duration,
+              current.current + (e.code === "Comma" ? -1 : 1) / 16,
+            ),
+          ),
+        );
       }
       if (e.code === "ArrowLeft" || e.code === "ArrowRight") {
         e.preventDefault();
@@ -547,8 +700,28 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [rd, hidden, toggle, seek]);
+  }, [rd, hidden, toggle, seek, economy]);
   const players = interpolate(rd.frames, position);
+  const tracked = players[focus];
+  const actualFloor: Level =
+    tracked && visible("lower", tracked) ? "lower" : "upper";
+  const hasFloors = field.level !== "all";
+  const other: Level = field.level === "upper" ? "lower" : "upper";
+  useEffect(() => {
+    if (!hasFloors || focus < 0 || hidden || !tracked) return;
+    field.setFloor(actualFloor);
+  }, [focus, hasFloors, actualFloor, index, hidden, !!tracked]);
+  const offFloor =
+    hasFloors &&
+    players.some(Boolean) &&
+    !players.some((p) => p && visible(field.level, p));
+  const goFloor = (level: Level) => {
+    field.setFloor(level);
+    follow(-1);
+    pair(-1);
+    setZoom(1);
+    tags.current.clear();
+  };
   const plays = useMemo(
     () =>
       game.rounds.flatMap((round, num) => {
@@ -620,7 +793,14 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
                 <button
                   className={!p ? "dead" : ""}
                   key={i}
-                  title={n}
+                  title={[
+                    n,
+                    p?.held && itemName(p.held),
+                    p?.utility,
+                    p?.cash != null ? "$" + p.cash : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
                   onClick={() => onPlayer(i)}
                   aria-pressed={focus === i || rival === i}
                 >
@@ -630,6 +810,16 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
                     {i === game.me ? " •" : ""}
                   </span>
                   <strong>{p ? p.hp : <Skull size={15} />}</strong>
+                  {p && (
+                    <small>
+                      <span>
+                        {[p.held && itemName(p.held), p.utility]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                      <span>{p.cash != null ? "$" + p.cash : ""}</span>
+                    </small>
+                  )}
                   <i>
                     <i style={{ width: (p?.hp ?? 0) + "%" }} />
                   </i>
@@ -697,13 +887,30 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
             ref={ref}
             aria-label={game.map + " · " + t("film")}
           />
-          <div className="mapTag">{field.caption}</div>
+          {offFloor && (
+            <button className="changeFloor" onClick={() => goFloor(other)}>
+              {t("otherFloor")} ·{" "}
+              {t(other === "lower" ? "downstairs" : "upper")} →
+            </button>
+          )}
+          <div
+            className="mapTag"
+            onChangeCapture={(e) => {
+              if (e.target instanceof HTMLSelectElement)
+                goFloor(e.target.value as Level);
+            }}
+          >
+            {field.caption}
+          </div>
           <button
             className="icon magnify"
             title={t("zoom")}
             aria-label={t("zoom")}
             aria-pressed={zoom > 1}
-            onClick={() => setZoom(zoom > 1 ? 1 : 1.7)}
+            onClick={() => {
+              tags.current.clear();
+              setZoom(zoom > 1 ? 1 : 1.7);
+            }}
           >
             {zoom > 1 ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
           </button>
@@ -745,8 +952,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
               <ArrowRight size={13} />
               <span className={squad(e.target)}>{game.names[e.target]}</span>
               <small>
-                {e.item?.replaceAll("_", " ").toUpperCase()}{" "}
-                {e.head && <b>HS</b>}
+                {e.item && itemName(e.item)} {e.head && <b>HS</b>}
               </small>
             </button>
           ))}
@@ -754,24 +960,48 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
         </div>
       </aside>
       <div className="deck">
-        <div className="roundsRail">
-          {game.rounds.map((r, i) => (
+        {economy && rd.economy && (
+          <EconomySheet
+            buy={rd.economy}
+            side={rd.side}
+            names={game.names}
+            round={index + 1}
+            close={() => showEconomy(false)}
+          />
+        )}
+        <div className="railTools">
+          {rd.economy && (
             <button
-              key={i}
-              title={
-                t("oneRound") +
-                " " +
-                (i + 1) +
-                " · " +
-                t(r.side === r.winner ? "win" : "loss")
-              }
-              aria-pressed={i === index}
-              className={r.side === r.winner ? "visitWin" : "visitLoss"}
-              onClick={() => jump(i)}
+              className="economyBtn"
+              aria-haspopup="dialog"
+              onClick={() => {
+                play(false);
+                showEconomy(true);
+              }}
             >
-              {i + 1}
+              <Wallet size={15} />
+              {t("buy")}
             </button>
-          ))}
+          )}
+          <div ref={rail} className="roundsRail">
+            {game.rounds.map((r, i) => (
+              <button
+                key={i}
+                title={
+                  t("oneRound") +
+                  " " +
+                  (i + 1) +
+                  " · " +
+                  t(r.side === r.winner ? "win" : "loss")
+                }
+                aria-pressed={i === index}
+                className={r.side === r.winner ? "visitWin" : "visitLoss"}
+                onClick={() => jump(i)}
+              >
+                {i + 1}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="transport">
           <button
@@ -837,6 +1067,7 @@ export default function Viewer({
   initial?: Visit;
 }) {
   const { t } = useUI();
+  const [keepHeat, remember] = useState(false);
   const [showHeat, toggle] = useState(false),
     [visit, go] = useState<Visit>();
   const [full, setFull] = useState(false),
@@ -872,7 +1103,13 @@ export default function Viewer({
             <Activity size={16} />
             {t("film")}
           </button>
-          <button aria-pressed={showHeat} onClick={() => toggle(true)}>
+          <button
+            aria-pressed={showHeat}
+            onClick={() => {
+              remember(true);
+              toggle(true);
+            }}
+          >
             <MapIcon size={16} />
             {t("heat")}
           </button>
@@ -925,15 +1162,17 @@ export default function Viewer({
       <div hidden={showHeat} className="filmSlot">
         <Film game={game} hidden={showHeat} initial={initial} seekTo={visit} />
       </div>
-      {showHeat && (
-        <Heatmaps
-          a={game}
-          titles={[game.map]}
-          onJump={(_, v) => {
-            go({ ...v });
-            toggle(false);
-          }}
-        />
+      {keepHeat && (
+        <div hidden={!showHeat}>
+          <Heatmaps
+            a={game}
+            titles={[game.map]}
+            onJump={(_, v) => {
+              go({ ...v });
+              toggle(false);
+            }}
+          />
+        </div>
       )}
     </section>
   );

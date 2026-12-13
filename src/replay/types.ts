@@ -24,7 +24,8 @@ export type Position = Point & {
   z?: number;
   place?: string;
   cash?: number;
-  blind?: boolean;
+  held?: string;
+  utility?: string;
 };
 export type Frame = { t: number; players: (Position | null)[] };
 export type Marker = Point & {
@@ -49,9 +50,22 @@ export type Marker = Point & {
   item?: string;
   amount?: number;
   dest?: Point;
+  smokeCells?: Point[];
   path?: (Point & { t: number })[];
 };
+export type Buy = {
+  cash: number;
+  spent: number;
+  equipment?: number;
+  armor: number;
+  helmet: boolean;
+  kit: boolean;
+  items: string[];
+  utility: string;
+};
+export type Economy = { players: (Buy | null)[]; losses: (number | null)[] };
 export type Round = {
+  economy?: Economy;
   frames: Frame[];
   events: Marker[];
   side: number;

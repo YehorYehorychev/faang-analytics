@@ -18,6 +18,7 @@ export const defaults: Filter = {
 };
 export type Visit = {
   level?: Level;
+  from?: string;
   opponent?: number;
   initiator?: number;
   round: number;
@@ -57,8 +58,14 @@ export function heat(
   const sites = new Map<string, Site>();
   let count = 0;
   const player = f.player === 10 ? game.me : f.player;
+  const group = player >= 0 ? Number(player >= 5) : f.group;
   for (const [round, rd] of game.rounds.entries()) {
-    if (f.side && rd.side !== f.side) continue;
+    const side = group === 1 ? 5 - rd.side : rd.side;
+    if (f.side && side !== f.side) continue;
+    const lastPlace = new Map<
+      number,
+      { name: string; since: number; prior?: string }
+    >();
     count++;
     function record(
       i: number,
@@ -70,13 +77,22 @@ export function heat(
       next?: Position | null,
     ) {
       if (
-        !visible(level, p) ||
         !weight ||
         i < 0 ||
         (player >= 0 && i !== player) ||
         (player < 0 && f.group !== -1 && f.group !== Number(i >= 5))
       )
         return;
+      let from: string | undefined;
+      if (f.kind === "presence" && p.place) {
+        const prev = lastPlace.get(i);
+        if (!prev || prev.name !== p.place) {
+          // Only the same entrant's previous stable callout is a route.
+          from = prev && t - prev.since >= 0.4 ? prev.name : prev?.prior;
+          lastPlace.set(i, { name: p.place, since: t, prior: from });
+        } else from = prev.prior;
+      }
+      if (!visible(level, p)) return;
       const pt = project(p),
         x = Math.round(pt.x / step),
         y = Math.round(pt.y / step);
@@ -131,7 +147,8 @@ export function heat(
           player: i,
           opponent,
           initiator,
-          won: rd.winner === rd.side,
+          from: from !== p.place ? from : undefined,
+          won: rd.winner === side,
         });
       sites.set(p.place, v);
     }
@@ -227,9 +244,21 @@ export function heat(
     arrows.push({ x, y, angle: Math.atan2(v.dy, v.dx) });
     if (arrows.length >= 18) break;
   }
-  return { smooth, count, peak, sites, arrows, kind: f.kind };
+  return { smooth, grid, count, peak, sites, arrows, group, kind: f.kind };
 }
 export type Density = ReturnType<typeof heat>;
+export function routes(first: Visit[]) {
+  const grouped = new Map<string, Visit[]>();
+  for (const v of first)
+    if (v.from) {
+      const list = grouped.get(v.from) ?? [];
+      list.push(v);
+      grouped.set(v.from, list);
+    }
+  return [...grouped.entries()].sort(
+    ([a, x], [b, y]) => y.length - x.length || a.localeCompare(b),
+  );
+}
 export function sharedSites(views: Density[]) {
   const sites = new Map<string, Point>();
   for (const view of views)
@@ -284,6 +313,8 @@ export function drawHeat(
   el.height = height;
   const pen = el.getContext("2d")!,
     pixels = pen.createImageData(width, height);
+  pen.drawImage(bg, 0, 0, width, height);
+  const base = pen.getImageData(0, 0, width, height).data;
   for (let i = 0; i < data.smooth.length; i++) {
     const sum = data.smooth[i];
     if (!sum) continue;
@@ -291,7 +322,16 @@ export function drawHeat(
       data.kind === "presence"
         ? Math.log1p((55 * sum) / max) / Math.log(56)
         : Math.sqrt(sum / max);
-    pixels.data.set([...tint(v), Math.min(214, 275 * Math.sqrt(v))], i * 4);
+    // Suppress only the blurred halo on empty background. Preserve measured samples.
+    const outside =
+      !data.grid[i] &&
+      base[i * 4] === 13 &&
+      base[i * 4 + 1] === 18 &&
+      base[i * 4 + 2] === 27;
+    pixels.data.set(
+      [...tint(v), Math.min(214, 275 * Math.sqrt(v)) * (outside ? 0.18 : 1)],
+      i * 4,
+    );
   }
   pen.putImageData(pixels, 0, 0);
   c.drawImage(el, 0, 0, W, H);

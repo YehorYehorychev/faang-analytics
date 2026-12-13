@@ -117,7 +117,7 @@ test("filter by side and team, normalize by rounds and interpolate yaw across no
   const project = transform([game]);
   expect(interpolate(frames, 0.5)[0]?.yaw).toBe(180);
   const data = heat(game, { ...defaults, side: 2, group: 1 }, project);
-  expect(data.count).toBe(2);
+  expect(data.count).toBe(1);
   expect(data.peak).toBeGreaterThan(0);
   expect(data.smooth.every(Number.isFinite)).toBe(true);
   expect(heat(game, { ...defaults, side: 3, group: 1 }, project).peak).toBe(
