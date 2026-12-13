@@ -112,6 +112,8 @@ dialog.wide:has(.viewer) {
   background: #293241;
 }
 .guidePanel {
+  max-height: calc(100dvh - var(--top) - 18px);
+  overflow: auto;
   z-index: 6;
   position: absolute;
   top: var(--top);
@@ -128,6 +130,26 @@ dialog.wide:has(.viewer) {
   border: 1px solid #434c5a;
   border-radius: 10px;
 }
+.guidePanel > svg {
+  flex: none;
+}
+.utilityLegend {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  gap: 7px;
+  margin-block: 12px;
+}
+.utilityLegend > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 580;
+}
+.utilityLegend .utilGlyph {
+  width: 18px;
+  height: 18px;
+}
 .squad0 {
   --hue: #63caff;
 }
@@ -140,8 +162,8 @@ dialog.wide:has(.viewer) {
 .film {
   height: 100%;
   display: grid;
-  grid-template-columns: clamp(185px, 18vw, 320px) minmax(0, 1fr) clamp(
-      232px,
+  grid-template-columns: clamp(210px, 19vw, 320px) minmax(0, 1fr) clamp(
+      248px,
       21vw,
       360px
     );
@@ -345,52 +367,135 @@ dialog.wide:has(.viewer) {
   font-size: 11px;
 }
 .duels button {
-  border-top: 1px solid #26303d;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, max-content) 13px minmax(0, max-content);
+  justify-content: space-between;
   text-align: left;
   width: 100%;
   align-items: center;
-  gap: 6px 7px;
-  min-height: 61px;
-  padding: 10px 7px;
+  gap: 5px 3px;
+  min-height: 57px;
+  padding: 7px 10px;
+  border-left: 3px solid transparent;
+  border-radius: 5px;
+  margin-bottom: 4px;
+  background: #161e28;
+  font-variant-numeric: tabular-nums;
   position: relative;
 }
-.duels span {
-  font-size: clamp(12px, 1vw, 16px);
-  font-weight: 630;
+.duels button > span {
+  font-size: clamp(12px, 0.99vw, 15px);
+  font-weight: 650;
+}
+.fragBy {
   color: var(--hue);
 }
-.duels svg {
-  color: #a8b5c8;
+.fragTarget {
+  color: #dce3ec;
+  text-align: right;
+}
+.duels button > svg {
+  color: #929fae;
 }
 .duels small,
 .duels time {
   font-size: 11px;
-  font-weight: 550;
-  color: #aab5c8;
-  line-height: 1.35;
+  font-weight: 560;
+  color: #b7c3d1;
+  line-height: 1.4;
 }
 .duels time {
-  grid-column: 1/3;
+  grid-column: 1/-1;
   grid-row: 2;
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 4px;
 }
 .duels small {
+  grid-column: 1/-1;
   grid-row: 2;
-  grid-column: 3;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  min-width: 0;
+  margin-left: 40px;
 }
-.duels small b {
-  color: #ffca66;
+.duels button:has(time[data-multi]) small {
+  margin-left: 77px;
+}
+.duels small .slotMark {
+  width: 32px;
+  height: 14px;
+}
+.duels small .headshot {
+  color: #ffce74;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.duels .pendingKill {
+  background: transparent;
+  border-bottom: 1px solid #233040;
+}
+.duels .pendingKill .fragBy {
+  color: color-mix(in srgb, var(--hue) 56%, #8a97ad);
+}
+.duels .pendingKill .fragTarget {
+  color: #a0aec1;
 }
 .duels .seen {
-  background: #161e29;
+  border-left-color: color-mix(in srgb, var(--hue) 60%, transparent);
 }
 .duels .live {
-  background: #232c3b;
-  box-shadow: inset 3px 0 #f14345;
+  border-left-color: var(--hue);
+  background: color-mix(in srgb, var(--hue) 16%, #15202c);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 50%, transparent);
+}
+.duels .live time,
+.duels .live .fragTarget {
+  color: white;
+}
+.duels .live .fragBy {
+  font-weight: 800;
+}
+.nowIndicator {
+  border-block: 4px solid transparent;
+  border-left: 6px solid var(--hue);
+}
+.duels [data-self="kill"] {
+  --highlight: #78ebbb;
+}
+.duels [data-self="death"] {
+  --highlight: #ff9599;
+}
+.fragBadge {
+  padding: 1px 5px;
+  color: var(--highlight);
+  background: color-mix(in srgb, var(--highlight) 11%, #131921);
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 680;
+  flex-shrink: 0;
+}
+.duels {
+  container-type: inline-size;
+}
+@container (max-width:246px) {
+  .duels small .slotMark,
+  .duels small .headshot svg {
+    display: none;
+  }
+  .duels button:has(time[data-multi]) small {
+    margin-left: 0;
+    grid-row: 3;
+    justify-content: flex-start;
+  }
+  .duels .fragBadge {
+    padding-inline: 3px;
+  }
 }
 .deck {
   grid-area: deck;
@@ -917,22 +1022,12 @@ dialog.wide:has(.viewer) {
     gap: 3px;
   }
   .duels {
-    max-height: 200px;
+    max-height: clamp(116px, calc(100dvh - 90vw - 355px), 200px);
     overflow: auto;
   }
   .duels button {
-    min-height: 47px;
+    min-height: 50px;
     padding: 5px 10px;
-    grid-template-columns: auto 1fr auto 1fr auto;
-    gap: 6px;
-  }
-  .duels time,
-  .duels small {
-    grid-area: auto;
-  }
-  .duels small {
-    max-width: 65px;
-    font-size: 10px;
   }
   .mapActions {
     padding: 4px 6px;
@@ -1197,30 +1292,222 @@ dialog.wide:has(.viewer) {
 .economyBtn:hover {
   background: #304762;
 }
+.people section {
+  container-type: inline-size;
+}
 .people button {
   grid-template-columns: auto minmax(0, 1fr) auto;
+  font-variant-numeric: tabular-nums;
+  gap: 3px 5px;
 }
 .people button > b {
-  grid-row: 1 / 4;
+  grid-row: 1;
+  line-height: 18px;
+  width: 18px;
+}
+.people button > strong {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.people button strong.critical {
+  color: #ff847f;
+}
+.people button strong > svg {
+  color: #b0bdd1;
 }
 .people button > small {
-  display: flex;
+  grid-column: 1/-1;
   grid-row: 2;
-  grid-column: 2/4;
+  display: flex;
+  align-items: center;
   justify-content: space-between;
-  font-size: 10px;
-  color: #c4ccda;
-  gap: 6px;
-  letter-spacing: 0.015em;
-  font-weight: 550;
-}
-.people button > small span + span {
-  flex: none;
-  color: #9ad8bf;
-  font-variant-numeric: tabular-nums;
+  min-height: 16px;
+  font-size: 11px;
+  color: #becde1;
+  gap: 4px;
+  font-weight: 600;
 }
 .people button > i {
   grid-row: 3;
+  grid-column: 1/-1;
+}
+.people button.dead {
+  opacity: 1;
+  color: #9aa9b9;
+  background: #10151c;
+}
+.people button.dead > b {
+  background: #34404d;
+  color: #c8d5e4;
+}
+.people button.dead > strong {
+  color: #9caec0;
+}
+.people button.dead > i {
+  visibility: hidden;
+}
+.people button.dead .playerTag {
+  text-decoration: line-through;
+}
+.playerItem,
+.playerUtil,
+.otherHeld,
+.carryKit {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.money {
+  margin-left: auto;
+  color: #9adfbe;
+  flex: none;
+}
+.slotMark {
+  width: 35px;
+  height: 15px;
+  flex: none;
+}
+.playerItem.inHand {
+  color: #fff;
+}
+.playerUtil {
+  flex: none;
+  gap: 1px;
+}
+.otherHeld {
+  font-size: 9px;
+  max-width: 41px;
+}
+.otherHeld .slotMark {
+  width: 22px;
+}
+.utilGlyph {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.utilGlyph.equipped {
+  background: #ffffff1c;
+  box-shadow: inset 0 -1px currentColor;
+  border-radius: 2px;
+}
+.carryKit,
+.carryC4 {
+  color: #8de9ce;
+  font-size: 10px;
+  letter-spacing: 0.015em;
+}
+.carryC4 {
+  color: #ff9399;
+}
+@container (max-width:230px) {
+  .people button > small {
+    font-size: 10px;
+  }
+  .people .slotMark {
+    width: 28px;
+  }
+  .people .otherHeld .slotMark {
+    width: 18px;
+  }
+  .people .utilGlyph {
+    width: 13px;
+    height: 14px;
+  }
+}
+@container (max-width:207px) {
+  .people .playerItem .slotMark {
+    display: none;
+  }
+  .people button {
+    padding-inline: 4px;
+  }
+}
+@container (max-width:175px) {
+  .people button > small {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0 3px;
+  }
+  .people .playerItem .slotMark {
+    display: block;
+    width: 24px;
+  }
+  .people .playerUtil {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  .people button strong {
+    gap: 2px;
+  }
+  .people .carryKit svg {
+    display: none;
+  }
+  .people .playerTag {
+    font-size: 11px;
+  }
+}
+@media (min-width: 901px) and (max-height: 875px) {
+  .film .people {
+    padding-block: 5px;
+  }
+  .people h3 {
+    min-height: 24px;
+    margin-bottom: 3px;
+  }
+  .people section + section {
+    margin-top: 5px;
+  }
+  .people button {
+    min-height: clamp(39px, calc(10dvh - 29px), 52px);
+    padding-block: 2px;
+    margin-bottom: 3px;
+    row-gap: 1px;
+  }
+  .people button > b {
+    line-height: 16px;
+    width: 16px;
+    font-size: 10px;
+  }
+  .people button > small {
+    min-height: 15px;
+    line-height: 15px;
+  }
+  .people button strong {
+    line-height: 15px;
+  }
+  .people .pairPicker,
+  .film .people p {
+    margin: 5px 0 0;
+  }
+  .people .pairPicker select {
+    min-height: 32px;
+  }
+}
+@media (min-width: 901px) and (max-height: 744px) {
+  .people button {
+    font-size: 12px;
+    margin-bottom: 2px;
+    padding-block: 1px;
+  }
+}
+@media (max-width: 365px) {
+  .film .people {
+    padding-inline: 6px;
+    gap: 6px;
+  }
+  .people button {
+    column-gap: 3px;
+  }
+  .people button > b {
+    line-height: 15px;
+    width: 15px;
+    font-size: 10px;
+  }
+  .people button strong {
+    font-size: 11px;
+  }
 }
 .economySheet {
   max-width: min(96vw, 1160px);

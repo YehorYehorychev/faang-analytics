@@ -25,6 +25,11 @@ export type Position = Point & {
   place?: string;
   cash?: number;
   held?: string;
+  carried?: string;
+  armor?: number;
+  kit?: boolean;
+  helmet?: boolean;
+  c4?: boolean;
   utility?: string;
 };
 export type Frame = { t: number; players: (Position | null)[] };
@@ -37,6 +42,7 @@ export type Marker = Point & {
     | "fire"
     | "smoke"
     | "flash"
+    | "decoy"
     | "he"
     | "bomb"
     | "hit"

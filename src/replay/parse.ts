@@ -11,14 +11,7 @@ import {
   type Frame,
 } from "./types.ts";
 
-const utilities = new Map([
-  ["smokegrenade", "SM"],
-  ["flashbang", "FB"],
-  ["hegrenade", "HE"],
-  ["molotov", "MO"],
-  ["incgrenade", "IN"],
-  ["decoy", "DC"],
-]);
+import { utilities, carried } from "./loadout.ts";
 function grenades(items: readonly { name: string; quantity: number }[]) {
   return items
     .flatMap((it) => {
@@ -215,6 +208,11 @@ export async function parse(
           x: pos.x,
           y: pos.y,
           held: inv?.activeItem?.name?.slice(0, 36),
+          carried: inv ? carried(inv.items) : undefined,
+          armor: p.armor,
+          helmet: p.hasHelmet,
+          kit: p.hasDefuser,
+          c4: inv?.items.some((item) => item.name === "c4"),
           utility: grenades(inv?.items ?? []),
           hp: p.health,
           z: Math.round(pos.z),
@@ -322,6 +320,9 @@ export async function parse(
   });
   r.gameEvents.on("hegrenade_detonate", (e) => {
     mark("he", e, index(e.player?.steamId));
+  });
+  r.gameEvents.on("decoy_started", (e) => {
+    mark("decoy", e, index(e.player?.steamId));
   });
   r.gameEvents.on("inferno_startburn", (e) => {
     mark("burn", e, -1, -1, { id: e.entityid });

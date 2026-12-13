@@ -35,7 +35,11 @@ Positions are sampled up to 16 times per second with interpolation. Streaks show
 
 **Terrain** uses a fixed [Awpy survey](docs/TERRAIN.md) for 13 maps. Lighter bands indicate higher ground. Hatching indicates vertical overlap. Switch floors on Nuke, Train and Vertigo. Letters use recorded site centers when available. Shading covers the whole named area. Click an overlap again to cycle through zones. Double-click to zoom. Drag the enlarged map when no player is selected. Smoke uses one estimated density sample when available.
 
-**PNG ↗** opens the matching CS Demo Manager reference on GitHub. Use **+** to select your own uncropped square PNG or WebP for the current map and floor. Select multiple named PNGs together, including the current one, to reuse them across matches in this tab. Example filenames include `de_mirage.png` and `de_nuke_lower.png`. Reset clears the current level. Reloading clears all imported images.
+**Radar** loads matching square PNGs from `local/radars/` in the development server. Keep the original filenames such as `de_mirage.png`, `de_nuke.png` and `de_nuke_lower.png`. The local directory stays out of Git and production builds. Replay and heatmaps use the same projection and selected floor. **Terrain** remains optional. If a PNG is missing, the viewer uses a diagram or terrain and links to the reference.
+
+**+** selects an uncropped square PNG or WebP for this tab. For a batch, include the current map and floor. Reset removes the override. A reload clears tab imports.
+
+In the kill feed, the latest row has a time marker. Your kills and deaths have text badges. Player cards show the primary or sidearm, current selection, remaining utility, armor, kit and C4 from the replay. A numbered flight tag identifies the thrower when recorded. Fire on the ground is labeled FIRE.
 
 The [FACEIT Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) is shown when supplied. A manually verified owner snapshot is local only. The 30-match rating requires all 30 IDs to match and the snapshot expires for display after 24 hours. Missing scores stay blank.
 

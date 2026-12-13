@@ -1,6 +1,32 @@
 import type { Replay, Point, Round, Marker } from "./types";
 import { W, H, visible, type Level, type Project } from "./map";
 import { interpolate } from "./motion";
+import { effects, utilityOf, type Utility } from "./loadout";
+type Tag = {
+  p: Point;
+  label: string;
+  color: string;
+  utility?: Utility;
+  centered?: boolean;
+  owner?: number;
+};
+const glyphs = new Map<Utility, Path2D>();
+function paintTag(c: Pen, id: Utility, b: Box, size: number) {
+  let icon = glyphs.get(id);
+  if (!icon) {
+    icon = new Path2D(effects[id].shape);
+    glyphs.set(id, icon);
+  }
+  c.save();
+  c.translate(b.x - b.w / 2 + 4 * size, b.y - 8 * size);
+  c.scale((16 * size) / 24, (16 * size) / 24);
+  c.strokeStyle = effects[id].color;
+  c.lineWidth = 2.6;
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.stroke(icon);
+  c.restore();
+}
 export { interpolate } from "./motion";
 export { transform } from "./map";
 export { defaults, heat } from "./heat";
@@ -191,7 +217,7 @@ function effect(
   project: Project,
   level: Level,
   map: string,
-  timers: { p: Point; label: string; color: string }[],
+  timers: Tag[],
 ) {
   const age = t - e.t;
   if (age < 0) return;
@@ -206,11 +232,8 @@ function effect(
     const from = path[i - 1]?.t ?? e.t;
     const k = cap((t - from) / Math.max(0.001, (path[i]?.t ?? t) - from), 0, 1);
     const now = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
-    const color = e.item?.includes("smoke")
-      ? "#c8ddee"
-      : e.item?.includes("flash")
-        ? "#fff6a3"
-        : "#ff9765";
+    const utility = utilityOf(e.item);
+    const color = utility ? effects[utility].color : "#e2e7ec";
     c.save();
     c.strokeStyle = color;
     c.setLineDash([5, 4]);
@@ -226,6 +249,14 @@ function effect(
     c.restore();
     dot(c, now, 7, "#0c111d");
     dot(c, now, 5, color);
+    if (utility)
+      timers.push({
+        p: now,
+        color,
+        label: effects[utility].label,
+        utility,
+        owner: e.by >= 0 ? e.by : undefined,
+      });
   } else if (e.kind === "fire" && age < 0.16) {
     const angle = (-(e.angle ?? 0) * Math.PI) / 180;
     const along = (n: number) => ({
@@ -300,7 +331,9 @@ function effect(
     (e.kind === "he" && age < 0.72)
   ) {
     const flash = e.kind === "flash",
-      hue = flash ? "#fffad0" : "#ff8546";
+      utility = flash ? "FB" : "HE",
+      hue = effects[utility].color;
+    timers.push({ p, color: hue, label: effects[utility].label, utility });
     const progress = cap(age / (flash ? 0.85 : 0.72), 0, 1),
       wave = 1 - (1 - progress) ** 3;
     c.save();
@@ -345,6 +378,17 @@ function effect(
       }
     }
     c.restore();
+  } else if (e.kind === "decoy" && age < 1) {
+    const color = effects.DC.color;
+    timers.push({ p, color, label: effects.DC.label, utility: "DC" });
+    c.save();
+    c.globalAlpha = 1 - age;
+    c.lineWidth = 2;
+    c.strokeStyle = color;
+    c.beginPath();
+    c.arc(p.x, p.y, 4 + 32 * age, 0, tau);
+    c.stroke();
+    c.restore();
   } else if (e.kind === "smoke" || e.kind === "burn") {
     const smoke = e.kind === "smoke";
     const remaining = (e.end ?? Infinity) - t;
@@ -352,7 +396,8 @@ function effect(
     const grow = cap(0.3 + age * 1.6, 0.2, 1);
     const unit = Math.abs(project({ x: e.x + 20, y: e.y }).x - p.x);
     const radius = (smoke ? 8 : 6.5) * unit * grow;
-    const color = smoke ? "#b2c3d3" : "#ff9550";
+    const utility = smoke ? "SM" : "MO";
+    const color = effects[utility].color;
     c.save();
     c.globalAlpha = Math.min(1, remaining) * 0.77;
     if (smoke && e.smokeCells?.length) {
@@ -397,7 +442,11 @@ function effect(
     c.restore();
     timers.push({
       p,
-      label: e.end ? Math.ceil(remaining) + "s" : smoke ? "S" : "F",
+      utility,
+      centered: age >= 1.1,
+      label:
+        (age < 1.1 || !e.end ? (smoke ? "SMOKE" : "FIRE") : "") +
+        (e.end ? " " + Math.ceil(remaining) + "s" : ""),
       color,
     });
   } else if (e.kind === "bomb") {
@@ -440,7 +489,7 @@ export function draw(
   c.translate(dx, dy);
   c.scale(zoom, zoom);
   c.drawImage(bg, 0, 0, W, H);
-  const timers: { p: Point; label: string; color: string }[] = [];
+  const timers: Tag[] = [];
   const blinded = new Map<number, number>();
   const confirmed = new Set(
     round.events
@@ -521,7 +570,7 @@ export function draw(
   // Resolve the complete layout first. Draw all leaders under the markers
   // and plates so that a late label cannot cross another player's text.
   const labels: { i: number; tag: Box; hue: string }[] = [];
-  const badges: { b: Box; label: string; color: string }[] = [];
+  const badges: (Tag & { b: Box })[] = [];
   for (const { i, p, hue } of markers) {
     const label = game.names[i],
       height = 21 * size;
@@ -548,7 +597,17 @@ export function draw(
   for (const timer of timers) {
     const p = screen(timer.p);
     if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
-    const b = arrange(p, 34 * size, 19 * size, used, 0);
+    c.font = "bold " + 14 * size + "px Arial";
+    const w =
+      c.measureText(timer.label.trim()).width +
+      ((timer.utility ? 28 : 13) + (timer.owner == null ? 0 : 19)) * size;
+    const b = arrange(
+      p,
+      w,
+      22 * size,
+      used,
+      timer.utility && !timer.centered ? 23 * size : 0,
+    );
     if (!b) continue;
     if (b.y !== p.y || b.x !== p.x) line(c, p, b, 1, timer.color);
     badges.push({ b, ...timer });
@@ -594,11 +653,26 @@ export function draw(
     );
     c.restore();
   }
-  for (const { b, label, color } of badges) {
-    box(c, b, "#0c1421e8");
+  for (const { b, label, color, utility, owner } of badges) {
+    box(c, b, "#09111bf5");
+    c.strokeStyle = color + "a8";
+    c.lineWidth = 1.15 * size;
+    c.stroke();
+    if (utility) paintTag(c, utility, b, size);
     c.font = "bold " + 14 * size + "px Arial";
     c.fillStyle = color;
-    c.fillText(label, b.x, b.y);
+    c.fillText(
+      label.trim(),
+      b.x + (owner != null ? -0.5 : utility ? 9 : 0) * size,
+      b.y + size * 0.55,
+    );
+    if (owner != null) {
+      const pos = { x: b.x + b.w / 2 - 12 * size, y: b.y };
+      dot(c, pos, 8 * size, ink[Number(owner >= 5)]);
+      c.font = "bold " + 11.75 * size + "px Arial";
+      c.fillStyle = "#08111a";
+      c.fillText(String(owner + 1), pos.x, pos.y + 0.4 * size);
+    }
   }
   c.restore();
   return used;

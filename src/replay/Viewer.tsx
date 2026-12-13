@@ -21,7 +21,6 @@ import {
   CircleHelp,
   ZoomIn,
   ZoomOut,
-  Skull,
   Scan,
   Clock3,
   Wallet,
@@ -31,7 +30,7 @@ import { useUI } from "../ui";
 import type { Key } from "../i18n";
 import { nameOf, W, H, visible, type Level } from "./map";
 import type { Terrain } from "./terrain";
-import { useField } from "./Field";
+import { useField, useFloor, type FloorState } from "./Field";
 import {
   heat,
   drawHeat,
@@ -46,7 +45,8 @@ import {
 } from "./heat";
 import { draw, interpolate, type Box } from "./radar";
 import "./viewer.css";
-import { EconomySheet, itemName } from "./Economy";
+import { EconomySheet } from "./Economy";
+import { Kill, PlayerCard, UtilityLegend } from "./Hud";
 
 const time = (s: number) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -88,10 +88,12 @@ function HeatView({
   centers,
   lanes,
   terrain,
+  outlines,
   onMoment,
 }: {
   onMoment: (v: Visit) => void;
   terrain?: Terrain;
+  outlines: boolean;
   lanes: string[];
   centers: ReturnType<typeof sharedSites>;
   bg: HTMLCanvasElement;
@@ -110,9 +112,9 @@ function HeatView({
       data,
       max,
       centers.get(zone),
-      terrain?.zones.get(zone)?.path,
+      outlines ? terrain?.zones.get(zone)?.path : undefined,
     );
-  }, [bg, data, max, zone, centers, terrain]);
+  }, [bg, data, max, zone, centers, terrain, outlines]);
   return (
     <figure>
       <figcaption>
@@ -246,11 +248,13 @@ export function Heatmaps({
   a,
   b,
   titles,
+  sharedFloor,
   onJump,
 }: {
   a: Replay;
   b?: Replay;
   titles: string[];
+  sharedFloor?: FloorState;
   onJump: Jump;
 }) {
   const { t } = useUI();
@@ -265,7 +269,11 @@ export function Heatmaps({
     change((old) => ({ ...old, ...values }));
     pick("");
   }
-  const { bg, project, caption, level, terrain } = useField(a, b);
+  const { bg, project, caption, level, terrain, outlines } = useField(
+    a,
+    b,
+    sharedFloor,
+  );
   const views = useMemo(
     () =>
       [a, ...(b ? [b] : [])].map((game) => heat(game, filter, project, level)),
@@ -428,7 +436,17 @@ export function Heatmaps({
             {views.map((data, i) => (
               <HeatView
                 key={i}
-                {...{ bg, data, max, zone, pick, centers, lanes, terrain }}
+                {...{
+                  bg,
+                  data,
+                  max,
+                  zone,
+                  pick,
+                  centers,
+                  lanes,
+                  terrain,
+                  outlines,
+                }}
                 title={titles[i]}
                 onMoment={(v) => onJump(i, { ...v, lead: 5 })}
               />
@@ -623,8 +641,9 @@ type Controls = {
   initial?: Visit;
   hidden: boolean;
   seekTo?: Visit;
+  sharedFloor: FloorState;
 };
-function Film({ game, initial, hidden, seekTo }: Controls) {
+function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   const { t } = useUI();
   const [index, select] = useState(initial?.round ?? 0);
   const [playing, play] = useState(false),
@@ -659,7 +678,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
   }, [index, hidden]);
   const tags = useRef(new Map<number, Box>());
   const rd = game.rounds[index];
-  const field = useField(game, undefined, initial?.level);
+  const field = useField(game, undefined, sharedFloor);
   const seek = useCallback((n: number) => {
     tags.current.clear();
     current.current = n;
@@ -860,19 +879,34 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
   useEffect(() => {
     const list = feed.current;
     if (!list || hidden) return;
-    const scroller =
-      list.scrollHeight > list.clientHeight ? list : list.parentElement!;
-    if (active === -1) {
-      scroller.scrollTop = 0;
-      return;
+    function reveal(list: HTMLDivElement) {
+      const scroller =
+        list.scrollHeight > list.clientHeight ? list : list.parentElement!;
+      if (active === -1) {
+        scroller.scrollTop = 0;
+        return;
+      }
+      const item = list.children[active];
+      if (!item) return;
+      const box = item.getBoundingClientRect(),
+        area = scroller.getBoundingClientRect();
+      // On phones the feed may only be partly visible under the timeline.
+      // Scroll within the feed, never displace the map or the page.
+      const visibleHeight = Math.min(
+        area.height,
+        window.innerHeight - area.top,
+      );
+      const height = visibleHeight >= box.height ? visibleHeight : area.height;
+      if (box.bottom > area.top + height || box.top < area.top) {
+        scroller.scrollTop += box.top - area.top - (height - box.height) / 2;
+      }
     }
-    const item = list.children[active];
-    if (!item) return;
-    const box = item.getBoundingClientRect(),
-      area = scroller.getBoundingClientRect();
-    if (box.bottom > area.bottom || box.top < area.top)
-      scroller.scrollTop += box.top - area.top - area.height * 0.38;
-  }, [active, hidden, index]);
+    reveal(list);
+    const observer = new ResizeObserver(() => reveal(list));
+    observer.observe(list);
+    observer.observe(list.parentElement!);
+    return () => observer.disconnect();
+  }, [active, hidden, index, plays]);
   const onPlayer = (i: number) => {
     follow(focus === i ? -1 : i);
     pair(-1);
@@ -896,40 +930,15 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
               const i = team * 5 + j,
                 p = players[i];
               return (
-                <button
-                  className={!p ? "dead" : ""}
+                <PlayerCard
                   key={i}
-                  title={[
-                    n,
-                    p?.held && itemName(p.held),
-                    p?.utility,
-                    p?.cash != null ? "$" + p.cash : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                  onClick={() => onPlayer(i)}
-                  aria-pressed={focus === i || rival === i}
-                >
-                  <b>{i + 1}</b>
-                  <span>
-                    {n}
-                    {i === game.me ? " •" : ""}
-                  </span>
-                  <strong>{p ? p.hp : <Skull size={15} />}</strong>
-                  {p && (
-                    <small>
-                      <span>
-                        {[p.held && itemName(p.held), p.utility]
-                          .filter(Boolean)
-                          .join(" · ")}
-                      </span>
-                      <span>{p.cash != null ? "$" + p.cash : ""}</span>
-                    </small>
-                  )}
-                  <i>
-                    <i style={{ width: (p?.hp ?? 0) + "%" }} />
-                  </i>
-                </button>
+                  i={i}
+                  p={p}
+                  name={n}
+                  self={i === game.me}
+                  selected={focus === i || rival === i}
+                  follow={() => onPlayer(i)}
+                />
               );
             })}
           </section>
@@ -992,7 +1001,7 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
             height={H * 2}
             ref={ref}
             aria-label={game.map + " · " + t("film")}
-            title={t("panHint")}
+            aria-description={t("panHint")}
             className={
               zoom > 1 ? (focus < 0 ? "pannable" : "tracking") : "zoomable"
             }
@@ -1067,38 +1076,20 @@ function Film({ game, initial, hidden, seekTo }: Controls) {
         </h3>
         <div className="duels" ref={feed}>
           {plays.map((e, i) => (
-            <button
+            <Kill
               key={i}
-              aria-current={i === active ? "time" : undefined}
-              title={[
-                game.names[e.by] ?? "—",
-                e.item,
-                game.names[e.target],
-              ].join(" · ")}
-              className={
-                i === active
-                  ? "live"
-                  : e.num === index && e.t <= position
-                    ? "seen"
-                    : ""
-              }
-              onClick={() => {
+              event={e}
+              names={game.names}
+              me={game.me}
+              current={i === active}
+              seen={e.num < index || (e.num === index && e.t <= position)}
+              stamp={(rival >= 0 ? "R" + (e.num + 1) + " · " : "") + time(e.t)}
+              go={() => {
                 select(e.num);
                 seek(Math.max(0, e.t - 2));
                 play(true);
               }}
-            >
-              <time>
-                {rival >= 0 ? "R" + (e.num + 1) + " · " : ""}
-                {time(e.t)}
-              </time>
-              <span className={squad(e.by)}>{game.names[e.by] ?? "—"}</span>
-              <ArrowRight size={13} />
-              <span className={squad(e.target)}>{game.names[e.target]}</span>
-              <small>
-                {e.item && itemName(e.item)} {e.head && <b>HS</b>}
-              </small>
-            </button>
+            />
           ))}
           {!plays.length && <p>{t("noEvents")}</p>}
         </div>
@@ -1211,6 +1202,7 @@ export default function Viewer({
   initial?: Visit;
 }) {
   const { t } = useUI();
+  const sharedFloor = useFloor(game.map, initial?.level);
   const [keepHeat, remember] = useState(false);
   const [showHeat, toggle] = useState(false),
     [visit, go] = useState<Visit>();
@@ -1306,15 +1298,29 @@ export default function Viewer({
       {help && (
         <button className="guidePanel" onClick={() => explain(false)}>
           <Clock3 size={18} />
-          {t("guideBody")} {t("panHint")} {t("topoHint")}
+          <span>
+            {t("guideBody")} {t("panHint")}
+            <br />
+            <br />
+            {t("hudGuide")}
+            <UtilityLegend />
+            {t("topoHint")}
+          </span>
         </button>
       )}
       <div hidden={showHeat} className="filmSlot">
-        <Film game={game} hidden={showHeat} initial={initial} seekTo={visit} />
+        <Film
+          game={game}
+          sharedFloor={sharedFloor}
+          hidden={showHeat}
+          initial={initial}
+          seekTo={visit}
+        />
       </div>
       {keepHeat && (
         <div hidden={!showHeat}>
           <Heatmaps
+            sharedFloor={sharedFloor}
             a={game}
             titles={[game.map]}
             onJump={(_, v) => {

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { calibration, radarName, slug } from "../../src/replay/map";
 
@@ -62,27 +63,48 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   await expect(page.locator(".people button")).toHaveCount(10);
   const map = slug(data.matches[index].map);
   const notes = page.locator(".film .fieldNote");
+  const lower =
+    (await notes.locator("select").count()) &&
+    (await notes.locator("select").inputValue()) === "lower";
+  const filename = radarName(map, lower ? "lower" : "upper");
+  const hasRadar = existsSync("local/radars/" + filename);
+  const base = hasRadar
+    ? "radar"
+    : calibration(map)?.[3] && !lower
+      ? "diagram"
+      : "terrain";
   if (calibration(map)) {
-    await expect(notes).toHaveAttribute("data-background", "terrain");
-    const lower =
-      (await notes.locator("select").count()) &&
-      (await notes.locator("select").inputValue()) === "lower";
-    const filename = radarName(map, lower ? "lower" : "upper");
-    await expect(notes.locator(".radarSource")).toHaveAttribute(
-      "href",
-      "https://github.com/akiver/cs-demo-manager/blob/main/static/images/maps/cs2/radars/" +
-        filename,
-    );
-    if (calibration(map)?.[3] && !lower) {
+    await expect(notes).toHaveAttribute("data-background", base);
+    if (!hasRadar)
+      await expect(notes.locator(".radarSource")).toHaveAttribute(
+        "href",
+        "https://github.com/akiver/cs-demo-manager/blob/main/static/images/maps/cs2/radars/" +
+          filename,
+      );
+    if (base !== "terrain") {
       const choices = notes.locator(".radarStyles button");
       await expect(choices).toHaveCount(2);
-      await choices.last().click();
-      await expect(notes).toHaveAttribute("data-background", "diagram");
       await choices.first().click();
       await expect(notes).toHaveAttribute("data-background", "terrain");
+      await choices.last().click();
+      await expect(notes).toHaveAttribute("data-background", base);
     }
   }
+  if (lower !== 0 && hasRadar) {
+    const menu = notes.locator("select");
+    const original = await menu.inputValue(),
+      other = original === "upper" ? "lower" : "upper";
+    await menu.selectOption(other);
+    await page.locator(".viewHeader .segmented button").nth(1).click();
+    const heatFloor = page.locator(".heatPanel .fieldNote select");
+    await expect(heatFloor).toHaveValue(other);
+    await heatFloor.selectOption(original);
+    await page.locator(".viewHeader .segmented button").first().click();
+    await expect(menu).toHaveValue(original);
+    await expect(notes).toHaveAttribute("data-background", base);
+  }
   const canvas = page.locator(".film canvas");
+  expect(await canvas.getAttribute("title")).toBeNull();
   await canvas.dblclick();
   await expect(page.locator(".magnify")).toHaveAttribute(
     "aria-pressed",
@@ -111,17 +133,41 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
     const wrong = map === "nuke" ? "de_mirage.png" : "de_nuke_lower.png";
     await radarFile.setInputFiles({ name: wrong, ...blank });
     await expect(notes.locator("[role=alert]")).toContainText(".png");
-    await expect(notes).toHaveAttribute("data-background", "terrain");
-    const name = await notes.locator(".radarSource").getAttribute("href");
+    await expect(notes).toHaveAttribute("data-background", base);
     await radarFile.setInputFiles([
-      { name: name!.split("/").at(-1)!, ...blank },
+      { name: filename, ...blank },
       { name: wrong, ...blank },
     ]);
     await expect(page.locator(".film .fieldNote .swapRadar")).toHaveCount(0);
     await page.locator(".film .fieldNote button").click();
     await expect(page.locator(".film .swapRadar")).toBeVisible();
-    await expect(notes).toHaveAttribute("data-background", "terrain");
+    await expect(notes).toHaveAttribute("data-background", base);
   }
+  const start = page.locator(".roundMenu select");
+  await expect(page.locator(".people button[aria-label]")).toHaveCount(10);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator(".people button").last()).toBeInViewport({
+    ratio: 0.97,
+  });
+  const last = page.locator(".duels button").last();
+  if (await last.count()) {
+    const slider = page.locator(".transport input[type=range]");
+    await slider.fill((await slider.getAttribute("max"))!);
+    await expect(last).toHaveAttribute("aria-current", "time");
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect
+      .poll(() =>
+        last.evaluate(
+          (el) =>
+            el.getBoundingClientRect().bottom <=
+            el.parentElement!.getBoundingClientRect().bottom + 1,
+        ),
+      )
+      .toBe(true);
+    await slider.fill("0");
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+  await expect(start).toHaveValue("0");
   await page.locator(".economyBtn").click();
   await expect(page.locator(".ecoTeams .ecoLine b")).toHaveCount(10);
   await page.keyboard.press("Escape");
@@ -163,6 +209,11 @@ test("local CS2 replay stays on device and matches the selected scoreboard", asy
   await page.locator(".viewHeader .segmented button").nth(1).click();
   const options = page.locator(".choices select");
   await expect(page.locator(".heatPanel canvas")).toBeVisible();
+  if (hasRadar)
+    await expect(page.locator(".heatPanel .fieldNote")).toHaveAttribute(
+      "data-background",
+      "radar",
+    );
   await expect(page.locator("figcaption span")).toContainText(String(rounds));
   let count = 0;
   for (const side of ["2", "3"]) {

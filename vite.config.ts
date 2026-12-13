@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { lstatSync, readFileSync } from "node:fs";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { api } from "./server/api.ts";
@@ -36,6 +36,42 @@ export default defineConfig(({ mode }) => ({
             "@bufbuild/protobuf. Copyright 2021-2026 Buf Technologies, Inc. (Apache-2.0 AND BSD-3-Clause) https://github.com/bufbuild/protobuf-es",
             ...notices,
           ].join("\n\n"),
+        });
+      },
+    },
+    {
+      // User-provided radar images stay out of public/, Git and production.
+      name: "local-radar-images",
+      apply: "serve",
+      configureServer(server) {
+        server.middlewares.use("/__radars", (req, res) => {
+          res.setHeader("Cache-Control", "private, no-store");
+          res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
+          res.setHeader("X-Content-Type-Options", "nosniff");
+          const match = /^\/((?:cs|de)_[a-z0-9_]{1,48}\.png)$/.exec(
+            req.url ?? "",
+          );
+          if (!match || req.method !== "GET") {
+            res.writeHead(404).end();
+            return;
+          }
+          try {
+            const path = "local/radars/" + match[1];
+            const info = lstatSync(path);
+            if (!info.isFile() || info.size > 10 * 1024 * 1024) throw Error();
+            const data = readFileSync(path);
+            if (
+              data.toString("hex", 0, 8) !== "89504e470d0a1a0a" ||
+              data.readUInt32BE(16) !== data.readUInt32BE(20) ||
+              data.readUInt32BE(16) > 4096 ||
+              data.readUInt32BE(16) < 512
+            )
+              throw Error();
+            res.setHeader("Content-Type", "image/png");
+            res.end(data);
+          } catch {
+            res.writeHead(204).end();
+          }
         });
       },
     },

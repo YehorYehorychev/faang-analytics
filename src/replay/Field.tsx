@@ -32,7 +32,7 @@ function notify() {
   version++;
   for (const fn of subscribers) fn();
 }
-const diagrams = new Set<string>();
+const preferTerrain = new Set<string>();
 const extras = new Map<string, ImageBitmap>();
 const filenames = new Set(
   Object.keys(maps).flatMap((key) =>
@@ -44,17 +44,22 @@ const filenames = new Set(
 // Bound decoded pixels across maps in one tab, including multi-file imports.
 const pixelBudget = 32 * 1024 * 1024;
 
-export function useField(a: Replay, b?: Replay, initial?: Level) {
-  const { t } = useUI();
-  const name = slug(a.map),
-    meta = calibration(name);
-  const [floor, setFloor] = useState<Level>(
+export function useFloor(map: string, initial?: Level) {
+  return useState<Level>(
     initial && initial !== "all"
       ? initial
-      : name === "train"
+      : slug(map) === "train"
         ? "lower"
         : "upper",
   );
+}
+export type FloorState = ReturnType<typeof useFloor>;
+export function useField(a: Replay, b?: Replay, sharedFloor?: FloorState) {
+  const { t } = useUI();
+  const name = slug(a.map),
+    meta = calibration(name);
+  const ownFloor = useFloor(a.map);
+  const [floor, setFloor] = sharedFloor ?? ownFloor;
   const split = floorCut(name);
   const level = split !== undefined ? floor : "all";
   const [result, setResult] = useState<{ name: string; atlas?: Atlas }>();
@@ -104,22 +109,63 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
       live = false;
     };
   }, [name, bundled]);
+  const [installed, setInstalled] = useState<{
+    filename: string;
+    image?: HTMLImageElement;
+  }>();
+  const checkRadar = import.meta.env.DEV && !!meta;
+  useEffect(() => {
+    if (!checkRadar) return;
+    let live = true;
+    const asset = new Image();
+    asset.onload = () => {
+      if (live) setInstalled({ filename, image: asset });
+    };
+    asset.onerror = () => {
+      if (live) setInstalled({ filename });
+    };
+    asset.src = "/__radars/" + filename;
+    return () => {
+      live = false;
+    };
+  }, [checkRadar, filename]);
+  const waiting = checkRadar && installed?.filename !== filename;
+  const radar = installed?.filename === filename ? installed.image : undefined;
   const local = extras.get(filename);
   const diagram = bundled && loaded?.name === name ? loaded.img : undefined;
+  const base = radar ?? diagram;
   const image =
     local ??
-    (!pending && (!terrain || diagrams.has(name)) ? diagram : undefined);
+    (waiting || (terrain && preferTerrain.has(name)) ? undefined : base);
+  const style = local
+    ? "local"
+    : waiting
+      ? "loading"
+      : image
+        ? radar
+          ? "radar"
+          : "diagram"
+        : terrain
+          ? "terrain"
+          : "fallback";
   const project = useMemo(
     () => transform(b ? [a, b] : [a], level),
     [a, b, level],
   );
   const field = useMemo(() => {
     return {
-      bg: background(b ? [a, b] : [a], project, level, image, terrain, pending),
+      bg: background(
+        b ? [a, b] : [a],
+        project,
+        level,
+        image,
+        waiting ? undefined : terrain,
+        pending || waiting,
+      ),
       project,
       terrain,
     };
-  }, [a, b, level, image, project, terrain, pending]);
+  }, [a, b, level, image, project, terrain, pending, waiting]);
   async function decode(file: File) {
     if (file.size > 10 * 1024 * 1024) throw Error();
     const data = new DataView(await file.slice(0, 32).arrayBuffer());
@@ -165,7 +211,10 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
     setFailed(false);
     const selection = new Map<string, File>();
     for (const file of files) {
-      const key = file.name.toLowerCase().replace(/ \(\d+\)(?=\.png$)/, "");
+      const key = file.name
+        .toLowerCase()
+        .replace(/\.webp$/, ".png")
+        .replace(/ \(\d+\)(?=\.png$)/, "");
       if (filenames.has(key)) selection.set(key, file);
       else if (files.length === 1 && !/^(cs|de)_.*\.png$/.test(key))
         selection.set(filename, file);
@@ -197,12 +246,7 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
     }
   }
   const caption = (
-    <div
-      className="fieldNote"
-      data-background={
-        local ? "local" : image ? "diagram" : terrain ? "terrain" : "fallback"
-      }
-    >
+    <div className="fieldNote" data-background={style}>
       {split !== undefined && (
         <select
           value={level}
@@ -217,15 +261,16 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
         </select>
       )}
       {!local &&
+        !waiting &&
         terrain &&
-        (diagram ? (
+        (base ? (
           <div className="radarStyles" role="group" aria-label={t("mapStyle")}>
             <button
               type="button"
               aria-pressed={!image}
               title={t("topoHint")}
               onClick={() => {
-                diagrams.delete(name);
+                preferTerrain.add(name);
                 notify();
               }}
             >
@@ -235,11 +280,11 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
               type="button"
               aria-pressed={!!image}
               onClick={() => {
-                diagrams.add(name);
+                preferTerrain.delete(name);
                 notify();
               }}
             >
-              {t("diagram")}
+              {t(radar ? "radarLabel" : "diagram")}
             </button>
           </div>
         ) : (
@@ -249,7 +294,7 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
         ))}
       {local ? (
         <span>{t("localRadar")}</span>
-      ) : image ? (
+      ) : style === "diagram" ? (
         <a
           href="https://github.com/setposgg/cs2-minimaps"
           target="_blank"
@@ -257,16 +302,16 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
         >
           Minimaps by setpos.gg
         </a>
-      ) : pending ? (
+      ) : waiting || (pending && !image) ? (
         <span role="status" className="loadingMap">
           {t("mapStyle")}…
         </span>
-      ) : !terrain ? (
+      ) : !terrain && !image ? (
         <span>{t("approx")}</span>
       ) : null}
       {meta && (
         <>
-          {!local && (
+          {!local && !radar && !waiting && (
             <a
               className="radarSource"
               href={
@@ -325,5 +370,5 @@ export function useField(a: Replay, b?: Replay, initial?: Level) {
       )}
     </div>
   );
-  return { ...field, caption, level, setFloor };
+  return { ...field, caption, level, setFloor, outlines: style === "terrain" };
 }

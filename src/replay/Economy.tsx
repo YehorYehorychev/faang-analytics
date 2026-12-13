@@ -5,11 +5,7 @@ import type { Economy, Buy } from "./types";
 
 const money = (n: number | null | undefined) =>
   n != null && Number.isFinite(n) ? "$" + n.toLocaleString("en-US") : "—";
-export const itemName = (name: string) =>
-  name
-    .replace(/_silencer$/, "-S")
-    .replaceAll("_", " ")
-    .toUpperCase();
+import { itemName } from "./loadout";
 export function EconomySheet({
   names,
   side,

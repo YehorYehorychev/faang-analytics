@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import { trackLabel, conflict, type Box } from "../../src/replay/radar";
 import { heat, defaults, routes } from "../../src/replay/heat";
+import {
+  carried,
+  itemName,
+  utilitySlots,
+  utilityOf,
+} from "../../src/replay/loadout";
 import { lossMoney } from "../../src/replay/parse";
 import type { Replay } from "../../src/replay/types";
 
@@ -128,6 +134,26 @@ test("personal event shortcuts count rounds once and include unnamed places", ()
   const team = heat(game, { ...defaults, kind: "kills" }, (p) => p);
   expect(team.eventRounds).toBe(2);
   expect(team.moments).toEqual([]);
+});
+test("live slots keep the primary through switches and retain both flashes", () => {
+  expect(
+    carried([
+      { name: "knife" },
+      { name: "glock" },
+      { name: "c4" },
+      { name: "ak47" },
+    ]),
+  ).toBe("ak47");
+  expect(carried([{ name: "flashbang" }, { name: "usp_silencer" }])).toBe(
+    "usp_silencer",
+  );
+  expect(carried([{ name: "knife" }, { name: "c4" }])).toBeUndefined();
+  expect(utilityOf("weapon_incgrenade")).toBe("IN");
+  expect(utilityOf("weapon_unknown")).toBeUndefined();
+  expect(utilitySlots("FB×2 HE DC")).toEqual(["FB", "FB", "HE", "DC"]);
+  expect(utilitySlots("")).toEqual([]);
+  expect(itemName("m4a1")).toBe("M4A4");
+  expect(itemName("m4a1_silencer")).toBe("M4A1-S");
 });
 test("missing loss counters are not zero, and the standard bonus has a ceiling", () => {
   expect([undefined, NaN, -1, 0, 1, 4, 9].map(lossMoney)).toEqual([
