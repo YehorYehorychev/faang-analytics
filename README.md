@@ -5,6 +5,14 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
+  <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
+  <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-29588c?style=flat-square&amp;labelColor=181b22">
+  <img alt="CS2 • 2D" src="https://img.shields.io/badge/CS2-2D%20replay-bb282e?style=flat-square&amp;labelColor=181b22">
+</p>
+
+<p align="center">
   <strong>Compare how both teams moved in the matches you won and lost.</strong>
 </p>
 
@@ -12,7 +20,29 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **Local prototype** · Real FACEIT CS2 history, scoreboards, 2D replays and heatmaps in English, Russian and Ukrainian. No hosted service or extension. Automatic downloads are on hold.
+> **Local prototype** · Review a completed CS2 match with a FACEIT server key. Replays run on your device. Automatic downloads are on hold.
+
+| Question | Where to look |
+| --- | --- |
+| Who won the opening duels? | **Match → Duels & utility** shows attempts, wins and team totals, including 1v1 and 1v2 clutches. |
+| Where did the first fight happen? | **Heatmap → First contact** links a map location to the original round. |
+| What changed between a win and a loss? | **Compare** the same map, side and time window. Switch between both teams and check the round counts. |
+
+## Run locally
+
+Use Node.js 24 and an authorised [FACEIT Data API](https://docs.faceit.com/api/data/) server key. Copy `.env.example` to `.env.local`. Set `FACEIT_API_KEY` and, for replay testing, `FAANG_OWNER_ID` to your FACEIT player UUID. Keep this file private.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the loopback address printed by Vite. Use `npm run check` for unit tests and a production build. Run the commands below for browser checks. Live cases are opt-in via `FAANG_TEST_PROFILE` and an optional `FAANG_TEST_DEMO` path to an original FACEIT download from the first page of history. For the comparison test set `FAANG_TEST_DEMO` to the loss and `FAANG_TEST_WIN` to the win on the same map.
+
+```sh
+npx playwright install
+npm run test:e2e
+```
 
 ## Review a match
 
@@ -20,6 +50,9 @@
 2. On the configured local profile, choose **Demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
 3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. Feed and zone links start two seconds before the event. Select a single player on the heatmap to see the total number of affected rounds and jump back five seconds before each event.
 4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by team, side, player, event and time window. Select a zone to jump to the first matching moment in any round.
+
+<details>
+<summary><strong>Replay controls, heatmap methodology and radar setup</strong></summary>
 
 **Economy** pauses playback and shows each side’s cash after buying, spending, equipment, armor and utility at freeze end. The next loss bonus is a per-player estimate from the demo counter and the standard schedule. Live inventory and cash in the roster follow playback. Use comma or period to step by 1/16 s.
 
@@ -45,23 +78,15 @@ In the kill feed, the latest row has a time marker. Your kills and deaths have t
 
 The **Heatmap → Deaths → Opening deaths** shows the first recorded death in a round, excluding ambiguous ties, unknown participants and deaths outside opposing teams. Open the row below the map to see how quickly a teammate eliminated the same opponent (up to 5 s) and whether the team that lost a player first won the round. The time range applies to the death. The response can fall outside that range. Pick an episode to start 5 s earlier. The kill feed shows the players alive on both teams before and after the latest event where the replay has enough data. Your team is on the left.
 
-[FACEIT Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) is shown when supplied. A manually verified owner snapshot is local only. The 30-match rating requires all 30 IDs to match and the snapshot expires for display after 24 hours. Missing scores stay blank.
+</details>
 
-## Run locally
+## Rating and Round Swing
 
-Use Node.js 24 and an authorised [FACEIT Data API](https://docs.faceit.com/api/data/) server key. Copy `.env.example` to `.env.local`. Set `FACEIT_API_KEY` and, for replay testing, `FAANG_OWNER_ID` to your FACEIT player UUID. Keep this file private.
+A dash means the source omitted the value. The Data API may omit both scores. A positive Swing can appear in a loss. Read the [Rating FAQ](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing explanation](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) for context.
 
-```sh
-npm ci
-npm run dev
-```
+Open a single-map 5v5 match and select **Add Rating & Swing**. On the desktop FACEIT scoreboard choose **All**, group by team and copy both tables. Paste into the field. The app checks all ten names, kills, deaths and any existing scores. Only the two values per player are retained in memory. Clear them in the match, leave the profile or reload the tab to discard them.
 
-Open the loopback address printed by Vite. Use `npm run check` for unit tests and a production build. Run the commands below for browser checks. Live cases are opt-in via `FAANG_TEST_PROFILE` and an optional `FAANG_TEST_DEMO` path to an original FACEIT download from the first page of history. For the comparison test set `FAANG_TEST_DEMO` to the loss and `FAANG_TEST_WIN` to the win on the same map.
-
-```sh
-npx playwright install
-npm run test:e2e
-```
+The optional local owner snapshot expires for display after 24 hours. The profile scores require the same 30 match IDs. Filtering the history leaves the profile sample unchanged.
 
 ## File handling and limits
 
