@@ -212,6 +212,7 @@ export async function parse(
           armor: p.armor,
           helmet: p.hasHelmet,
           kit: p.hasDefuser,
+          zeus: inv?.items.some((item) => item.name === "taser"),
           c4: inv?.items.some((item) => item.name === "c4"),
           utility: grenades(inv?.items ?? []),
           hp: p.health,

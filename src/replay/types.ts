@@ -30,6 +30,7 @@ export type Position = Point & {
   kit?: boolean;
   helmet?: boolean;
   c4?: boolean;
+  zeus?: boolean;
   utility?: string;
 };
 export type Frame = { t: number; players: (Position | null)[] };

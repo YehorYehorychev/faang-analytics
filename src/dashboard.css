@@ -1230,6 +1230,14 @@ th:nth-child(2) {
   background: #b91c26;
   color: white;
 }
+.bringFile.shimmer::after {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    #ffffff19 50%,
+    transparent 80%
+  );
+}
 .bringFile:hover {
   background: #d41d2b;
 }

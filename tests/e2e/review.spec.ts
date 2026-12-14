@@ -24,6 +24,9 @@ test("three languages, responsive layout, keyboard and validation", async ({
   for (const l of ["en", "ru", "uk"]) {
     await page.locator("nav select").selectOption(l);
     await expect(page.locator("html")).toHaveAttribute("lang", l);
+    await expect(page.locator(".language")).toContainText(
+      l === "uk" ? "UA" : l.toUpperCase(),
+    );
     for (const w of widths) await fit(page, w);
     await page.locator(".card").last().click();
     await expect(page.locator("dialog")).toBeVisible();

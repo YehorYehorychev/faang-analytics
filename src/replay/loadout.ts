@@ -3,40 +3,40 @@ export const effects = {
   SM: {
     color: "#93deff",
     key: "smokeLabel",
-    shape: "M9 2h6l4 3v5h-2V6l-2-1v2H9zM6 8h11v3H6zm0 5h11v7l-1 2H7l-1-2z",
-    stripe: "M6 11h11v2H6z",
+    shape: "M8 1h8l4 4v6h-2V6l-3-2v2H9V4H7z M6 7h11l1 2v12l-2 2H7l-2-2V9z",
+    stripe: "M5 10h13v4H5z M6 19h11v2H6z",
   },
   FB: {
     color: "#ffe985",
     key: "flashLabel",
     shape:
-      "M9 2h6l4 3v5h-2V6l-2-1v2H9zM6 7h11v3H6zm2 3h7v9H8zm-2 9h11v3H6zM10 11h3v2h-3zm0 4h3v2h-3z",
-    stripe: "M6 19h11v3H6z",
+      "M9 1h6l4 3v6h-2V5l-2-1v2H9z M5 7h12v3h-2v9h2v4H5v-4h2v-9H5z M10 11h2v3h-2z M10 15h2v3h-2z",
+    stripe: "M5 7h12v3H5z M5 19h12v3H5z",
   },
   HE: {
     color: "#ff7885",
     key: "heLabel",
-    shape: "M9 3h7l4 4v4l-5-5v2H9zM4 12q1-4 8-4t8 4zm0 2h16a8 8 0 0 1-16 0",
-    stripe: "M4 12h16v2H4z",
+    shape: "M8 2h7l6 6v4l-7-6v2c5 1 7 4 7 8a9 8 0 1 1-18 0c0-4 2-7 7-8V6H7z",
+    stripe: "M4 11h16l1 4H3z",
   },
   MO: {
     color: "#ff9d51",
     key: "mollyLabel",
-    shape: "M10 2h5v3h-1v4l3 3v9l-1 1H7l-1-1v-9l4-3zm5 1 5-2-1 3 2 3z",
-    stripe: "M6 14h11v4H6z",
+    shape:
+      "M8 1h6v3h-1v5l4 4v9l-2 1H6l-1-1v-9l4-4V4H8z M14 3q5-5 7 0l2 3-5-1-2 2z",
+    stripe: "M5 14h12v5H5z",
   },
   IN: {
     color: "#ff9d51",
     key: "incLabel",
-    shape: "M8 2h7l4 4v4l-4-5v2H8zM6 8h11l1 3v9l-2 2H7l-2-2v-9z",
-    stripe: "M5 11h13v8H5z",
+    shape: "M8 2h7l5 4v6h-2V7l-4-2v2H8z M7 8h10l2 3v10l-2 2H7l-2-2V11z",
+    stripe: "M5 11h14v8H5z M10 12h4v5h-4z",
   },
   DC: {
     color: "#d8abff",
     key: "decoyLabel",
-    shape:
-      "M9 2h6l4 3v5h-2V6l-2-1v2H9zM6 7h11v3H6zm2 4h7v3H8zm0 4h7v3H8zm-2 4h11v3H6z",
-    stripe: "M6 7h11v3H6zm0 12h11v3H6z",
+    shape: "M9 2h7l4 4v4h-2V7l-4-3v2H9z M5 7h12v3h-2v9h2v3H5v-3h2v-9H5z",
+    stripe: "M6 11h10v3H6z M6 15h10v3H6z",
   },
 } as const;
 export type Utility = keyof typeof effects;
@@ -77,17 +77,9 @@ export function carried(items: readonly { name: string }[]) {
     items.find((i) => sidearms.has(i.name))?.name
   );
 }
-export function iconType(item: string) {
-  if (sidearms.has(item)) return "pistol";
-  if (item === "ak47") return "ak";
-  if (item === "m4a1" || item === "m4a1_silencer") return "m4";
-  if (/^(awp|ssg08|g3sg1|scar20)$/.test(item)) return "scope";
-  if (/^(mp[579]|mac10|ump45|p90|bizon)/.test(item)) return "compact";
-  if (primaries.has(item)) return "primary";
-  if (item.includes("knife") || item.includes("bayonet")) return "knife";
-  return null;
-}
-export const itemName = (name: string) => {
+export const itemName = (raw: string) => {
+  const name = raw.toLowerCase().replace(/^weapon_/, "");
+  if (name.startsWith("knife") || name === "bayonet") return "Knife";
   const labels: Record<string, string> = {
     ak47: "AK-47",
     m4a1: "M4A4",
@@ -101,7 +93,20 @@ export const itemName = (name: string) => {
     fiveseven: "Five-SeveN",
     hegrenade: "HE",
     inferno: "Fire",
-    knife_t: "Knife",
+    deagle: "Deagle",
+    elite: "Dualies",
+    cz75a: "CZ75",
+    tec9: "Tec-9",
+    revolver: "R8",
+    taser: "Zeus",
+    mp5sd: "MP5-SD",
+    mac10: "MAC-10",
+    ump45: "UMP-45",
+    xm1014: "XM1014",
+    bizon: "Bizon",
+    mag7: "MAG-7",
+    sawedoff: "Sawed-Off",
+    scar20: "SCAR-20",
   };
   return Object.hasOwn(labels, name)
     ? labels[name]

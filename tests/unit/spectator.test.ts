@@ -1,8 +1,11 @@
 import { expect, test } from "vitest";
+import { placeNumbers, type BadgeOffsets } from "../../src/replay/badges";
 import { trackLabel, conflict, type Box } from "../../src/replay/radar";
+import { silhouettes, iconType } from "../../src/replay/gear";
 import { aliveChange } from "../../src/replay/motion";
 import { heat, defaults, routes, openingLoss } from "../../src/replay/heat";
 import {
+  effects,
   carried,
   itemName,
   utilitySlots,
@@ -266,4 +269,63 @@ test("alive counts use all losses between frames and group equal timestamps", ()
   expect(aliveChange(rd, 14)).toBeUndefined();
   expect(aliveChange(roundWith(death(15, -1, -1)), 15)).toBeUndefined();
   expect(aliveChange(roundWith(death(16, 3, 6)), 16)).toBeUndefined();
+});
+
+test("a stale plate returns to its moving player without a long leader", () => {
+  let last: Box = {
+    x: 300,
+    y: 340,
+    w: 86,
+    h: 22,
+    time: 0,
+    anchor: { x: 300, y: 500 },
+    opacity: 1,
+  };
+  for (let tick = 1; tick <= 90; tick++) {
+    const p = { x: 300 + tick, y: 500, w: 24, h: 24 };
+    last = trackLabel(p, 86, 22, [p], 29, last, tick / 60);
+    if (last.opacity)
+      expect(
+        Math.hypot(
+          Math.max(0, Math.abs(last.x - p.x) - 43),
+          Math.max(0, Math.abs(last.y - p.y) - 11),
+        ),
+      ).toBeLessThanOrEqual(2.8 * 22);
+  }
+  expect(last).toMatchObject({ x: 390, y: 471, opacity: 1 });
+});
+
+test("spectator glyphs are distinct and unknown items never borrow an icon", () => {
+  expect(new Set(Object.values(silhouettes).map(([, d]) => d)).size).toBe(40);
+  expect(new Set(Object.values(effects).map((e) => e.shape)).size).toBe(6);
+  for (const id of Object.keys(silhouettes))
+    expect(iconType("weapon_" + id)).toBe(id);
+  expect(iconType("weapon_knife_t")).toBe("knife");
+  expect(iconType("weapon_unknown")).toBeNull();
+});
+
+test("overlapping numbers separate without moving the replay samples or drifting on pause", () => {
+  const players = Array.from({ length: 5 }, (_, i) => ({
+    point: { x: 400, y: 410 },
+    i,
+  }));
+  const memory: BadgeOffsets = new Map();
+  const shown = placeNumbers(players, 1, 0, 1, memory);
+  expect(shown[0]).toEqual(players[0].point);
+  for (const [i, p] of shown.entries()) {
+    expect(players[i].point).toEqual({ x: 400, y: 410 });
+    expect(Math.hypot(p.x - 400, p.y - 410)).toBeLessThanOrEqual(31.001);
+    for (const q of shown.slice(0, i))
+      expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThan(17);
+  }
+  expect(placeNumbers(players, 1, 0, 1, memory)).toEqual(shown);
+  const separated = players.map(({ i }) => ({
+    i,
+    point: { x: 400 + i * 80, y: 410 },
+  }));
+  for (let j = 1; j <= 45; j++)
+    placeNumbers(separated, 1, 0, 1 + j / 60, memory);
+  expect(placeNumbers(separated, 1, 0, 1.8, memory)).toEqual(
+    separated.map((m) => m.point),
+  );
 });

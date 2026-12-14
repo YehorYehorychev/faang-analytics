@@ -1,6 +1,7 @@
 import type { Replay, Point, Round, Marker } from "./types";
 import { W, H, visible, type Level, type Project } from "./map";
 import { interpolate } from "./motion";
+import { placeNumbers, type BadgeOffsets } from "./badges";
 import { effects, utilityOf } from "./loadout";
 type Timer = { p: Point; label: string; color: string };
 export { interpolate } from "./motion";
@@ -87,8 +88,8 @@ export function arrange(
   if (best) used.push(best);
   return best;
 }
-// Carry a tag with its owner. Push it only as far as the nearest free edge.
-// Never jump across a teammate just because the default slot became occupied.
+// Keep the visible edge of the name close to its marker, even if the text
+// is wide. A slot on the side can be closer than the next row above.
 export function trackLabel(
   p: Point,
   w: number,
@@ -97,96 +98,136 @@ export function trackLabel(
   up: number,
   last: Box | undefined,
   t: number,
-): Box | undefined {
+): Box {
   const dt = t - (last?.time ?? -1);
   const anchor = { x: p.x, y: p.y };
-  if (
-    !last?.anchor ||
-    dt < 0 ||
-    dt > 0.28 ||
-    Math.hypot(p.x - last.anchor.x, p.y - last.anchor.y) > 90
-  ) {
-    const box = arrange(p, w, h, used, up);
-    return box && { ...box, anchor, time: t, opacity: 1 };
-  }
-  const start = {
-    x: last.x + p.x - last.anchor.x,
-    y: last.y + p.y - last.anchor.y,
+  const at = (x: number, y: number): Box => ({
+    x: cap(x, w / 2 + 3, W - w / 2 - 3),
+    y: cap(y, h / 2 + 3, H - h / 2 - 3),
     w,
     h,
+  });
+  const gap = (b: Box) =>
+    Math.hypot(
+      Math.max(0, Math.abs(b.x - p.x) - w / 2),
+      Math.max(0, Math.abs(b.y - p.y) - h / 2),
+    );
+  const maxGap = 2.8 * h;
+  const free = (b: Box) => !used.some((a) => conflict(a, b));
+  const ideal = at(p.x, p.y - up);
+  const moving =
+    last?.anchor &&
+    w === last.w &&
+    h === last.h &&
+    dt >= 0 &&
+    dt <= 0.28 &&
+    Math.hypot(p.x - last.anchor.x, p.y - last.anchor.y) <= 90;
+  const start =
+    moving && last?.anchor
+      ? at(p.x + (last.x - last.anchor.x), p.y + (last.y - last.anchor.y))
+      : undefined;
+  const visible = (b: Box, opacity: number) => {
+    if (opacity > 0) used.push(b);
+    return { ...b, anchor, time: t, opacity };
   };
-  const clamp = (a: Box) => ({
-    ...a,
-    x: cap(a.x, w / 2 + 3, W - w / 2 - 3),
-    y: cap(a.y, h / 2 + 3, H - h / 2 - 3),
-  });
-  const ease = 1 - Math.exp(-4 * dt);
-  const ideal = { x: p.x, y: p.y - up };
-  const near = clamp({
-    ...start,
-    x: start.x + (ideal.x - start.x) * ease,
-    y: start.y + (ideal.y - start.y) * ease,
-  });
-  const open = (q: Box) => !used.some((b) => conflict(b, q));
-  // Start moving before a name actually collides. Leave the final few
-  // pixels as a buffer while easing toward a free slot.
-  const tight = (b: Box, q: Box) =>
-    Math.abs(b.x - q.x) < (b.w + q.w) / 2 + 7 &&
-    Math.abs(b.y - q.y) < (b.h + q.h) / 2 + 7;
-  const spacious = (q: Box) => !used.some((b) => tight(b, q));
-  let goal: Box | undefined;
-  if (spacious(near)) goal = near;
-  else {
-    const options = [clamp(start)];
-    for (const b of used) {
-      if (!tight(b, near) && !tight(b, start)) continue;
-      for (const d of [-1, 1]) {
-        options.push(
-          clamp({ ...near, x: b.x + d * ((b.w + w) / 2 + 7.5) }),
-          clamp({ ...near, y: b.y + d * ((b.h + h) / 2 + 7.5) }),
-        );
+  if ((!start || (start.x === ideal.x && start.y === ideal.y)) && free(ideal))
+    return visible(
+      ideal,
+      start ? Math.min(1, (last?.opacity ?? 1) + dt * 10) : 1,
+    );
+
+  // Always score from the player. History breaks close ties but cannot
+  // permanently pin a plate in a distant row after the crowd disperses.
+  let best: Box | undefined,
+    score = Infinity;
+  const consider = (x: number, y: number) => {
+    const b = at(x, y);
+    const edge = gap(b);
+    if (edge > maxGap) return;
+    const cost =
+      edge +
+      0.37 * Math.hypot(b.x - p.x, b.y - p.y) +
+      (b.y > p.y ? 0.3 * h : 0) +
+      (start ? 1.5 * Math.hypot(b.x - start.x, b.y - start.y) : 0);
+    if (cost < score && free(b)) {
+      best = b;
+      score = cost;
+    }
+  };
+  consider(ideal.x, ideal.y);
+  consider(p.x, p.y + up);
+
+  for (const s of [-1, 1]) {
+    const side = p.x + s * (w / 2 + up - h / 2);
+    consider(side, p.y);
+    for (const k of [-1, 1]) {
+      consider(p.x + s * w * 0.46, p.y + k * up);
+      consider(side, p.y + k * (h + 4));
+    }
+  }
+  for (const b of used) {
+    if (
+      Math.abs(b.x - p.x) > b.w / 2 + w + maxGap ||
+      Math.abs(b.y - p.y) > b.h / 2 + h + maxGap
+    )
+      continue;
+    for (const s of [-1, 1]) {
+      const x = b.x + s * ((w + b.w) / 2 + 4);
+      const y = b.y + s * ((h + b.h) / 2 + 4);
+      consider(p.x, y);
+      consider(x, p.y);
+      consider(x, p.y - up);
+      consider(x, p.y + up);
+      if (start) {
+        consider(start.x, y);
+        consider(x, start.y);
       }
     }
-    const cost = (a: Box) =>
-      Math.hypot(a.x - start.x, a.y - start.y) +
-      0.15 * Math.hypot(a.x - ideal.x, a.y - ideal.y);
-    goal =
-      options.filter(spacious).sort((a, b) => cost(a) - cost(b))[0] ??
-      options.filter(open).sort((a, b) => cost(a) - cost(b))[0] ??
-      arrange(p, w, h, [...used], up, start);
   }
-  if (!goal) return;
-  const dist = Math.hypot(goal.x - start.x, goal.y - start.y);
-  const ratio = dist ? Math.min(1, (Math.min(dt, 0.045) * h * 12) / dist) : 1;
-  let next = clamp({
-    ...start,
-    x: start.x + (goal.x - start.x) * ratio,
-    y: start.y + (goal.y - start.y) * ratio,
-  });
-  // If a straight path to the slot crosses another name, slide along the
-  // available edge first. Never displace player coordinates to make room.
-  if (!open(next) && dist > 0) {
-    const step = ratio * dist;
-    let best = Infinity;
+  if (start) {
+    const rest =
+      Math.abs(start.y - p.y) >= h || Math.abs(start.x - p.x) < w / 2
+        ? start.y <= p.y
+          ? ideal
+          : at(p.x, p.y + up)
+        : at(p.x + Math.sign(start.x - p.x) * (w / 2 + up - h / 2), p.y);
+    if (free(rest)) best = rest;
+  }
+  if (!best) return visible(start ?? ideal, 0);
+  if (!start) return visible(best, 1);
+  const distance = Math.hypot(best.x - start.x, best.y - start.y);
+  const step = Math.min(dt, 0.045) * h * 12;
+  const k = distance ? Math.min(1, step / distance) : 1;
+  let next = at(
+    start.x + (best.x - start.x) * k,
+    start.y + (best.y - start.y) * k,
+  );
+  if ((!free(next) || gap(next) > maxGap) && distance > 0) {
+    let closest = Infinity;
     for (let i = 0; i < 16; i++) {
       const angle = (i * tau) / 16;
-      const candidate = clamp({
-        ...start,
-        x: start.x + step * Math.cos(angle),
-        y: start.y + step * Math.sin(angle),
-      });
-      if (!open(candidate)) continue;
-      const cost = Math.hypot(candidate.x - goal.x, candidate.y - goal.y);
-      if (cost < best) {
-        next = candidate;
-        best = cost;
+      const b = at(
+        start.x + step * Math.cos(angle),
+        start.y + step * Math.sin(angle),
+      );
+      const d = Math.hypot(b.x - best.x, b.y - best.y);
+      if (d < closest && d < distance - 0.01 && gap(b) <= maxGap && free(b)) {
+        closest = d;
+        next = b;
       }
     }
   }
-  const free = open(next);
-  const opacity = free ? Math.min(1, (last.opacity ?? 1) + dt * 9) : 0;
-  if (free) used.push(next);
-  return { ...next, anchor, opacity, time: t };
+  if (
+    (!free(next) || gap(next) > maxGap) &&
+    free(start) &&
+    gap(start) <= maxGap
+  )
+    next = start;
+  const alpha =
+    free(next) && gap(next) <= maxGap
+      ? Math.min(1, (last?.opacity ?? 1) + dt * 10)
+      : 0;
+  return visible(next, alpha);
 }
 function box(c: Pen, b: Box, fill: string) {
   c.fillStyle = fill;
@@ -449,10 +490,12 @@ export function draw(
   level: Level = "all",
   target?: Point,
   selfLabel = "You",
+  showNames = true,
+  offsets: BadgeOffsets = new Map(),
 ) {
   const css =
     Math.min(c.canvas.clientWidth, (c.canvas.clientHeight * W) / H) || 850;
-  const scale = cap(850 / css, 1, zoom > 1 ? 3.65 : 2.65) / zoom;
+  const scale = cap(850 / css, 1, zoom > 1 ? 4.3 : 3.4) / zoom;
   c.save();
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0);
   const players = interpolate(round.frames, t);
@@ -525,7 +568,6 @@ export function draw(
     if (pt.x < 0 || pt.x > W || pt.y < 0 || pt.y > H) continue;
     const d = 2 * r + (i === game.me ? 10 : 4) * size;
     const spot = { ...pt, w: d, h: d };
-    used.push(spot);
     const hue = ink[Number(i >= 5)];
     markers.push({ i, p: spot, point: pt, hue });
 
@@ -547,35 +589,56 @@ export function draw(
   }
   c.textAlign = "center";
   c.textBaseline = "middle";
+  const positions = placeNumbers(markers, size, game.me, t, offsets);
+  markers.forEach(({ p, point, hue }, j) => {
+    const badge = positions[j];
+    p.x = badge.x;
+    p.y = badge.y;
+    used.push(p);
+    if (Math.hypot(p.x - point.x, p.y - point.y) > r) {
+      line(c, point, p, 3.8 * size, "#08111b");
+      line(c, point, p, 1.8 * size, hue);
+      dot(c, point, 3.4 * size, "#08111b");
+      dot(c, point, 2.2 * size, hue);
+      used.push({ ...point, w: 6 * size, h: 6 * size });
+    }
+  });
   // Resolve the complete layout first. Draw all leaders under the markers
   // and plates so that a late label cannot cross another player's text.
   const textFor = (i: number) =>
     i === game.me ? selfLabel + " · " + game.names[i] : game.names[i];
   const labels: { i: number; tag: Box; hue: string }[] = [];
   const badges: (Timer & { b: Box })[] = [];
-  for (const { i, p, hue } of markers) {
-    const label = textFor(i),
-      height = 21 * size;
-    c.font = "bold " + 15 * size + "px Arial";
-    const width = Math.min(165 * size, c.measureText(label).width + 14 * size);
-    const tag = trackLabel(
-      p,
-      width,
-      height,
-      used,
-      r + height * 0.5 + 9,
-      previous.get(i),
-      t,
-    );
-    if (!tag) continue;
-    previous.set(i, tag);
-    if (!tag.opacity) continue;
-    labels.push({ i, tag, hue });
-    c.save();
-    c.globalAlpha = tag.opacity * 0.7;
-    line(c, p, tag, 1.35, hue);
-    c.restore();
-  }
+  if (showNames)
+    for (const { i, p, hue } of markers) {
+      const label = textFor(i),
+        height = 21 * size;
+      c.font = "bold " + 15 * size + "px Arial";
+      const width = Math.min(
+        165 * size,
+        c.measureText(label).width + 14 * size,
+      );
+      const tag = trackLabel(
+        p,
+        width,
+        height,
+        used,
+        r + height * 0.5 + 9,
+        previous.get(i),
+        t,
+      );
+      previous.set(i, tag);
+      if (!tag.opacity) continue;
+      labels.push({ i, tag, hue });
+      c.save();
+      c.globalAlpha = tag.opacity * 0.7;
+      const edge = {
+        x: cap(p.x, tag.x - width / 2 + 4, tag.x + width / 2 - 4),
+        y: cap(p.y, tag.y - height / 2 + 3, tag.y + height / 2 - 3),
+      };
+      line(c, p, edge, 1.35, hue);
+      c.restore();
+    }
   for (const timer of timers) {
     const p = screen(timer.p);
     if (p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
@@ -591,10 +654,13 @@ export function draw(
         m.i === i ? best : Math.min(best, Math.hypot(p.x - m.p.x, p.y - m.p.y)),
       Infinity,
     );
-    const radius = Math.max(r * 0.7, Math.min(r, nearest / 2 - 1));
+    const radius = Math.max(r * 0.78, Math.min(r, nearest / 2 - size));
     if (i === game.me) {
       dot(c, p, radius + 6 * size, "#08111b");
       dot(c, p, radius + 4.6 * size, "white");
+    }
+    if (i !== game.me && (follow === i || rival === i)) {
+      token(c, p, radius + 4 * size, "#fff", i >= 5);
     }
     token(c, p, radius + 1.9 * size, "#08111b", i >= 5);
     token(c, p, radius, blinded.has(i) ? "#fffde0" : hue, i >= 5);

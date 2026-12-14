@@ -5,7 +5,8 @@ import type { Economy, Buy } from "./types";
 
 const money = (n: number | null | undefined) =>
   n != null && Number.isFinite(n) ? "$" + n.toLocaleString("en-US") : "—";
-import { itemName } from "./loadout";
+import { itemName, effects, utilitySlots } from "./loadout";
+import { GearIcon, Token, UtilityLegend } from "./Hud";
 export function EconomySheet({
   names,
   me,
@@ -93,18 +94,40 @@ export function EconomySheet({
                     <span>{money(p?.cash)}</span>
                     <span>{money(p?.equipment)}</span>
                     {p && (
-                      <small>
-                        {[
-                          p.items.map(itemName).join(" · "),
-                          t("armorValue") +
-                            " " +
-                            p.armor +
-                            (p.helmet ? " H" : ""),
-                          p.kit ? "KIT" : "",
-                          p.utility,
-                        ]
-                          .filter(Boolean)
-                          .join("  ·  ")}
+                      <small className="ecoGear">
+                        {p.items.map((item, k) => (
+                          <span key={k}>
+                            <GearIcon id={item} />
+                            {itemName(item)}
+                          </span>
+                        ))}
+                        <span>
+                          <GearIcon id="vest" />
+                          {t("armorValue")} {p.armor}
+                        </span>
+                        {p.helmet && (
+                          <span>
+                            <GearIcon id="helmet" />
+                            {t("helmetLabel")}
+                          </span>
+                        )}
+                        {p.kit && (
+                          <span>
+                            <GearIcon id="kit" title={t("kitLabel")} />
+                            {t("kitLabel")}
+                          </span>
+                        )}
+                        <span>
+                          {utilitySlots(p.utility).map((id, k) => (
+                            <span
+                              key={k}
+                              role="img"
+                              aria-label={t(effects[id].key)}
+                            >
+                              <Token id={id} />
+                            </span>
+                          ))}
+                        </span>
                       </small>
                     )}
                   </div>
@@ -119,7 +142,7 @@ export function EconomySheet({
             );
           })}
         </div>
-        <p>{t("utilKey")}</p>
+        <UtilityLegend />
       </div>
     </dialog>
   );

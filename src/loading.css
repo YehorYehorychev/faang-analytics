@@ -44,7 +44,7 @@ body {
   background: linear-gradient(
     105deg,
     transparent 25%,
-    #ffffff0c 48%,
+    #ffffff16 48%,
     transparent 70%
   );
   animation: shimmer 1.55s ease-in-out infinite;

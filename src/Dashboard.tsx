@@ -578,7 +578,7 @@ function PairInput({
           read={(file) => demo.read(file, review)}
         />
       ) : (
-        <button className="bringFile" onClick={demo.cancel}>
+        <button className="bringFile shimmer" onClick={demo.cancel}>
           <LoaderCircle size={15} className="spin" />
           {demo.progress}% · {t("cancel")}
         </button>

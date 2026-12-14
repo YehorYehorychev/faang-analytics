@@ -20,6 +20,8 @@ import {
   Maximize,
   Minimize,
   CircleHelp,
+  Eye,
+  EyeOff,
   ZoomIn,
   ZoomOut,
   Scan,
@@ -53,6 +55,7 @@ import { draw, interpolate, type Box } from "./radar";
 import "./viewer.css";
 import { aliveChange } from "./motion";
 import { EconomySheet } from "./Economy";
+import type { BadgeOffsets } from "./badges";
 import { Kill, PlayerCard, UtilityLegend } from "./Hud";
 
 const time = (s: number) =>
@@ -791,6 +794,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     [rival, pair] = useState(initial?.opponent ?? -1),
     [zoom, setZoom] = useState(1);
   const ref = useRef<HTMLCanvasElement>(null);
+  const offsets = useRef<BadgeOffsets>(new Map());
   const current = useRef(position);
   const camera = useRef({ x: W / 2, y: H / 2 });
   const drag = useRef<{ x: number; y: number; id: number } | null>(null);
@@ -799,6 +803,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     drag.current = null;
     camera.current = point;
     tags.current.clear();
+    offsets.current.clear();
     setZoom(zoom > 1 ? 1 : 2);
   }
   function moveCamera(x: number, y: number) {
@@ -832,10 +837,29 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     return () => observer.disconnect();
   }, [index, hidden]);
   const tags = useRef(new Map<number, Box>());
+  const [showNames, setShowNames] = useState(() => {
+    try {
+      return localStorage.getItem("faang-show-names") !== "off";
+    } catch {
+      return true;
+    }
+  });
+  const toggleNames = useCallback(() => {
+    tags.current.clear();
+    setShowNames((value) => !value);
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem("faang-show-names", showNames ? "on" : "off");
+    } catch {
+      /* Private browsing may disable storage. */
+    }
+  }, [showNames]);
   const rd = game.rounds[index];
   const field = useField(game, undefined, sharedFloor);
   const seek = useCallback((n: number) => {
     tags.current.clear();
+    offsets.current.clear();
     current.current = n;
     setPosition(n);
   }, []);
@@ -844,7 +868,6 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
       seek(0);
       select(n);
       play(false);
-      tags.current.clear();
     },
     [seek],
   );
@@ -886,6 +909,8 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
         field.level,
         camera.current,
         selfLabel,
+        showNames,
+        offsets.current,
       );
     repaint.current = paint;
     const render = (now: number) => {
@@ -917,6 +942,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
       lastWidth = c.canvas.clientWidth;
       lastHeight = c.canvas.clientHeight;
       tags.current.clear();
+      offsets.current.clear();
       paint();
     });
     watcher.observe(ref.current!);
@@ -937,6 +963,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     rival,
     playing ? 0 : position,
     selfLabel,
+    showNames,
     zoom,
     hidden,
   ]);
@@ -947,9 +974,17 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
         e.altKey ||
         e.metaKey ||
         e.ctrlKey ||
-        (e.target as HTMLElement)?.matches("input,select,textarea")
+        (e.target as HTMLElement)?.matches(
+          "input:not([type=range]),select,textarea,[contenteditable]",
+        )
       )
         return;
+      if (e.code === "KeyN" && !e.shiftKey && !e.repeat) {
+        e.preventDefault();
+        toggleNames();
+        return;
+      }
+      if ((e.target as HTMLElement)?.matches("input[type=range]")) return;
       if (e.code === "Space" && !(e.target as HTMLElement)?.closest("button")) {
         e.preventDefault();
         toggle();
@@ -982,7 +1017,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [rd, hidden, toggle, seek, economy]);
+  }, [rd, hidden, toggle, seek, economy, toggleNames]);
   const players = interpolate(rd.frames, position);
   const tracked = players[focus];
   const actualFloor: Level =
@@ -1004,6 +1039,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     pair(-1);
     setZoom(1);
     tags.current.clear();
+    offsets.current.clear();
   };
   const plays = useMemo(
     () =>
@@ -1243,6 +1279,22 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
           >
             {field.caption}
           </div>
+          <button
+            type="button"
+            className="namesToggle"
+            aria-pressed={showNames}
+            aria-keyshortcuts="N"
+            aria-label={t("showNameTags")}
+            title={t("showNameTags") + " (N)"}
+            onClick={toggleNames}
+          >
+            {showNames ? (
+              <Eye size={16} aria-hidden="true" />
+            ) : (
+              <EyeOff size={16} aria-hidden="true" />
+            )}
+            {t("nameTags")}
+          </button>
           <button
             className="icon magnify"
             title={t("zoom")}

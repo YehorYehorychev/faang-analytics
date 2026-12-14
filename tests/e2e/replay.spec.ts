@@ -106,6 +106,18 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
     await expect(notes).toHaveAttribute("data-background", base);
   }
   const canvas = page.locator(".film canvas");
+  const names = page.locator(".namesToggle");
+  await expect(names).toHaveAttribute("aria-pressed", "true");
+  const nameSnapshot = () =>
+    canvas.evaluate((el) => (el as HTMLCanvasElement).toDataURL());
+  const named = await nameSnapshot();
+  await names.click();
+  await expect(names).toHaveAttribute("aria-pressed", "false");
+  await expect.poll(async () => (await nameSnapshot()) !== named).toBe(true);
+  await expect(page.locator(".people button")).toHaveCount(10);
+  await page.keyboard.press("n");
+  await expect(names).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(async () => (await nameSnapshot()) === named).toBe(true);
   expect(await canvas.getAttribute("title")).toBeNull();
   await canvas.dblclick();
   await expect(page.locator(".magnify")).toHaveAttribute(
@@ -248,11 +260,18 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   await page.locator(".economyBtn").click();
   await expect(page.locator(".ecoTeams .ecoLine b")).toHaveCount(10);
   await expect(page.locator(".ecoTeams .selfTag")).toHaveText("You");
+  await expect(page.locator(".economySheet .utilityLegend svg")).toHaveCount(6);
   if (browserName === "chromium") await accessibility(page);
   await page.keyboard.press("Escape");
   await expect(page.locator(".economySheet")).toHaveCount(0);
+  await page.locator(".timeline input").press("n");
   await page.locator(".roundMenu button").last().click();
   await expect(page.locator(".roundMenu select")).toHaveValue("1");
+  await expect(names).toHaveAttribute("aria-pressed", "false");
+  expect(
+    await page.evaluate(() => localStorage.getItem("faang-show-names")),
+  ).toBe("off");
+  await names.click();
   await page.locator(".people button").last().click();
   await expect(page.locator(".people button").last()).toHaveAttribute(
     "aria-pressed",
@@ -363,6 +382,10 @@ test("a win and a loss open together, with a jump to the marked round", async ({
     "Requires opposite results for the selected player on the same map.",
   );
   test.setTimeout(240000);
+  // Exercise the hosted toolbar even on a developer machine with private PNGs.
+  await page.route("**/__radars/*", (route) =>
+    route.fulfill({ status: 204, body: "" }),
+  );
   await page.goto("/");
   await page.locator("input").fill(name!);
   const res = page.waitForResponse((r) => r.url().endsWith("/api/faceit"));
@@ -438,14 +461,39 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   await expect(page.locator(".people button[aria-pressed=true]")).toHaveCount(
     1,
   );
+  await expect(page.locator(".mapActions .radarSource")).toBeVisible();
   for (const width of [
-    320, 375, 640, 681, 730, 768, 820, 901, 1024, 1280, 1440, 1920,
+    320, 375, 568, 640, 681, 730, 768, 812, 820, 901, 1024, 1280, 1440, 1920,
   ]) {
-    await page.setViewportSize({ width, height: width > 900 ? 720 : 820 });
+    const height =
+      width === 568 ? 320 : width === 812 ? 375 : width > 900 ? 720 : 820;
+    await page.setViewportSize({ width, height });
+    const obstructed = await page
+      .locator(".mapActions :is(button,select,a)")
+      .evaluateAll((controls) =>
+        controls
+          .filter((el) => {
+            const b = el.getBoundingClientRect();
+            if (!b.width) return false;
+            const y = b.top + b.height / 2;
+            const hit = document.elementFromPoint(b.left + b.width / 2, y);
+            const deck = document
+              .querySelector(".deck")!
+              .getBoundingClientRect();
+            return (
+              !el.contains(hit) ||
+              b.bottom > deck.top + 1 ||
+              b.left < 0 ||
+              b.right > innerWidth + 1
+            );
+          })
+          .map((el) => el.className),
+      );
+    expect(obstructed, "covered controls at " + width).toEqual([]);
     const collisions = await page.locator("dialog").evaluate((d) => {
       const items = Array.from(
         d.querySelectorAll(
-          ".panel>header h2,.panel>header button,.viewHeader button,.roundMenu button,.roundMenu select,.roundMenu strong",
+          ".panel>header h2,.panel>header button,.viewHeader button,.roundMenu button,.roundMenu select,.roundMenu strong,.mapActions button,.mapActions a,.mapActions select,.transport button,.timeline input,.transport select,.economyBtn",
         ),
       )
         .map((el) => el.getBoundingClientRect())

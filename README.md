@@ -5,7 +5,7 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
-  <img alt="v0.1.1" src="https://img.shields.io/badge/prototype-v0.1.1-e42b30?style=flat-square&amp;labelColor=181b22">
+  <img alt="v0.1.2" src="https://img.shields.io/badge/prototype-v0.1.2-e42b30?style=flat-square&amp;labelColor=181b22">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
@@ -21,7 +21,7 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **v0.1.1** · Open a match, choose a demo and review it in your browser. The invitation pilot and the local app both support manual import. Automatic downloads are on hold.
+> **v0.1.2** · Open a match, choose a demo and review it in your browser. The invitation pilot and the local app both support manual import. Automatic downloads are on hold.
 
 | Question | Where to look |
 | --- | --- |
@@ -68,6 +68,8 @@ Heatmaps share a blue-to-red scale for player-seconds or events per eligible rou
 Positions are sampled up to 16 times per second with interpolation. Streaks show direction. Damage and blindness are separate recorded events. Effect boundaries are illustrative. The [community minimaps by setpos.gg](https://github.com/setposgg/cs2-minimaps) use [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and simplify cover. See [credits](public/maps/NOTICE.txt).
 
 **Terrain** uses a fixed [Awpy survey](docs/TERRAIN.md) for 13 maps. Lighter bands indicate higher ground. Hatching indicates vertical overlap. Switch floors on Nuke, Train and Vertigo. Letters use recorded site centers when available. Shading covers the whole named area. Click an overlap again to cycle through zones. Double-click to zoom. Drag the enlarged map when no player is selected. Smoke uses one estimated density sample when available.
+
+**Crowded rounds** · Press `N` or toggle **Names** to switch to numbered player markers. Numbers 1–10 match the team lists. Your browser remembers this choice. The inventory shows a separate icon for each supported item and keeps the text label for unknown equipment.
 
 **Radar** loads matching square PNGs from `local/radars/` in the development server. Keep the original filenames such as `de_mirage.png`, `de_nuke.png` and `de_nuke_lower.png`. The local directory stays out of Git and production builds. Replay and heatmaps use the same projection and selected floor. **Terrain** remains optional. If a PNG is missing, the viewer uses a diagram or terrain and links to the reference.
 

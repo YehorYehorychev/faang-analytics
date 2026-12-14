@@ -349,6 +349,7 @@ dialog.wide:has(.viewer) {
   cursor: zoom-out;
 }
 .mapActions {
+  container: replay-actions / inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -358,9 +359,39 @@ dialog.wide:has(.viewer) {
 .mapActions .icon {
   flex: none;
 }
+.namesToggle {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+  min-height: 36px;
+  padding: 0 10px;
+  color: #becde1;
+  font-size: 12px;
+  font-weight: 620;
+  background: #101722;
+  border: 1px solid #748aa4;
+  border-radius: 8px;
+}
+.namesToggle[aria-pressed="true"] {
+  background: #243244;
+  border-color: #9bc4e8;
+  color: #f5f9ff;
+}
+.namesToggle:hover,
+.magnify:hover {
+  border-color: #d2eaff;
+}
+@media (max-width: 480px) {
+  .namesToggle {
+    gap: 4px;
+    padding: 0 6px;
+  }
+}
 .magnify {
   color: white;
-  border: 1px solid #344152;
+  border: 1px solid #748aa4;
   background: #141c28;
 }
 .mapTag {
@@ -428,7 +459,7 @@ dialog.wide:has(.viewer) {
   margin-left: 77px;
 }
 .duels small .slotMark {
-  width: 32px;
+  max-width: 32px;
   height: 14px;
 }
 .duels small .headshot {
@@ -1326,7 +1357,7 @@ dialog.wide:has(.viewer) {
   gap: 7px;
   background: #213044;
   color: #dbeaff;
-  border: 1px solid #364960;
+  border: 1px solid #748aa4;
   border-radius: 6px;
   padding: 5px 11px;
   font-size: 13px;
@@ -1411,9 +1442,42 @@ dialog.wide:has(.viewer) {
   flex: none;
 }
 .slotMark {
-  width: 35px;
+  width: auto;
+  max-width: 39px;
+  height: 16px;
+  flex: none;
+}
+.gearBadge {
+  width: 15px;
   height: 15px;
   flex: none;
+}
+.duels small .gearBadge {
+  width: 14px;
+}
+.carryC4,
+.ecoGear,
+.ecoGear span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ecoLine .ecoGear {
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  color: #d7e4f3;
+}
+.playerItem {
+  min-width: 0;
+}
+.playerItem .slotMark {
+  margin-right: 1px;
+}
+.playerUtil {
+  align-self: center;
+}
+.otherHeld.inHand {
+  color: #fff;
 }
 .playerItem.inHand {
   color: #fff;
@@ -1427,7 +1491,8 @@ dialog.wide:has(.viewer) {
   max-width: 41px;
 }
 .otherHeld .slotMark {
-  width: 22px;
+  max-width: 22px;
+  height: 13px;
 }
 .utilGlyph {
   width: 16px;
@@ -1447,29 +1512,36 @@ dialog.wide:has(.viewer) {
   color: #ff9399;
 }
 @container (max-width:230px) {
-  .people button > small {
-    font-size: 10px;
-  }
   .people .slotMark {
-    width: 28px;
+    max-width: 30px;
   }
   .people .otherHeld .slotMark {
-    width: 18px;
+    max-width: 18px;
   }
   .people .utilGlyph {
-    width: 13px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
   }
 }
 @container (max-width:207px) {
+  .people .utilGlyph {
+    width: 14px;
+  }
   .people .playerItem .slotMark {
-    display: none;
+    max-width: 26px;
+  }
+  .people .gearBadge {
+    width: 13px;
+    height: 13px;
+  }
+  .people .playerItem {
+    gap: 2px;
   }
   .people button {
     padding-inline: 4px;
   }
 }
-@container (max-width:175px) {
+@container (max-width:185px) {
   .people button > small {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -1477,7 +1549,7 @@ dialog.wide:has(.viewer) {
   }
   .people .playerItem .slotMark {
     display: block;
-    width: 24px;
+    max-width: 24px;
   }
   .people .playerUtil {
     grid-row: 2;
@@ -1486,8 +1558,10 @@ dialog.wide:has(.viewer) {
   .people button strong {
     gap: 2px;
   }
-  .people .carryKit svg {
-    display: none;
+  .people .carryKit,
+  .people .carryC4 {
+    font-size: 0;
+    gap: 0;
   }
   .people .playerTag {
     font-size: 11px;
@@ -1777,7 +1851,7 @@ dialog.wide:has(.viewer) {
 }
 .radarStyles {
   display: inline-flex;
-  border: 1px solid #334052;
+  border: 1px solid #748aa4;
   border-radius: 7px;
   padding: 2px;
   background: #0d141f;
@@ -1815,6 +1889,78 @@ dialog.wide:has(.viewer) {
 .fieldNote .terrainName {
   cursor: help;
   font-weight: 600;
+}
+
+/* The web build shows a diagram credit and two PNG controls. Reserve two
+   short rows before the transport, including on a landscape phone. */
+@container replay-actions (max-width: 480px) {
+  .mapTag {
+    flex: 1;
+  }
+  .mapTag .fieldNote {
+    gap: 4px;
+  }
+  .mapCredit span {
+    display: none;
+  }
+  .mapTag .mapCredit {
+    font-size: 11px;
+    min-height: 30px;
+    line-height: 22px;
+    white-space: nowrap;
+  }
+  .mapTag .fieldNote .radarSource {
+    min-height: 32px;
+    padding-inline: 5px;
+  }
+  .mapTag .fieldNote .radarStyles button {
+    font-size: 11px;
+    padding-inline: 4px;
+  }
+  .mapTag .fieldNote:not(:has(.dropdown)) .radarStyles {
+    order: -2;
+  }
+  .mapTag .fieldNote:not(:has(.dropdown)) .swapRadar {
+    order: -1;
+  }
+  .mapTag .fieldNote:has(.dropdown) .mapCredit {
+    order: -1;
+  }
+  .mapTag .fieldNote .dropdown {
+    order: -2;
+    width: 96px;
+  }
+  .mapTag .fieldNote:has(.dropdown) {
+    gap: 3px;
+  }
+  .mapTag:has(.dropdown) ~ .namesToggle {
+    font-size: 0;
+    gap: 0;
+    min-width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@container replay-actions (max-width: 354px) {
+  .mapTag .fieldNote:has(.mapCredit):not(:has(.dropdown)) {
+    max-width: 162px;
+  }
+}
+@container replay-actions (max-width: 300px) {
+  .namesToggle {
+    font-size: 0;
+    gap: 0;
+    min-width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .mapTag .fieldNote .radarSource svg {
+    display: none;
+  }
+  .mapTag .fieldNote .radarSource {
+    min-width: 36px;
+    justify-content: center;
+  }
 }
 
 .byRoute button {
@@ -1906,8 +2052,9 @@ dialog.wide:has(.viewer) {
     --field-height: max(260px, 100dvh - var(--top));
     grid-template-columns: minmax(0, 1fr) clamp(286px, 43vw, 412px);
     grid-template-rows:
-      calc(var(--field-height) * 0.28) calc(var(--field-height) * 0.24)
-      calc(var(--field-height) * 0.48) auto;
+      calc(var(--field-height) * 0.24)
+      minmax(min-content, calc(var(--field-height) * 0.35))
+      max(109px, calc(var(--field-height) * 0.41)) auto;
     grid-template-areas:
       "radar round"
       "radar actions"

@@ -164,7 +164,7 @@ export function App() {
               <i />
               <div className="language">
                 <Globe size={17} />
-                {lang.toUpperCase()}
+                {lang === "uk" ? "UA" : lang.toUpperCase()}
                 <ChevronDown size={14} />
                 <select
                   aria-label={t("language")}
@@ -400,9 +400,7 @@ export function App() {
                       <summary>{t("metrics")}</summary>
                       <p>{t("formulas")}</p>
                     </details>
-                    <p className="notice">
-                      {t("replay")}
-                    </p>
+                    <p className="notice">{t("replay")}</p>
                   </>
                 )}
                 {info !== "help" && (

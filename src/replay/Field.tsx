@@ -296,14 +296,16 @@ export function useField(a: Replay, b?: Replay, sharedFloor?: FloorState) {
         <span>{t("localRadar")}</span>
       ) : style === "diagram" ? (
         <a
+          className="mapCredit"
+          aria-label="Minimaps by setpos.gg"
           href="https://github.com/setposgg/cs2-minimaps"
           target="_blank"
           rel="noopener noreferrer"
         >
-          Minimaps by setpos.gg
+          <span>Minimaps by </span>setpos.gg
         </a>
       ) : waiting || (pending && !image) ? (
-        <span role="status" className="loadingMap">
+        <span role="status" className="loadingMap shimmer">
           {t("mapStyle")}…
         </span>
       ) : !terrain && !image ? (

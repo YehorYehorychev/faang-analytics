@@ -1,11 +1,4 @@
-import {
-  BriefcaseMedical,
-  Shield,
-  ShieldCheck,
-  Skull,
-  ChevronRight,
-  Crosshair,
-} from "lucide-react";
+import { Skull, ChevronRight, Crosshair } from "lucide-react";
 import { useUI } from "../ui";
 import { nameOf } from "./map";
 import type { Marker, Position } from "./types";
@@ -14,44 +7,52 @@ import {
   utilityOf,
   utilitySlots,
   itemName,
-  iconType,
   type Utility,
 } from "./loadout";
 
-// Original monochrome HUD marks. A visible item name always accompanies the glyph.
-const marks = {
-  pistol: "M9 5h32v5h-4v2H24l-2 7h-8l2-9H9Z",
-  ak: "M1 9h10l5-3h19v2h11v2H30l-2 2 4 5-4 2-5-7h-5l-2 6h-4l1-7-12 4Z",
-  m4: "M1 7h11l2-2h9v2h13l2 1h9v2H28v6l-5 1-1-6h-5l-2 6h-4l1-7-11 3Z",
-  scope:
-    "M1 8h13l2-2h4V5h-4V2h14v3h-5v1h7v2h15v2H27v4h-6v-3h-5l-2 5h-4v-5l-9 4Z",
-  primary: "M1 7h33l2 1h10v2H27l1 6-5 1-2-6h-5l-2 6h-4l1-7-10 4Z",
-  compact: "M4 7h10l1-2h21v2h6v4h-9l2 6h-5l-2-6h-6l-2 6h-5v-7H4Z",
-  knife: "M3 9h14V6h2v2h26Q39 15 19 12v2h-2v-2H3Z",
-};
-function GearIcon({ id }: { id: string }) {
+import { iconType, silhouettes } from "./gear";
+export function GearIcon({ id, title }: { id: string; title?: string }) {
   const variant = iconType(id);
-  return variant ? (
-    <svg aria-hidden="true" className="slotMark" viewBox="0 0 48 20">
-      <path d={marks[variant]} fill="currentColor" />
+  if (!variant) return null;
+  const [width, d] = silhouettes[variant];
+  return (
+    <svg
+      aria-hidden="true"
+      data-gear={variant}
+      className={width === 36 ? "gearBadge" : "slotMark"}
+      viewBox={`0 0 ${width} 36`}
+      width={width}
+      height="36"
+    >
+      <title>{title ?? itemName(id)}</title>
+      <path d={d} fill="currentColor" fillRule="evenodd" />
     </svg>
-  ) : null;
+  );
 }
-function Token({ id, active = false }: { id: Utility; active?: boolean }) {
+export function Token({
+  id,
+  active = false,
+}: {
+  id: Utility;
+  active?: boolean;
+}) {
   const { t } = useUI();
   const def = effects[id];
   return (
     <svg
       className={active ? "utilGlyph equipped" : "utilGlyph"}
+      data-utility={id}
       style={{ color: def.color }}
-      viewBox="0 0 24 24"
+      viewBox={
+        id === "HE" ? "0 0 24 24" : id === "MO" ? "-2 -2 28 28" : "-1 -1 26 26"
+      }
       aria-hidden="true"
       fill="currentColor"
       fillRule="evenodd"
     >
       <title>{t(def.key)}</title>
-      <g transform={id === "HE" ? undefined : "rotate(18 12 12)"}>
-        <path d={def.shape} fill="#d7e0ed" />
+      <g transform={id === "HE" ? undefined : "rotate(14 12 12)"}>
+        <path d={def.shape} fill="#e2ebf8" />
         <path d={def.stripe} />
       </g>
     </svg>
@@ -90,6 +91,7 @@ export function PlayerCard({
   const active = utilityOf(held);
   const gun = p?.carried ?? (active || held === "c4" ? "" : held);
   const slots = utilitySlots(p?.utility);
+  const other = held && held !== gun && held !== "c4" && !active ? held : "";
   const hand = active ? t(effects[active].key) : itemName(held);
   const label = [
     t(i < 5 ? "mine" : "enemy"),
@@ -101,6 +103,7 @@ export function PlayerCard({
     p?.helmet ? t("helmetLabel") : "",
     p?.kit ? t("kitLabel") : "",
     p?.c4 ? "C4" : "",
+    p?.zeus && held !== "taser" ? "Zeus" : "",
     ...slots.map((k) => t(effects[k].key)),
   ]
     .filter(Boolean)
@@ -119,35 +122,39 @@ export function PlayerCard({
         <span>{name}</span>
       </span>
       <strong className={p && p.hp < 26 ? "critical" : ""}>
-        {p?.c4 && <span className="carryC4">C4</span>}
+        {p?.c4 && (
+          <span className="carryC4">
+            <GearIcon id="c4" />
+            C4
+          </span>
+        )}
         {p?.kit && (
           <span className="carryKit">
-            <BriefcaseMedical size={14} aria-hidden="true" />
+            <GearIcon id="kit" title={t("kitLabel")} />
             KIT
           </span>
         )}
-        {!!p?.armor &&
-          (p.helmet ? (
-            <ShieldCheck size={14} aria-hidden="true" />
-          ) : (
-            <Shield size={13} aria-hidden="true" />
-          ))}
+        {!!p?.armor && (
+          <GearIcon id="vest" title={t("armorValue") + " " + p.armor} />
+        )}
+        {p?.helmet && <GearIcon id="helmet" title={t("helmetLabel")} />}
         {p ? p.hp : <Skull size={14} aria-hidden="true" />}
       </strong>
       {p && (
         <small>
           <span className={"playerItem" + (held === gun ? " inHand" : "")}>
             <GearIcon id={gun} />
-            {itemName(gun)}
+            <span>{itemName(gun)}</span>
           </span>
           <span className="playerUtil">
-            {held && held !== gun && held !== "c4" && !active && (
+            {p.zeus && held !== "taser" && (
               <span className="otherHeld">
-                {iconType(held) === "knife" ? (
-                  <GearIcon id={held} />
-                ) : (
-                  itemName(held)
-                )}
+                <GearIcon id="taser" />
+              </span>
+            )}
+            {other && (
+              <span className="otherHeld inHand">
+                {iconType(other) ? <GearIcon id={other} /> : itemName(other)}
               </span>
             )}
             {slots.map((id, j) => (
