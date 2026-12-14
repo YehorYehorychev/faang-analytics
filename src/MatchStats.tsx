@@ -1,14 +1,13 @@
 import { useState } from "react";
-import { ExternalLink, ClipboardPaste, X } from "lucide-react";
-import type { Board, Profile, Member } from "./model";
+import { ExternalLink } from "lucide-react";
+import type { Board, Profile } from "./model";
 import { kd } from "./model";
 import {
   levelInfo,
   teamPerformance,
   type DuelStats,
-  parseScoreboard,
+  diff,
   signedPercent,
-  type PerformanceBoard,
 } from "./performance";
 import { useUI } from "./ui";
 
@@ -86,6 +85,29 @@ export function Rating({ v }: { v?: number | null }) {
     </span>
   );
 }
+export function Difference({
+  kills,
+  deaths,
+}: {
+  kills: number | null;
+  deaths: number | null;
+}) {
+  const value = diff(kills, deaths);
+  return (
+    <span
+      className={
+        "swing " +
+        (value.startsWith("+")
+          ? "positive"
+          : value.startsWith("−")
+            ? "negative"
+            : "")
+      }
+    >
+      {value}
+    </span>
+  );
+}
 export function Swing({ v }: { v?: number | null }) {
   const { t } = useUI();
   const shown = signedPercent(v);
@@ -120,72 +142,25 @@ function DuelCells({ p }: { p: DuelStats }) {
     </>
   );
 }
-function PasteScores({
-  room,
-  players,
-  save,
-}: {
-  room: string;
-  players: Member[];
-  save: (scores: PerformanceBoard | null) => void;
-}) {
-  const { t } = useUI();
-  const [error, showError] = useState(false);
-  return (
-    <div className="pastePanel">
-      <a href={room + "/scoreboard"} target="_blank" rel="noopener noreferrer">
-        {t("faceitBoard")} <ExternalLink size={14} />
-      </a>
-      <p id="pasteGuide">{t("pasteGuide")}</p>
-      <textarea
-        aria-describedby="pasteGuide"
-        aria-label={t("pasteBoard")}
-        placeholder={t("pasteBoard")}
-        rows={1}
-        value=""
-        onChange={() => {}}
-        autoComplete="off"
-        spellCheck={false}
-        onPaste={(e) => {
-          e.preventDefault();
-          const scores = parseScoreboard(
-            e.clipboardData.getData("text/plain"),
-            players,
-          );
-          if (scores) save(scores);
-          else showError(true);
-        }}
-      />
-      {error && <p role="alert">{t("pasteError")}</p>}
-    </div>
-  );
-}
-
 export function Teams({
   teams,
   id,
   room,
-  pasted,
-  save,
-  canPaste,
 }: {
   teams: Board["teams"];
   id: string;
   room: string;
-  pasted: boolean;
-  save: (board: PerformanceBoard | null) => void;
-  canPaste: boolean;
 }) {
   const { t } = useUI();
   const [detail, setDetail] = useState(false);
-  const [adding, setAdding] = useState(false);
   const players = teams.flatMap((team) => team.players);
-  const missing = players.some((p) => p.rating == null || p.swing == null);
+  const ratings = players.some((p) => p.rating != null);
+  const swings = players.some((p) => p.swing != null);
+  const rounds =
+    teams.length === 2 && teams.every((t) => t.score != null)
+      ? teams[0].score! + teams[1].score!
+      : 0;
   const hasPlayer = players.some((p) => p.id === id);
-  const change = (next: PerformanceBoard | null) => {
-    setAdding(false);
-    save(next);
-  };
   return (
     <>
       <div className="statsTools">
@@ -197,33 +172,15 @@ export function Teams({
             {t("detailTab")}
           </button>
         </div>
-        {canPaste &&
-          (pasted ? (
-            <button className="scoreAction" onClick={() => change(null)}>
-              <X size={15} />
-              {t("pastedScores")}
-            </button>
-          ) : missing ? (
-            <button
-              className="scoreAction"
-              aria-expanded={adding}
-              onClick={() => setAdding(!adding)}
-            >
-              <ClipboardPaste size={15} />
-              {t("addScores")}
-            </button>
-          ) : (
-            <a
-              className="scoreAction"
-              href={room + "/scoreboard"}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              {t("faceitBoard")} <ExternalLink size={14} />
-            </a>
-          ))}
+        <a
+          className="scoreAction"
+          href={room + "/scoreboard"}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Rating · Swing <ExternalLink size={14} />
+        </a>
       </div>
-      {adding && <PasteScores room={room} players={players} save={change} />}
       {detail && <p className="duelHint">{t("duelHelp")}</p>}
       {teams.map((team, i) => {
         const own = team.players.some((p) => p.id === id);
@@ -260,8 +217,8 @@ export function Teams({
                       <th scope="col">K/D</th>
                       <th scope="col">ADR</th>
                       <th scope="col">HS</th>
-                      <th scope="col">Rating</th>
-                      <th scope="col">Swing</th>
+                      <th scope="col">{ratings ? "Rating" : "K/R"}</th>
+                      <th scope="col">{swings ? "Swing" : "K−D"}</th>
                     </>
                   )}
                 </tr>
@@ -290,10 +247,20 @@ export function Teams({
                           {p.hs === null ? "—" : fixed(p.hs, 0) + "%"}
                         </td>
                         <td>
-                          <Rating v={p.rating} />
+                          {ratings ? (
+                            <Rating v={p.rating} />
+                          ) : p.kills != null && (p.rounds || rounds) ? (
+                            fixed(p.kills / (p.rounds || rounds), 2)
+                          ) : (
+                            "—"
+                          )}
                         </td>
                         <td>
-                          <Swing v={p.swing} />
+                          {swings ? (
+                            <Swing v={p.swing} />
+                          ) : (
+                            <Difference kills={p.kills} deaths={p.deaths} />
+                          )}
                         </td>
                       </>
                     )}

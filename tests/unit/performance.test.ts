@@ -1,13 +1,13 @@
 import { expect, test } from "vitest";
 import {
   levelInfo,
-  parseScoreboard,
+  diff,
   signedPercent,
   swingPercent,
   teamPerformance,
 } from "../../src/performance";
-import { board, history, profile } from "../../server/normalize";
-import { attachBoardScores, attachRatings } from "../../server/api";
+import { board } from "../../server/normalize";
+
 import type { Member } from "../../src/model";
 
 const players: Member[] = Array.from({ length: 10 }, (_, i) => ({
@@ -27,21 +27,8 @@ const players: Member[] = Array.from({ length: 10 }, (_, i) => ({
   played1v1: 1,
   won1v1: 0,
 }));
-const lines = players.map((p, i) =>
-  [
-    p.name,
-    i % 2 ? "---" : "1,200",
-    "1.14",
-    i % 2 ? "−2,54%" : "+2.54%",
-    p.kills,
-    p.deaths,
-    2,
-    90,
-  ].join("\n\t"),
-);
-const input = lines.join("\n\n");
 test("CS2 levels use the source level, not inferred leaderboard ranks", () => {
-  expect(levelInfo(6, 1259)?.remaining).toBe(92);
+  expect(levelInfo(6, 1250)?.remaining).toBe(101);
   expect(levelInfo(9, 2000)?.remaining).toBe(1);
   expect(levelInfo(10, 2600)?.remaining).toBeNull();
   expect(levelInfo(6, 1900)?.remaining).toBeNull();
@@ -104,30 +91,6 @@ test("official fields map to the player, with no fallback to RWS", () => {
   });
   expect(stats[1]).toMatchObject({ rating: null, swing: null });
 });
-test("scoreboard matches all names and kills/deaths independent of order", () => {
-  const values = parseScoreboard(
-    "Player Rank Rating Swing K D A\n" + input,
-    [...players].reverse(),
-  );
-  expect(values?.u1).toEqual({ rating: 1.14, swing: -2.54 });
-  expect(values?.u0).toEqual({ rating: 1.14, swing: 2.54 });
-  expect(Object.keys(values!)).toHaveLength(10);
-  for (const wrong of [
-    lines.slice(0, 9).join("\n"),
-    input + "\n" + lines[1],
-    input.replace("test1", "test2"),
-    input.replace("18", "17"),
-    input.replace("+2.54%", "1000%"),
-    "x".repeat(64001) + input,
-  ])
-    expect(parseScoreboard(wrong, players)).toBeNull();
-  expect(
-    parseScoreboard(
-      input,
-      players.map((p) => ({ ...p, rating: 2 })),
-    ),
-  ).toBeNull();
-});
 test("partial totals stay unknown without hiding other metrics", () => {
   const side = players.slice(0, 5);
   expect(teamPerformance(side)).toMatchObject({
@@ -143,42 +106,43 @@ test("partial totals stay unknown without hiding other metrics", () => {
     teamPerformance(side.map((p, i) => (i ? p : { ...p, utility: null }))),
   ).toMatchObject({ utility: null, flashed: 15 });
 });
-test("local scores are bound to the owner, roster, match and time", () => {
-  const data = parseScoreboard(input, players)!;
-  const sheet = { owner: "u0", checked: 250, scoreboards: { m: data } };
-  const make = () => ({
-    map: "Map",
-    teams: [
-      { score: 13, players: structuredClone(players.slice(0, 5)) },
-      { score: 7, players: structuredClone(players.slice(5)) },
-    ],
-  });
-  for (const [who, key, time] of [
-    ["u1", "m", 250],
-    ["u0", "other", 250],
-    ["u0", "m", 86400251],
-    ["u0", "m", 0],
-  ] as const) {
-    const b = make();
-    attachBoardScores(b, sheet, key, who, time);
-    expect(b.teams[0].players[0].swing).toBeUndefined();
+test("net kills keep the sign and missing data", () => {
+  expect([diff(15, 11), diff(9, 14), diff(13, 13), diff(null, 3)]).toEqual([
+    "+4",
+    "−5",
+    "0",
+    "—",
+  ]);
+});
+test("hosted statistics require a configured invitation before any upstream call", async () => {
+  const { default: hosted } = await import("../../netlify/functions/faceit");
+  const { createHash } = await import("node:crypto");
+  const { vi } = await import("vitest");
+  const upstream = vi.fn();
+  const request = (v: string) =>
+    new Request("https://pilot.invalid/api/faceit", {
+      method: "POST",
+      headers: { "x-faang-invite": v, "content-type": "application/json" },
+      body: "{}",
+    });
+  vi.stubGlobal("fetch", upstream);
+  try {
+    vi.stubEnv("FAANG_INVITE_SHA256", undefined);
+    expect((await hosted(request("x"))).status).toBe(503);
+    vi.stubEnv(
+      "FAANG_INVITE_SHA256",
+      createHash("sha256").update("test-only").digest("hex"),
+    );
+    vi.stubEnv("FACEIT_API_KEY", "test");
+    for (const code of ["", "invalid"]) {
+      const result = await hosted(request(code));
+      expect(result.status).toBe(401);
+      expect(result.headers.get("cache-control")).toContain("no-store");
+    }
+    expect((await hosted(request("test-only"))).status).toBe(400);
+    expect(upstream).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   }
-  const b = make();
-  b.teams[0].players[1].rating = 1.8;
-  attachBoardScores(b, sheet, "m", "u0", 251);
-  expect(b.teams[0].players[1]).toMatchObject({ swing: -2.54, rating: 1.8 });
-  const mismatch = make();
-  mismatch.teams[1].players[2].id = "other";
-  attachBoardScores(mismatch, sheet, "m", "u0", 251);
-  expect(mismatch.teams[0].players[0].swing).toBeUndefined();
-  const page = history(
-    profile({ player_id: "u0" }),
-    { items: [{ game_id: "cs2", match_id: "m" }] },
-    null,
-    0,
-    0,
-  );
-  attachRatings(page, sheet, 251);
-  expect(page.matches[0]).toMatchObject({ rating: 1.14, swing: 2.54 });
-  expect(page.player.swing30).toBeUndefined();
 });

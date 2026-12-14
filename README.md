@@ -5,6 +5,7 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
+  <img alt="v0.1.0" src="https://img.shields.io/badge/prototype-v0.1.0-e42b30?style=flat-square&amp;labelColor=181b22">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
@@ -20,7 +21,7 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **Local prototype** · Review a completed CS2 match with a FACEIT server key. Replays run on your device. Automatic downloads are on hold.
+> **v0.1.0** · Review a completed CS2 match with a FACEIT server key. Replays run on your device. Automatic downloads are on hold.
 
 | Question | Where to look |
 | --- | --- |
@@ -84,9 +85,11 @@ The **Heatmap → Deaths → Opening deaths** shows the first recorded death in 
 
 A dash means the source omitted the value. The Data API may omit both scores. A positive Swing can appear in a loss. Read the [Rating FAQ](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing explanation](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) for context.
 
-Open a single-map 5v5 match and select **Add Rating & Swing**. On the desktop FACEIT scoreboard choose **All**, group by team and copy both tables. Paste into the field. The app checks all ten names, kills, deaths and any existing scores. Only the two values per player are retained in memory. Clear them in the match, leave the profile or reload the tab to discard them.
+Each lookup uses the requested FACEIT player ID. Reload or change the profile to fetch new results. If the API omits ratings or Swing, the tables show **K/R** (kills per round) and **K−D** (net kills) under their own headings. The **Rating · Swing** link opens the corresponding FACEIT profile or scoreboard. No saved account values or manual scores are used.
 
-The optional local owner snapshot expires for display after 24 hours. The profile scores require the same 30 match IDs. Filtering the history leaves the profile sample unchanged.
+## Invite-only test
+
+The public interface can request live stats and match comparisons with an invitation code. Only the local development server supports replay review for its configured participant. For Netlify set the server secrets `FACEIT_API_KEY` and `FAANG_INVITE_SHA256` (lowercase hex SHA-256 of a random invitation code). The function refuses requests without this configuration. A shared code grants access to stats and does not verify player identity. Never commit or log it.
 
 ## File handling and limits
 

@@ -17,9 +17,6 @@ export type Match = Values & {
   series: boolean;
 };
 export type Profile = {
-  rating30?: number;
-  swing30?: number;
-  checked?: number;
   name: string;
   id: string;
   level: number | null;
@@ -95,6 +92,9 @@ export function summary(rows: Match[]) {
   );
   const sum = (k: "kills" | "deaths" | "assists") =>
     combat.reduce((a, m) => a + (m[k] ?? 0), 0);
+  const killsPerRound = rows.filter(
+    (m) => m.kills != null && m.rounds && !m.series,
+  );
   const damage = rows.filter((m) => m.adr != null && m.rounds);
   const rounds = damage.reduce((n, m) => n + (m.rounds ?? 0), 0);
   return {
@@ -104,6 +104,10 @@ export function summary(rows: Match[]) {
     covered: combat.filter((m) => m.adr != null && m.rounds).length,
     damaged: damage.length,
     winrate: valid.length ? (wins * 100) / valid.length : null,
+    kr: ratio(
+      killsPerRound.reduce((n, m) => n + m.kills!, 0),
+      killsPerRound.reduce((n, m) => n + m.rounds!, 0),
+    ),
     avg: ratio(sum("kills"), combat.length),
     kd: ratio(sum("kills"), sum("deaths")),
     kda: ratio(sum("kills") + sum("assists"), sum("deaths")),

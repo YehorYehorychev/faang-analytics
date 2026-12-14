@@ -75,13 +75,22 @@ export function Loader({ small = false }: { small?: boolean }) {
     </div>
   );
 }
+// The invite stays in this page's memory and goes to our same-origin endpoint only.
+let invite = "";
+export function setInvitation(value: string) {
+  invite = value;
+}
 export async function request<R>(
   data: object,
   signal: AbortSignal,
 ): Promise<R> {
   const result = await fetch("/api/faceit", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(invite ? { "X-FAANG-Invite": invite } : {}),
+    },
+    redirect: "error",
     body: JSON.stringify(data),
     signal: AbortSignal.any([signal, AbortSignal.timeout(16000)]),
   });

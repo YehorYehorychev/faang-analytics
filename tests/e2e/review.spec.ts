@@ -114,8 +114,12 @@ test("private opt-in check against real FACEIT history", async ({
     for (const w of widths) await fit(page, w);
     await page.locator(".compareArea > button.subBtn").click();
     await expect(page.locator(".statLine")).toHaveCount(14);
-    await expect(page.locator(".statLine").filter({hasText:"Round Swing"})).toHaveCount(1);
-    await expect(page.locator(".statLine").filter({hasText:"Team opening win rate"})).toHaveCount(1);
+    await expect(
+      page.locator(".statLine").filter({ hasText: /Round Swing|K−D/ }),
+    ).toHaveCount(1);
+    await expect(
+      page.locator(".statLine").filter({ hasText: "Team opening win rate" }),
+    ).toHaveCount(1);
     await page.locator("nav select").selectOption("uk");
     await expect(gamesToCompare.last()).toHaveValue(before);
   }
@@ -187,13 +191,15 @@ test("all eight standalone community diagrams decode and have visible detail", a
   expect(result).toEqual(Array(8).fill(true));
 });
 
-test("match scores fit the phone, paste locally and follow the selected match", async ({
+test("API scores fit the phone and follow the selected match", async ({
   page,
   browserName,
 }) => {
   const roster = Array.from({ length: 10 }, (_, i) => ({
     id: "p" + i,
     name: "Member" + i,
+    rating: i % 2 ? 1.9 : 0.75,
+    swing: i % 2 ? 12.77 : -12.77,
     kills: 11,
     deaths: 18,
     assists: 4,
@@ -239,7 +245,14 @@ test("match scores fit the phone, paste locally and follow the selected match", 
               },
               matches: [
                 match,
-                { ...match, id: "test2", win: true, score: [13, 10] },
+                {
+                  ...match,
+                  id: "test2",
+                  rating: null,
+                  swing: null,
+                  win: true,
+                  score: [13, 10],
+                },
               ],
               next: null,
               partial: false,
@@ -254,32 +267,6 @@ test("match scores fit the phone, paste locally and follow the selected match", 
     "Level 7",
   );
   await page.locator(".game").first().click();
-  await page.locator("button.scoreAction").click();
-  const paste = async (text: string) =>
-    page.locator(".pastePanel textarea").evaluate((el, s) => {
-      const event = new Event("paste", { bubbles: true, cancelable: true });
-      Object.defineProperty(event, "clipboardData", {
-        value: { getData: () => s },
-      });
-      el.dispatchEvent(event);
-    }, text);
-  await paste("wrong");
-  await expect(page.locator(".pastePanel [role=alert]")).toBeVisible();
-  await paste(
-    roster
-      .map((p, i) =>
-        [
-          p.name,
-          "1,422",
-          i % 2 ? "1.90" : "0.75",
-          i % 2 ? "+12.77%" : "-12.77%",
-          11,
-          18,
-          4,
-        ].join("\t"),
-      )
-      .join("\n"),
-  );
   await expect(page.locator(".gameTable .swing")).toHaveCount(10);
   await expect(page.locator(".me .swing")).toHaveText("−12.77%");
   await expect(page.locator(".game .swing").first()).toHaveText("−12.77%");
@@ -303,6 +290,89 @@ test("match scores fit the phone, paste locally and follow the selected match", 
   await expect(page.locator(".detailTable tfoot").first()).toContainText(
     "5 / 10",
   );
-  await page.locator("button.scoreAction").click();
-  await expect(page.locator(".game .swing").first()).toHaveText("—");
+  await expect(page.locator("a.scoreAction")).toHaveAttribute(
+    "href",
+    /test\/scoreboard$/,
+  );
+});
+
+test("each profile renders its own CS2 skill badge on desktop and mobile", async ({
+  page,
+}) => {
+  await page.route("**/api/faceit", (route) => {
+    const { name } = route.request().postDataJSON();
+    const level = Number(name.slice(4));
+    return route.fulfill({
+      json: {
+        player: { id: name, name, level, elo: null, region: "EU" },
+        matches: [],
+        partial: false,
+        next: null,
+      },
+    });
+  });
+  await page.goto("/");
+  for (let i = 1; i <= 10; i++) {
+    await page.locator("input").fill("Test" + i);
+    await page.locator("input").press("Enter");
+    const badge = page.locator(".profileRank svg");
+    await expect(badge).toHaveAccessibleName("Level " + i);
+    await expect(badge.locator("text")).toHaveText("" + i);
+    for (const w of [320, 1280]) {
+      await fit(page, w);
+      await expect(badge).toBeVisible();
+      expect(
+        await badge.evaluate((el) => {
+          const svg = el as SVGSVGElement;
+          const r = svg.querySelector("text")!.getBBox();
+          return (
+            r.x >= 4 && r.x + r.width <= 32 && r.y > 1 && r.y + r.height < 35
+          );
+        }),
+      ).toBe(true);
+    }
+    await page.locator("button.brand").click();
+    await expect(page.locator("input")).toBeVisible();
+  }
+});
+
+test("hosted challenge retries the requested profile without saving its invitation", async ({
+  page,
+  browserName,
+}) => {
+  await page.route("**/api/faceit", async (route) => {
+    const req = route.request();
+    const name = req.postDataJSON().name;
+    if (req.headers()["x-faang-invite"] !== "test-only")
+      return route.fulfill({ status: 401, json: { error: "invite" } });
+    await route.fulfill({
+      json: {
+        player: { id: name, name, level: 10, elo: 2300, region: "EU" },
+        matches: [],
+        partial: false,
+        next: null,
+      },
+    });
+  });
+  await page.goto("/");
+  await page.locator("input").fill("MemberA");
+  await page.locator("input").press("Enter");
+  const code = page.locator("input[name=invite]");
+  await code.fill("wrong");
+  await code.press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await fit(page, 320);
+  if (browserName === "chromium") await accessibility(page);
+  await code.fill("test-only");
+  await code.press("Enter");
+  await expect(page.locator(".identity a")).toHaveText("MemberA");
+  expect(
+    await page.evaluate(() =>
+      [
+        JSON.stringify(localStorage),
+        JSON.stringify(sessionStorage),
+        location.href,
+      ].join(" "),
+    ),
+  ).not.toContain("test-only");
 });

@@ -1,8 +1,5 @@
 import type { Member } from "./model.ts";
 
-export type PerformanceRow = { rating: number; swing: number };
-export type PerformanceBoard = Record<string, PerformanceRow>;
-
 // Percentage points as displayed on FACEIT. RWS, Elo and unlabelled fractions
 // have different units. Keep true zeroes distinct from missing observations.
 export function swingPercent(value: unknown): number | null {
@@ -42,51 +39,9 @@ export function levelInfo(level: number | null, elo: number | null) {
   };
 }
 
-// Read only a complete, manually pasted overall scoreboard. Reject a different
-// roster or half, duplicate rows and disagreements with an existing score.
-// Assists and ADR can differ between FACEIT's site and its Data API.
-export function parseScoreboard(
-  text: string,
-  players: Member[],
-): PerformanceBoard | null {
-  if (text.length > 64000 || players.length !== 10) return null;
-  const roster = new Map(players.map((p) => [p.name.toLowerCase(), p]));
-  if (roster.size !== 10 || new Set(players.map((p) => p.id)).size !== 10)
-    return null;
-  const tokens = text
-    .replace(/[\u200b-\u200f\u2066-\u2069]/g, "")
-    .trim()
-    .split(/\s+/);
-  const board: PerformanceBoard = Object.create(null);
-  for (let i = 0; i < tokens.length - 5; i++) {
-    const player = roster.get(tokens[i].toLowerCase());
-    if (!player || !player.id) continue;
-    // Nickname, rank/Elo (or ---), rating, signed Swing %, K, D.
-    const [rank, grade, percent, kills, deaths] = tokens.slice(i + 1, i + 6);
-    if (
-      !/^(?:\d{1,5}|\d{1,2}[.,]\d{3}|---|—)$/.test(rank) ||
-      !/^\d{1,2}[.,]\d{2}$/.test(grade) ||
-      !percent.endsWith("%")
-    )
-      continue;
-    const swing = swingPercent(percent);
-    const rating = Number(grade.replace(",", "."));
-    if (
-      swing == null ||
-      board[player.id] ||
-      player.kills == null ||
-      player.deaths == null ||
-      kills !== String(player.kills) ||
-      deaths !== String(player.deaths) ||
-      (player.rating != null &&
-        player.rating.toFixed(2) !== rating.toFixed(2)) ||
-      (player.swing != null &&
-        signedPercent(player.swing) !== signedPercent(swing))
-    )
-      return null;
-    board[player.id] = { rating, swing };
-  }
-  return Object.keys(board).length === 10 ? board : null;
+export function diff(k: number | null, d: number | null) {
+  if (k == null || d == null) return "—";
+  return k === d ? "0" : (k > d ? "+" : "−") + Math.abs(k - d);
 }
 
 export type DuelStats = Pick<

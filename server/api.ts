@@ -1,6 +1,5 @@
 import { verifyRoster } from "./normalize.ts";
-import { swingPercent } from "../src/performance.ts";
-import { nickname, type Board } from "../src/model.ts";
+import { nickname } from "../src/model.ts";
 import { board, history, obj, pageSize, profile } from "./normalize.ts";
 
 class Problem extends Error {
@@ -17,91 +16,11 @@ class Problem extends Error {
 const id = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 const matchID = /^\d{1,4}-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
 
-const validRating = (n: unknown): n is number =>
-  typeof n === "number" && n >= 0 && n < 100;
-function snapshot(raw: unknown, owner: string, now: number) {
-  const sheet = obj(raw),
-    checked = sheet.checked;
-  if (
-    !owner ||
-    sheet.owner !== owner ||
-    typeof checked !== "number" ||
-    !Number.isFinite(checked) ||
-    checked > now ||
-    now - checked > 86400000
-  )
-    return;
-  return { sheet, checked };
-}
-export function attachBoardScores(
-  board: Board,
-  raw: unknown,
-  match: string,
-  owner: string,
-  now = Date.now(),
-) {
-  const source = snapshot(raw, owner, now);
-  if (!source) return;
-  const players = board.teams.flatMap((t) => t.players);
-  if (!players.some((p) => p.id === owner)) return;
-  const stored = obj(obj(source.sheet.scoreboards)[match]);
-  if (
-    players.length !== 10 ||
-    Object.keys(stored).length !== 10 ||
-    players.some((p) => !Object.hasOwn(stored, p.id))
-  )
-    return;
-  for (const p of players) {
-    const v = obj(stored[p.id]);
-    if (validRating(v.rating)) p.rating ??= v.rating;
-    p.swing ??= swingPercent(v.swing);
-  }
-}
-
-// Optional owner-only cross-check for the local build. Never extrapolate
-// the published 30-game aggregate from per-game scores.
-export function attachRatings(
-  page: ReturnType<typeof history>,
-  raw: unknown,
-  now = Date.now(),
-) {
-  const source = snapshot(raw, page.player.id, now);
-  if (!source) return;
-  const { sheet, checked } = source,
-    data = obj(sheet.ratings);
-  const ids = new Set(page.matches.slice(0, 30).map((m) => m.id));
-  for (const m of page.matches) {
-    if (m.series) continue;
-    const saved = obj(obj(obj(sheet.scoreboards)[m.id])[page.player.id]);
-    const n = data[m.id] ?? saved.rating;
-    const swing = swingPercent(saved.swing);
-    if (m.swing == null && swing != null) {
-      m.swing = swing;
-      page.player.checked = checked;
-    }
-    if (m.rating == null && validRating(n)) {
-      m.rating = n;
-      page.player.checked = checked;
-    }
-  }
-  if (
-    ids.size === 30 &&
-    Object.keys(data).length === 30 &&
-    [...ids].every((id) => validRating(data[id])) &&
-    validRating(sheet.summary)
-  ) {
-    page.player.rating30 = sheet.summary;
-    const swing = swingPercent(sheet.swing30);
-    if (swing != null) page.player.swing30 = swing;
-    page.player.checked = checked;
-  }
-}
 export async function api(
   req: Request,
   key: string | undefined,
   send: typeof fetch = fetch,
   owner?: string,
-  ratings?: unknown,
 ) {
   const response = (body: unknown, status = 200, retry?: string) =>
     Response.json(body, {
@@ -164,8 +83,6 @@ export async function api(
         detail.boards.length === 1
       ) {
         detail.local = await verifyRoster(detail.boards[0], match, owner);
-        if (detail.local)
-          attachBoardScores(detail.boards[0], ratings, q.match, owner);
       }
       return response(detail);
     }
@@ -210,7 +127,6 @@ export async function api(
         ).catch(() => null)
       : { items: [] };
     const page = history(p, rows, statistics, to, offset);
-    if (p.id === owner) attachRatings(page, ratings);
     return response(page);
   } catch (e) {
     if (e instanceof Problem)

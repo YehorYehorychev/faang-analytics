@@ -8,7 +8,7 @@ import {
   type Match,
 } from "../../src/model";
 import { profile, history, board, number } from "../../server/normalize";
-import { api, attachRatings } from "../../server/api";
+import { api } from "../../server/api";
 
 const row: Match = {
   id: "a",
@@ -217,35 +217,69 @@ test("history and statistics use different time units and offsets", async () => 
   expect(calls[2].searchParams.get("to")).toBe("1234999");
   expect(await r.text()).not.toContain("omitted");
 });
-test("local profile rating requires a current, exact window and the same owner", () => {
-  const matches = Array.from({ length: 30 }, (_, i) => ({
-    ...row,
-    id: String(i),
-  }));
-  const sheet = {
-    owner: player.id,
-    ratings: Object.fromEntries(matches.map((m) => [m.id, 1.24])),
-    summary: 1.31,
-    checked: 100000000,
-  };
-  const make = () => ({
-    player: { ...player },
-    matches: structuredClone(matches),
-    next: null,
-    partial: false,
-  });
-  const fresh = make();
-  attachRatings(fresh, sheet, sheet.checked);
-  expect(fresh.player.rating30).toBe(1.31);
-  expect(fresh.matches[0].rating).toBe(1.24);
-  const other = make();
-  attachRatings(other, { ...sheet, owner: "different" }, sheet.checked);
-  attachRatings(other, sheet, sheet.checked + 86400001);
-  expect(other.player.rating30).toBeUndefined();
-  expect(other.matches[0].rating).toBeUndefined();
-  other.matches[0].id = "new";
-  attachRatings(other, sheet, sheet.checked);
-  expect(other.player.rating30).toBeUndefined();
-  expect(other.matches[0].rating).toBeUndefined();
-  expect(other.matches[1].rating).toBe(1.24);
+test("live lookup scopes every value to the requested profile, regardless of replay settings", async () => {
+  const ids = [1, 2].map(
+    (i) => String(i).repeat(8) + "-0000-0000-0000-000000000000",
+  );
+  for (const i of [0, 1, 0]) {
+    const name = "Tester" + i;
+    const send: typeof fetch = async (input) => {
+      const u = new URL(String(input));
+      if (u.pathname.endsWith("/players")) {
+        expect(u.searchParams.get("nickname")).toBe(name);
+        return Response.json({
+          player_id: ids[i],
+          nickname: name,
+          games: { cs2: { skill_level: i + 3, faceit_elo: 870 + i * 150 } },
+        });
+      }
+      expect(u.pathname).toContain("/players/" + ids[i] + "/");
+      if (u.pathname.endsWith("/history"))
+        return Response.json({
+          items: [
+            {
+              ...item,
+              teams: {
+                faction1: { players: [{ player_id: ids[0] }] },
+                faction2: { players: [{ player_id: ids[1] }] },
+              },
+              finished_at: 420,
+            },
+          ],
+        });
+      return Response.json({
+        items: [0, 1].map((j) => ({
+          stats: {
+            "Player Id": ids[j],
+            "Match Id": "x",
+            Kills: 17 + j,
+            Deaths: 10,
+            Rounds: 20,
+            ...(j ? { "Round Swing": "-3.4%", "FACEIT Rating": "0.92" } : {}),
+          },
+        })),
+      });
+    };
+    const result = await api(
+      post({ type: "history", name }),
+      "test",
+      send,
+      ids[0],
+    );
+    expect(result.status).toBe(200);
+    const page = await result.json();
+    expect(page.player).toMatchObject({
+      id: ids[i],
+      name,
+      level: i + 3,
+      elo: 870 + i * 150,
+    });
+    expect(page.matches[0]).toMatchObject({
+      win: i === 1,
+      kills: 17 + i,
+      rating: i ? 0.92 : null,
+      swing: i ? -3.4 : null,
+    });
+    expect(summary(page.matches).kr).toEqual((17 + i) / 20);
+  }
 });

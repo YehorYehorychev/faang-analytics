@@ -97,44 +97,27 @@ const copy = {
   nextLevel: ["Elo to level", "Elo до уровня", "Elo до рівня"],
   basicTab: ["Overview", "Обзор", "Огляд"],
   detailTab: ["Duels & utility", "Дуэли и гранаты", "Дуелі й гранати"],
-  pastedScores: [
-    "Pasted · clear",
-    "Вставлено · убрать",
-    "Вставлено · прибрати",
-  ],
-  addScores: [
-    "Add Rating & Swing",
-    "Добавить Rating и Swing",
-    "Додати Rating і Swing",
-  ],
-  faceitBoard: [
-    "Open FACEIT scoreboard",
-    "Открыть табло FACEIT",
-    "Відкрити табло FACEIT",
-  ],
-  pasteBoard: [
-    "Paste both teams",
-    "Вставить обе команды",
-    "Вставити обидві команди",
-  ],
-  pasteGuide: [
-    "Select All sides and sort by team. Copy both tables with Rating and Swing, then paste here. Only the two values per player stay in this tab until you reload or leave the profile.",
-    "Выбери все стороны (All) и сортировку по командам. Скопируй обе таблицы с Rating и Swing и вставь сюда. В этой вкладке останутся только эти две оценки каждого игрока до перезагрузки или выхода из профиля.",
-    "Вибери всі сторони (All) і сортування за командами. Скопіюй обидві таблиці з Rating і Swing та встав сюди. У цій вкладці залишаться лише ці дві оцінки кожного гравця до перезавантаження або виходу з профілю.",
-  ],
-  pasteError: [
-    "Couldn’t match the scoreboard. Copy all ten rows for this match with Elo, Rating, Swing, kills and deaths. Use the desktop view.",
-    "Не удалось сверить табло. На компьютере скопируй все десять строк этого матча с Elo, Rating, Swing, убийствами и смертями.",
-    "Не вдалося звірити табло. На комп’ютері скопіюй усі десять рядків цього матчу з Elo, Rating, Swing, убивствами та смертями.",
-  ],
   swingHelp: [
-    "Round Swing measures how a player changed the team’s chance of winning rounds. A dash means the source has no value. To fill gaps, open a match and paste its FACEIT scoreboard. The 30-match profile uses a separate FACEIT snapshot.",
-    "Round Swing показывает, как игрок менял шансы команды выиграть раунд. Прочерк означает, что данных нет. Открой матч и вставь табло FACEIT, чтобы дополнить историю. Для 30 игр берём отдельную оценку с профиля FACEIT.",
-    "Round Swing показує, як гравець змінював шанси команди виграти раунд. Риска означає, що даних немає. Відкрий матч і встав табло FACEIT, щоб доповнити історію. Для 30 ігор беремо окрему оцінку з профілю FACEIT.",
+    "Round Swing reflects changes in round win probability. If the API omits it, open Rating · Swing on the FACEIT scoreboard.",
+    "Round Swing показывает, как менялись шансы выиграть раунд. Если API не вернул показатель, открой Rating · Swing на табло FACEIT.",
+    "Round Swing показує, як змінювалися шанси виграти раунд. Якщо API не повернув показник, відкрий Rating · Swing на табло FACEIT.",
   ],
   openingShort: ["Opening", "Первые", "Перші"],
   utilityShort: ["Util DMG", "Урон", "Шкода"],
   blindShort: ["Flashed", "Флеш", "Флеш"],
+  invite: ["Test access", "Доступ к тесту", "Доступ до тесту"],
+  inviteCode: ["Invitation code", "Код приглашения", "Код запрошення"],
+  inviteExplain: [
+    "Enter the FAANG code shared by the host. Never enter a FACEIT or Steam password here.",
+    "Введи код FAANG от организатора теста. Никогда не вводи здесь пароль FACEIT или Steam.",
+    "Введи код FAANG від організатора тесту. Ніколи не вводь тут пароль FACEIT або Steam.",
+  ],
+  inviteWrong: [
+    "Code not accepted. Check the invitation and try again.",
+    "Код не подошёл. Проверь приглашение и попробуй ещё раз.",
+    "Код не підійшов. Перевір запрошення та спробуй ще раз.",
+  ],
+  unlock: ["Continue", "Продолжить", "Продовжити"],
   teamTotal: ["Team total", "Всего", "Разом"],
   teamOpening: [
     "Team opening wins / attempts",
@@ -152,12 +135,10 @@ const copy = {
     "Перші дуелі й клатчі показано як перемоги / спроби. Наприкінці — шкода від гранат і кількість засліплень суперників.",
   ],
   ratingHelp: [
-    "FACEIT Rating is independent of Elo. Missing values stay blank. The profile score covers the last 30 games and stays fixed when filtering.",
-    "FACEIT Rating и Elo считаются отдельно. Прочерк означает, что оценки нет. Рейтинг профиля охватывает 30 последних игр и не меняется при фильтрации.",
-    "FACEIT Rating та Elo рахують окремо. Прочерк означає, що оцінка відсутня. Рейтинг профілю охоплює 30 останніх ігор і не змінюється під час фільтрації.",
+    "K/R is kills divided by rounds. K−D is kills minus deaths. FACEIT Rating and Swing appear in their own columns when supplied by FACEIT.",
+    "K/R — убийства за раунд. K−D — разница убийств и смертей. Рейтинг и Swing показываем под собственными заголовками, когда FACEIT возвращает их в API.",
+    "K/R — убивства за раунд. K−D — різниця вбивств і смертей. Рейтинг і Swing показуємо під окремими заголовками, коли FACEIT повертає їх в API.",
   ],
-  checked: ["Profile snapshot", "Снимок профиля", "Знімок профілю"],
-  last30: ["Last 30", "Последние 30", "Останні 30"],
   profileScore: [
     "View rating on FACEIT",
     "Рейтинг на FACEIT",
@@ -272,11 +253,6 @@ const copy = {
     "Зони з демки · приблизно",
   ],
   resetRadar: ["Reset radar", "Сбросить радар", "Скинути радар"],
-  manualGuide: [
-    "For local review, the snapshot is checked against the IDs of all 30 games and expires after 24 hours. It is not an automatic feed.",
-    "Локальный снимок сверяется по ID всех 30 игр и действует 24 часа. Автоматического обновления оценок пока нет.",
-    "Локальний знімок звіряється за ID усіх 30 ігор і діє 24 години. Автоматичного оновлення оцінок поки немає.",
-  ],
   pp: ["pp", "п. п.", "в. п."],
   prevRound: ["Previous round", "Предыдущий раунд", "Попередній раунд"],
   nextRound: ["Next round", "Следующий раунд", "Наступний раунд"],
@@ -362,11 +338,17 @@ const copy = {
     "На вкладке «Карты» собраны результаты загруженных игр. Выбери карту, чтобы увидеть её историю. Загрузи ещё матчи для большей выборки.",
     "На вкладці «Мапи» зібрано результати завантажених ігор. Вибери мапу, щоб переглянути історію. Завантаж більше матчів, щоб збільшити вибірку.",
   ],
-  compareInfo: [
-    "Select a win and a loss on the same map. Open both demos in Compare to see heatmaps side by side. Select a zone and jump to the first visit in each round.",
-    "Выбери победу и поражение на одной карте. Открой обе демки во вкладке «Сравнение», чтобы увидеть тепловые карты рядом. Выбери зону и нажми на раунд для просмотра.",
-    "Вибери перемогу й поразку на одній мапі. Відкрий обидва записи у вкладці «Порівняння», щоб побачити теплові мапи поряд. Вибери зону й натисни на раунд для перегляду.",
-  ],
+  compareInfo: import.meta.env.PROD
+    ? [
+        "Select a win and a loss on the same map. Compare opening duels, utility damage and your team's share of opening wins.",
+        "Выбери победу и поражение на одной карте. Сравни первые дуэли, урон гранатами и долю первых дуэлей, выигранных командой.",
+        "Вибери перемогу й поразку на одній мапі. Порівняй перші дуелі, шкоду від гранат і частку виграних командою перших дуелей.",
+      ]
+    : [
+        "Select a win and a loss on the same map. Open both demos in Compare to see heatmaps side by side. Select a zone and jump to the first visit in each round.",
+        "Выбери победу и поражение на одной карте. Открой обе демки во вкладке «Сравнение», чтобы увидеть тепловые карты рядом. Выбери зону и нажми на раунд для просмотра.",
+        "Вибери перемогу й поразку на одній мапі. Відкрий обидва записи у вкладці «Порівняння», щоб побачити теплові мапи поряд. Вибери зону й натисни на раунд для перегляду.",
+      ],
   privacyText: [
     "We send the nickname to the official FACEIT Data API. Public match details stay in memory for this visit. Only your language preference is saved on this device. Avatars load from FACEIT. Your selected demo is parsed on this device.",
     "Ник передаётся в официальный Data API FACEIT. Открытые данные матчей остаются в памяти на время просмотра. На устройстве сохраняется только выбранный язык. Аватары загружаются с FACEIT. Выбранная демка обрабатывается на этом устройстве.",
@@ -492,6 +474,11 @@ const copy = {
     "Compare opening duels and utility",
     "Сравнить первые дуэли и гранаты",
     "Порівняти перші дуелі та гранати",
+  ],
+  pilotReplay: [
+    "This test includes stats and match comparisons. Demo files can only be opened in the local prototype.",
+    "В тесте доступны статистика и сравнение матчей. Открыть демку можно в локальном прототипе.",
+    "У тесті доступні статистика й порівняння матчів. Відкрити запис можна в локальному прототипі.",
   ],
   replay: [
     "Open a finished match in the configured local profile to select your own CS2 demo. Automatic downloads are paused.",

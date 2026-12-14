@@ -40,6 +40,7 @@ const cards = [
   { icon: Layers, key: "maps" },
   { icon: ArrowLeftRight, key: "compare" },
 ] as const;
+import { setInvitation } from "./ui";
 const repo = "https://github.com/YehorYehorychev/faang-analytics";
 
 export function App() {
@@ -51,6 +52,8 @@ export function App() {
   const [busy, setBusy] = useState<"open" | "refresh" | "more" | null>(null);
   const [error, setError] = useState<Key | null>(null);
   const [query, setQuery] = useState("");
+  const [challenge, setChallenge] = useState<"required" | "wrong" | null>(null);
+  const triedInvitation = useRef(false);
 
   const input = useRef<HTMLInputElement>(null);
   const controller = useRef<AbortController | null>(null);
@@ -102,7 +105,11 @@ export function App() {
         history.pushState({ faang: true }, "", "#analysis");
       setPage(page && kind === "more" ? merge(page, result) : result);
     } catch (e) {
-      if (!task.signal.aborted) setError(message(e));
+      if (task.signal.aborted) return;
+      if (e instanceof Error && e.message === "invite") {
+        setChallenge(triedInvitation.current ? "wrong" : "required");
+        setInvitation("");
+      } else setError(message(e));
     } finally {
       if (!task.signal.aborted) setBusy(null);
     }
@@ -307,7 +314,7 @@ export function App() {
         )}
         <footer className="wrap">
           <div>
-            <span>{t("source")}</span>
+            <span>{t("source")} · v0.1.0</span>
             <span className="muted">{t("independent")}</span>
           </div>
           <div>
@@ -318,6 +325,57 @@ export function App() {
             </a>
           </div>
         </footer>
+        {challenge && (
+          <Dialog
+            title={t("invite")}
+            close={() => {
+              setChallenge(null);
+              triedInvitation.current = false;
+            }}
+          >
+            <p>{t("inviteExplain")}</p>
+            <form
+              className="cardSearch"
+              autoComplete="off"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const code = String(
+                  new FormData(e.currentTarget).get("invite") ?? "",
+                ).trim();
+                if (!/^[A-Za-z0-9_-]{1,128}$/.test(code)) {
+                  setChallenge("wrong");
+                  return;
+                }
+                setInvitation(code);
+                triedInvitation.current = true;
+                setChallenge(null);
+                void load(page ? "refresh" : "open");
+              }}
+            >
+              <label>
+                {t("inviteCode")}
+                <input
+                  name="invite"
+                  type="password"
+                  autoFocus
+                  required
+                  maxLength={128}
+                  spellCheck={false}
+                  autoComplete="off"
+                />
+              </label>
+              {challenge === "wrong" && (
+                <div className="error" role="alert">
+                  {t("inviteWrong")}
+                </div>
+              )}
+              <button className="primary">
+                {t("unlock")}
+                <ArrowRight size={18} />
+              </button>
+            </form>
+          </Dialog>
+        )}
         {info && (
           <Dialog
             title={t(info)}
@@ -342,7 +400,9 @@ export function App() {
                       <summary>{t("metrics")}</summary>
                       <p>{t("formulas")}</p>
                     </details>
-                    <p className="notice">{t("replay")}</p>
+                    <p className="notice">
+                      {t(import.meta.env.PROD ? "pilotReplay" : "replay")}
+                    </p>
                   </>
                 )}
                 {info !== "help" && (

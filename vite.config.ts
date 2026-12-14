@@ -3,13 +3,6 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { api } from "./server/api.ts";
 
-function readRatingCheck() {
-  try {
-    return JSON.parse(readFileSync("local/rating-check.json", "utf8"));
-  } catch {
-    return undefined;
-  }
-}
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
@@ -113,7 +106,6 @@ export default defineConfig(({ mode }) => ({
               FACEIT_API_KEY,
               fetch,
               loopback ? FAANG_OWNER_ID : undefined,
-              loopback && FAANG_OWNER_ID ? readRatingCheck() : undefined,
             );
             res
               .writeHead(result.status, Object.fromEntries(result.headers))
