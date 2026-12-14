@@ -113,7 +113,9 @@ test("private opt-in check against real FACEIT history", async ({
     await expect(gamesToCompare.last()).toHaveValue(before);
     for (const w of widths) await fit(page, w);
     await page.locator(".compareArea > button.subBtn").click();
-    await expect(page.locator(".statLine")).toHaveCount(11);
+    await expect(page.locator(".statLine")).toHaveCount(14);
+    await expect(page.locator(".statLine").filter({hasText:"Round Swing"})).toHaveCount(1);
+    await expect(page.locator(".statLine").filter({hasText:"Team opening win rate"})).toHaveCount(1);
     await page.locator("nav select").selectOption("uk");
     await expect(gamesToCompare.last()).toHaveValue(before);
   }
@@ -183,4 +185,124 @@ test("all eight standalone community diagrams decode and have visible detail", a
     );
   });
   expect(result).toEqual(Array(8).fill(true));
+});
+
+test("match scores fit the phone, paste locally and follow the selected match", async ({
+  page,
+  browserName,
+}) => {
+  const roster = Array.from({ length: 10 }, (_, i) => ({
+    id: "p" + i,
+    name: "Member" + i,
+    kills: 11,
+    deaths: 18,
+    assists: 4,
+    adr: 70,
+    hs: 22,
+    entries: 1,
+    attempts: 2,
+    utility: 5,
+    flashed: 3,
+    won1v1: 1,
+    played1v1: 2,
+    won1v2: 0,
+    played1v2: 0,
+  }));
+  const match = {
+    ...roster[0],
+    id: "test",
+    map: "Arena",
+    time: 100,
+    win: false,
+    score: [10, 13],
+    series: false,
+    rounds: 23,
+  };
+  const teams = [
+    { score: 10, players: roster.slice(0, 5) },
+    { score: 13, players: roster.slice(5) },
+  ];
+  let requests = 0;
+  await page.route("**/api/faceit", async (r) => {
+    requests++;
+    const body = r.request().postDataJSON();
+    await r.fulfill({
+      json:
+        body.type === "history"
+          ? {
+              player: {
+                id: "p0",
+                name: "Member0",
+                elo: 1422,
+                region: "EU",
+                level: 7,
+              },
+              matches: [
+                match,
+                { ...match, id: "test2", win: true, score: [13, 10] },
+              ],
+              next: null,
+              partial: false,
+            }
+          : { boards: [{ map: "Arena", teams }] },
+    });
+  });
+  await page.goto("/");
+  await page.locator("input").fill("Member0");
+  await page.locator("input").press("Enter");
+  await expect(page.locator(".profileRank svg")).toHaveAccessibleName(
+    "Level 7",
+  );
+  await page.locator(".game").first().click();
+  await page.locator("button.scoreAction").click();
+  const paste = async (text: string) =>
+    page.locator(".pastePanel textarea").evaluate((el, s) => {
+      const event = new Event("paste", { bubbles: true, cancelable: true });
+      Object.defineProperty(event, "clipboardData", {
+        value: { getData: () => s },
+      });
+      el.dispatchEvent(event);
+    }, text);
+  await paste("wrong");
+  await expect(page.locator(".pastePanel [role=alert]")).toBeVisible();
+  await paste(
+    roster
+      .map((p, i) =>
+        [
+          p.name,
+          "1,422",
+          i % 2 ? "1.90" : "0.75",
+          i % 2 ? "+12.77%" : "-12.77%",
+          11,
+          18,
+          4,
+        ].join("\t"),
+      )
+      .join("\n"),
+  );
+  await expect(page.locator(".gameTable .swing")).toHaveCount(10);
+  await expect(page.locator(".me .swing")).toHaveText("−12.77%");
+  await expect(page.locator(".game .swing").first()).toHaveText("−12.77%");
+  await expect(page.locator(".game .swing").last()).toHaveText("—");
+  expect(requests).toBe(2);
+  for (const width of [320, 390, 670, 671, 768, 1280]) {
+    await fit(page, width);
+    const clipped = await page
+      .locator(
+        ".gameTable td,.gameTable thead th,.list .row .swing,.list .row .grade",
+      )
+      .evaluateAll((els) =>
+        els
+          .filter((e) => e.clientWidth && e.scrollWidth > e.clientWidth + 1)
+          .map((e) => e.textContent),
+      );
+    expect(clipped, "score cells at " + width).toEqual([]);
+  }
+  if (browserName === "chromium") await accessibility(page);
+  await page.locator(".statsTools .segmented button").last().click();
+  await expect(page.locator(".detailTable tfoot").first()).toContainText(
+    "5 / 10",
+  );
+  await page.locator("button.scoreAction").click();
+  await expect(page.locator(".game .swing").first()).toHaveText("—");
 });

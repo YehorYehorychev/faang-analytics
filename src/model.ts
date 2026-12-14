@@ -1,5 +1,6 @@
 export type Values = {
   rating?: number | null;
+  swing?: number | null;
   kills: number | null;
   deaths: number | null;
   assists: number | null;
@@ -17,6 +18,7 @@ export type Match = Values & {
 };
 export type Profile = {
   rating30?: number;
+  swing30?: number;
   checked?: number;
   name: string;
   id: string;
@@ -39,6 +41,10 @@ export type Member = Values & {
   utility: number | null;
   flashed: number | null;
   clutches: number | null;
+  won1v1?: number | null;
+  played1v1?: number | null;
+  won1v2?: number | null;
+  played1v2?: number | null;
 };
 export type Board = {
   map: string;

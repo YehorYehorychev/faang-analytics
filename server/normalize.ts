@@ -6,6 +6,7 @@ import type {
   Profile,
   Detail,
 } from "../src/model.ts";
+import { swingPercent } from "../src/performance.ts";
 type Dict = Record<string, unknown>;
 export const obj = (v: unknown): Dict =>
   v && typeof v === "object" && !Array.isArray(v) ? (v as Dict) : {};
@@ -42,6 +43,9 @@ function values(s: Dict): Values {
   return {
     kills: number(s.Kills),
     rating: number(s["FACEIT Rating"]),
+    swing: swingPercent(
+      s["Round Swing %"] ?? s["Round Swing"] ?? s["Swing %"] ?? s.Swing,
+    ),
     deaths: number(s.Deaths),
     assists: number(s.Assists),
     hs: number(s["Headshots %"]),
@@ -126,6 +130,10 @@ function member(player: Dict): Member {
     utility: number(s["Utility Damage"]),
     flashed: number(s["Enemies Flashed"]),
     clutches: number(s["Clutch Kills"]),
+    won1v1: number(s["1v1Wins"]),
+    played1v1: number(s["1v1Count"]),
+    won1v2: number(s["1v2Wins"]),
+    played1v2: number(s["1v2Count"]),
   };
 }
 export function board(match: unknown, result: unknown): Detail {

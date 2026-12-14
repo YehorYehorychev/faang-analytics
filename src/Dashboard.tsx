@@ -14,7 +14,8 @@ import {
   Info,
   Layers,
   LoaderCircle,
-  Medal,
+  Check,
+  X,
   ChartNoAxesCombined,
   ChevronDown,
   LockKeyhole,
@@ -35,6 +36,13 @@ import {
 import { Dialog, Dropdown, Loader, request, useUI } from "./ui";
 import { message, type T, type Locale, type Key } from "./i18n";
 import type { View } from "./main";
+import { Level, Rating, Swing, Teams } from "./MatchStats";
+import {
+  signedPercent,
+  teamPerformance,
+  type DuelStats,
+  type PerformanceBoard,
+} from "./performance";
 import "./dashboard.css";
 import type { Replay, Update, Verification } from "./replay/types";
 const Viewer = lazy(() => import("./replay/Viewer"));
@@ -73,7 +81,7 @@ const result = (m: Match, t: T) =>
   m.win === null ? "—" : t(m.win ? "win" : "loss");
 const kdaLine = (m: Match | Member) =>
   [m.kills, m.deaths, m.assists].map((x) => x ?? "–").join(" / ");
-const entry = (p: Member) => fmt(p.entries) + " / " + fmt(p.attempts);
+const entry = (p: DuelStats) => fmt(p.entries) + " / " + fmt(p.attempts);
 const only = (m: Match) => m.win !== null && !!m.map && !m.series;
 const same = (a: Match, b: Match) =>
   only(a) && only(b) && a.win !== b.win && a.map === b.map;
@@ -84,28 +92,6 @@ const tabs = [
   ["maps", Layers],
   ["compare", ArrowLeftRight],
 ] as const;
-function Rating({ v }: { v?: number | null }) {
-  const { t } = useUI();
-  return (
-    <span
-      title={v == null ? t("ratingHelp") : "FACEIT Rating"}
-      className={
-        "grade " +
-        (v == null
-          ? "absent"
-          : v >= 1.8
-            ? "gold"
-            : v >= 1.3
-              ? "green"
-              : v >= 0.9
-                ? "white"
-                : "red")
-      }
-    >
-      {v == null ? "—" : v.toFixed(2)}
-    </span>
-  );
-}
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="metric">
@@ -335,6 +321,8 @@ function DemoSource({
   );
 }
 function Scoreboard({
+  pasted,
+  onScores,
   initial,
   row,
   id,
@@ -343,6 +331,8 @@ function Scoreboard({
   cached,
   save,
 }: {
+  pasted?: PerformanceBoard;
+  onScores: (next: PerformanceBoard | null) => void;
   initial?: Visit;
   cached?: Replay;
   save: (data: Replay | null) => void;
@@ -359,9 +349,20 @@ function Scoreboard({
   const expected = boards[0]?.local;
   const demo = useDemo(save, !!initial);
   const mine = (players: Member[]) => players.some((m) => m.id === id);
-  const teams = (b?.teams.slice() ?? []).sort(
-    (a, b) => Number(mine(b.players)) - Number(mine(a.players)),
-  );
+  const teams = (b?.teams ?? [])
+    .map((team) => ({
+      ...team,
+      players: team.players.map((p) => {
+        const history =
+          p.id === id && rounds.length === 1 && !row.series ? row : undefined;
+        return {
+          ...p,
+          rating: p.rating ?? history?.rating ?? pasted?.[p.id]?.rating,
+          swing: p.swing ?? history?.swing ?? pasted?.[p.id]?.swing,
+        };
+      }),
+    }))
+    .sort((a, b) => Number(mine(b.players)) - Number(mine(a.players)));
   const me = teams.flatMap((m) => m.players).find((m) => m.id === id);
   if (demo.progress !== null)
     return (
@@ -450,60 +451,33 @@ function Scoreboard({
         <div className="metrics mini">
           <div className="metric">
             <span>FACEIT Rating</span>
-            <Rating v={row.rating} />
+            <Rating v={me.rating} />
+          </div>
+          <div className="metric">
+            <span>Round Swing</span>
+            <Swing v={me.swing} />
           </div>
           <Metric label={t("entry")} value={entry(me)} />
           <Metric label={t("utility")} value={fmt(me.utility)} />
           <Metric label={t("flashed")} value={fmt(me.flashed)} />
         </div>
       )}
-      {teams.map((team, i) => (
-        <section className="roster" key={i}>
-          <h3>
-            {me
-              ? t(mine(team.players) ? "mine" : "enemy")
-              : t("team") + " " + (i + 1)}{" "}
-            <b>{fmt(team.score)}</b>
-          </h3>
-          <table>
-            <thead>
-              <tr>
-                <th>{t("player")}</th>
-                <th>K / D / A</th>
-                <th>K/D</th>
-                <th>ADR</th>
-                <th>HS</th>
-                {b.teams.some((team) =>
-                  team.players.some((p) => p.rating != null),
-                ) && <th>Rating</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {team.players.map((p, j) => (
-                <tr key={j} className={p.id === id ? "me" : ""}>
-                  <td title={p.name}>
-                    {p.id === id && (
-                      <span className="selfTag">{t("yourself")}</span>
-                    )}{" "}
-                    {p.name}
-                  </td>
-                  <td>{kdaLine(p)}</td>
-                  <td>{fmt(kd(p), 2)}</td>
-                  <td>{fmt(p.adr, 1)}</td>
-                  <td>{pct(p.hs)}</td>
-                  {b.teams.some((team) =>
-                    team.players.some((p) => p.rating != null),
-                  ) && (
-                    <td>
-                      <Rating v={p.rating} />
-                    </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      ))}
+      {b && (
+        <Teams
+          teams={teams}
+          id={id}
+          room={url(row)}
+          pasted={!!pasted}
+          save={onScores}
+          canPaste={
+            !!me &&
+            !row.series &&
+            rounds.length === 1 &&
+            teams.length === 2 &&
+            teams.every((t) => t.players.length === 5)
+          }
+        />
+      )}
       {expected?.owner !== id && <ReplayNote />}
       <div className="actions">
         {(!me || expected?.owner !== id || cached) && <Room row={row} />}
@@ -531,17 +505,28 @@ function Deeper({ rows, id }: { rows: Match[]; id: string }) {
   const ordered = rows.slice().sort((a, b) => a.id.localeCompare(b.id));
   const { pending, boards } = useBoards(ordered);
   if (pending) return pending;
-  const players = rows.map((row, i) =>
-    boards[ordered.indexOf(row)].boards
-      .find((r) => r.map === rows[i].map)
-      ?.teams.flatMap((team) => team.players)
-      .find((p) => p.id === id),
+  const teams = rows.map(
+    (row) =>
+      boards[ordered.indexOf(row)].boards
+        .find((r) => r.map === row.map)
+        ?.teams.find((team) => team.players.some((p) => p.id === id))
+        ?.players ?? [],
   );
+  const players = teams.map((team) => team.find((p) => p.id === id));
+  const totals = teams.map(teamPerformance);
   const pick = (f: (p: Member) => string) =>
     players.map((p) => (p ? f(p) : "—"));
   return (
     <>
       <StatLine values={pick(entry)} label={t("entry")} />
+      <StatLine values={totals.map((p) => entry(p))} label={t("teamOpening")} />
+      <StatLine
+        values={totals.map((p) => {
+          const rate = ratio(p.entries, p.attempts);
+          return rate === null ? "—" : pct(rate * 100);
+        })}
+        label={t("teamOpeningRate")}
+      />
       <StatLine values={pick((p) => fmt(p.utility))} label={t("utility")} />
       <StatLine
         values={players.map((p, i) =>
@@ -639,6 +624,7 @@ function Compare({
   const metrics: [string, (m: Match) => string][] = [
     [t("rounds"), (m) => fmt(m.rounds)],
     ["FACEIT Rating", (m) => fmt(m.rating ?? null, 2)],
+    ["Round Swing", (m) => signedPercent(m.swing)],
     ["K / D / A", kdaLine],
     ["K/D", (m) => fmt(kd(m), 2)],
     ["KDA", (m) => fmt(kda(m), 2)],
@@ -805,7 +791,24 @@ export default function Dashboard({
   }
   const [start, setStart] = useState<Match | null>(null);
   const [help, explain] = useState(false);
-  const { player, matches } = data;
+  const { player } = data;
+  const [pasted, setPasted] = useState(
+    () => new Map<string, PerformanceBoard>(),
+  );
+  const matches = useMemo(
+    () =>
+      data.matches.map((row) => {
+        const stats = pasted.get(row.id)?.[player.id];
+        return stats
+          ? {
+              ...row,
+              rating: row.rating ?? stats.rating,
+              swing: row.swing ?? stats.swing,
+            }
+          : row;
+      }),
+    [data.matches, pasted, player.id],
+  );
   const [cache, setCache] = useState<Cache>(() => new Map());
   function save(game: Replay | null, key = selected?.id, keep?: string) {
     if (!key) return;
@@ -874,11 +877,7 @@ export default function Dashboard({
             {player.name}
             <ExternalLink size={16} />
           </a>
-          <span>
-            <Medal size={16} />
-            {t("level")} {fmt(player.level)} · {fmt(player.elo)} ELO ·{" "}
-            {player.region}
-          </span>
+          <Level player={player} />
         </div>
         {matches.length > 0 && (
           <div className="streak">
@@ -900,7 +899,13 @@ export default function Dashboard({
                     ].join(" · ")}
                     onClick={() => open(m)}
                   >
-                    {result(m, t)[0]}
+                    {m.win === null ? (
+                      "—"
+                    ) : m.win ? (
+                      <Check size={16} strokeWidth={3} />
+                    ) : (
+                      <X size={15} strokeWidth={2.75} />
+                    )}
                   </button>
                 ))}
             </div>
@@ -927,9 +932,14 @@ export default function Dashboard({
         <>
           <section className="metrics summaryMetrics">
             <div className="metric ratingSummary">
-              <span>FACEIT Rating</span>
+              <span>
+                FACEIT Rating{player.swing30 != null ? " · Swing" : ""}
+              </span>
               {player.rating30 != null ? (
-                <Rating v={player.rating30} />
+                <div className="profileScores">
+                  <Rating v={player.rating30} />
+                  {player.swing30 != null && <Swing v={player.swing30} />}
+                </div>
               ) : (
                 <a
                   href={
@@ -1007,6 +1017,7 @@ export default function Dashboard({
                 <span>ADR</span>
                 <span>HS</span>
                 <span>Rating</span>
+                <span>Swing</span>
               </div>
               {shown.map((m) => (
                 <button className="row game" key={m.id} onClick={() => open(m)}>
@@ -1020,7 +1031,14 @@ export default function Dashboard({
                   <span>{fmt(kd(m), 2)}</span>
                   <span>{fmt(m.adr, 1)}</span>
                   <span>{pct(m.hs)}</span>
-                  <Rating v={m.rating} />
+                  <span className="gameRating">
+                    <span className="statLabel">Rating </span>
+                    <Rating v={m.rating} />
+                  </span>
+                  <span className="gameSwing">
+                    <span className="statLabel">Swing </span>
+                    <Swing v={m.swing} />
+                  </span>
                   <ChevronRight size={17} />
                 </button>
               ))}
@@ -1120,7 +1138,16 @@ export default function Dashboard({
           save={(g) => save(g)}
           initial={initial}
           cached={cache.get(selected.id)}
-          row={selected}
+          row={matches.find((m) => m.id === selected.id) ?? selected}
+          pasted={pasted.get(selected.id)}
+          onScores={(scores) =>
+            setPasted((current) => {
+              const next = new Map(current);
+              if (scores) next.set(selected.id, scores);
+              else next.delete(selected.id);
+              return next;
+            })
+          }
           id={player.id}
           close={() => open(null)}
           compare={comparable(selected) ? () => compare(selected) : undefined}
@@ -1133,6 +1160,7 @@ export default function Dashboard({
           <p>
             {t("ratingHelp")} {player.checked ? t("manualGuide") : ""}
           </p>
+          <p>{t("swingHelp")}</p>
           <p className="ratingHelp">
             <Rating v={0.89} />
             <Rating v={0.9} />

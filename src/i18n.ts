@@ -94,6 +94,63 @@ const copy = {
     "В одной из выборок меньше 10 раундов. Проверь отмеченные эпизоды, прежде чем делать выводы.",
     "В одній із вибірок менше 10 раундів. Переглянь позначені епізоди, перш ніж робити висновки.",
   ],
+  nextLevel: ["Elo to level", "Elo до уровня", "Elo до рівня"],
+  basicTab: ["Overview", "Обзор", "Огляд"],
+  detailTab: ["Duels & utility", "Дуэли и гранаты", "Дуелі й гранати"],
+  pastedScores: [
+    "Pasted · clear",
+    "Вставлено · убрать",
+    "Вставлено · прибрати",
+  ],
+  addScores: [
+    "Add Rating & Swing",
+    "Добавить Rating и Swing",
+    "Додати Rating і Swing",
+  ],
+  faceitBoard: [
+    "Open FACEIT scoreboard",
+    "Открыть табло FACEIT",
+    "Відкрити табло FACEIT",
+  ],
+  pasteBoard: [
+    "Paste both teams",
+    "Вставить обе команды",
+    "Вставити обидві команди",
+  ],
+  pasteGuide: [
+    "Select All sides and sort by team. Copy both tables with Rating and Swing, then paste here. Only the two values per player stay in this tab until you reload or leave the profile.",
+    "Выбери все стороны (All) и сортировку по командам. Скопируй обе таблицы с Rating и Swing и вставь сюда. В этой вкладке останутся только эти две оценки каждого игрока до перезагрузки или выхода из профиля.",
+    "Вибери всі сторони (All) і сортування за командами. Скопіюй обидві таблиці з Rating і Swing та встав сюди. У цій вкладці залишаться лише ці дві оцінки кожного гравця до перезавантаження або виходу з профілю.",
+  ],
+  pasteError: [
+    "Couldn’t match the scoreboard. Copy all ten rows for this match with Elo, Rating, Swing, kills and deaths. Use the desktop view.",
+    "Не удалось сверить табло. На компьютере скопируй все десять строк этого матча с Elo, Rating, Swing, убийствами и смертями.",
+    "Не вдалося звірити табло. На комп’ютері скопіюй усі десять рядків цього матчу з Elo, Rating, Swing, убивствами та смертями.",
+  ],
+  swingHelp: [
+    "Round Swing measures how a player changed the team’s chance of winning rounds. A dash means the source has no value. To fill gaps, open a match and paste its FACEIT scoreboard. The 30-match profile uses a separate FACEIT snapshot.",
+    "Round Swing показывает, как игрок менял шансы команды выиграть раунд. Прочерк означает, что данных нет. Открой матч и вставь табло FACEIT, чтобы дополнить историю. Для 30 игр берём отдельную оценку с профиля FACEIT.",
+    "Round Swing показує, як гравець змінював шанси команди виграти раунд. Риска означає, що даних немає. Відкрий матч і встав табло FACEIT, щоб доповнити історію. Для 30 ігор беремо окрему оцінку з профілю FACEIT.",
+  ],
+  openingShort: ["Opening", "Первые", "Перші"],
+  utilityShort: ["Util DMG", "Урон", "Шкода"],
+  blindShort: ["Flashed", "Флеш", "Флеш"],
+  teamTotal: ["Team total", "Всего", "Разом"],
+  teamOpening: [
+    "Team opening wins / attempts",
+    "Первые дуэли команды",
+    "Перші дуелі команди",
+  ],
+  teamOpeningRate: [
+    "Team opening win rate",
+    "Победы в первых дуэлях команды",
+    "Перемоги в перших дуелях команди",
+  ],
+  duelHelp: [
+    "Opening duels and clutches show wins / attempts. The last columns count utility damage and opponents flashed.",
+    "Первые дуэли и клатчи показаны как победы / попытки. В конце — урон гранатами и число ослеплений соперников.",
+    "Перші дуелі й клатчі показано як перемоги / спроби. Наприкінці — шкода від гранат і кількість засліплень суперників.",
+  ],
   ratingHelp: [
     "FACEIT Rating is independent of Elo. Missing values stay blank. The profile score covers the last 30 games and stays fixed when filtering.",
     "FACEIT Rating и Elo считаются отдельно. Прочерк означает, что оценки нет. Рейтинг профиля охватывает 30 последних игр и не меняется при фильтрации.",
