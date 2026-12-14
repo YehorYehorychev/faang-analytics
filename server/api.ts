@@ -20,7 +20,7 @@ export async function api(
   req: Request,
   key: string | undefined,
   send: typeof fetch = fetch,
-  owner?: string,
+  allowManualReview = false,
 ) {
   const response = (body: unknown, status = 200, retry?: string) =>
     Response.json(body, {
@@ -69,6 +69,12 @@ export async function api(
       typeof q.match === "string" &&
       matchID.test(q.match)
     ) {
+      const playerId = q.playerId;
+      if (
+        playerId !== undefined &&
+        (typeof playerId !== "string" || !id.test(playerId))
+      )
+        throw new Problem("invalid", 400);
       const path = "/matches/" + q.match;
       const [match, stats] = await Promise.all([
         call(path),
@@ -77,12 +83,12 @@ export async function api(
       const detail = board(match, stats);
       if (!detail.boards.length) throw new Problem("missing", 404);
       if (
-        owner &&
-        id.test(owner) &&
+        allowManualReview &&
+        typeof playerId === "string" &&
         q.match === match.match_id &&
         detail.boards.length === 1
       ) {
-        detail.local = await verifyRoster(detail.boards[0], match, owner);
+        detail.review = await verifyRoster(detail.boards[0], match, playerId);
       }
       return response(detail);
     }

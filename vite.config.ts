@@ -71,11 +71,7 @@ export default defineConfig(({ mode }) => ({
     {
       name: "faang-local-api",
       configureServer(server) {
-        const { FACEIT_API_KEY, FAANG_OWNER_ID } = loadEnv(
-          mode,
-          process.cwd(),
-          ["FACEIT_", "FAANG_"],
-        );
+        const { FACEIT_API_KEY } = loadEnv(mode, process.cwd(), "FACEIT_");
         server.middlewares.use("/api/faceit", async (req, res) => {
           try {
             if (req.method !== "POST") {
@@ -101,12 +97,7 @@ export default defineConfig(({ mode }) => ({
             const loopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(
               req.socket.remoteAddress ?? "",
             );
-            const result = await api(
-              request,
-              FACEIT_API_KEY,
-              fetch,
-              loopback ? FAANG_OWNER_ID : undefined,
-            );
+            const result = await api(request, FACEIT_API_KEY, fetch, loopback);
             res
               .writeHead(result.status, Object.fromEntries(result.headers))
               .end(await result.text());

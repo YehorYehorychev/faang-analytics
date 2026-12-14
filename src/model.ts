@@ -49,7 +49,7 @@ export type Board = {
 };
 export type Detail = {
   boards: Board[];
-  local?: import("./replay/types").Verification;
+  review?: import("./replay/types").Verification;
 };
 export function nickname(raw: string) {
   const s = raw.trim();

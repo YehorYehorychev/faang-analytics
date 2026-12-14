@@ -14,8 +14,14 @@ X-Content-Type-Options = "nosniff"
 X-Frame-Options = "DENY"
 Referrer-Policy = "no-referrer"
 Permissions-Policy = "camera=(), microphone=(), geolocation=()"
-Content-Security-Policy = "default-src 'self'; connect-src 'self'; img-src 'self' data: https://*.faceit-cdn.net https://*.faceit.com; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'"
+Content-Security-Policy = "default-src 'self'; worker-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' data: https://*.faceit-cdn.net https://*.faceit.com; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'self'"
 [[headers]]
 for = "/assets/*"
 [headers.values]
 Cache-Control = "public,max-age=31536000,immutable"
+
+# The compiled demo reader embeds its WASM module and needs no network access.
+[[headers]]
+for = "/assets/read.worker-*"
+[headers.values]
+Content-Security-Policy = "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'none'"

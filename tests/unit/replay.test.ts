@@ -75,7 +75,7 @@ for (const [name, bytes] of Object.entries({
     await expect(decode(bytes)).rejects.toThrow();
   });
 }
-test("local verification requires ten unique linked players including the owner", async () => {
+test("match verification requires ten unique linked players including the chosen profile", async () => {
   const roster = Array.from({ length: 10 }, (_, i) => ({
     player_id: String(i),
     game_player_id: "1234567890123456" + i,

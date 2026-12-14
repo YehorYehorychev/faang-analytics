@@ -264,7 +264,7 @@ test("live lookup scopes every value to the requested profile, regardless of rep
       post({ type: "history", name }),
       "test",
       send,
-      ids[0],
+      i === 0,
     );
     expect(result.status).toBe(200);
     const page = await result.json();

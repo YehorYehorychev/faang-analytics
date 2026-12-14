@@ -5,7 +5,7 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
-  <img alt="v0.1.0" src="https://img.shields.io/badge/prototype-v0.1.0-e42b30?style=flat-square&amp;labelColor=181b22">
+  <img alt="v0.1.1" src="https://img.shields.io/badge/prototype-v0.1.1-e42b30?style=flat-square&amp;labelColor=181b22">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
@@ -21,7 +21,7 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **v0.1.0** · Review a completed CS2 match with a FACEIT server key. Replays run on your device. Automatic downloads are on hold.
+> **v0.1.1** · Open a match, choose a demo and review it in your browser. The invitation pilot and the local app both support manual import. Automatic downloads are on hold.
 
 | Question | Where to look |
 | --- | --- |
@@ -31,7 +31,7 @@
 
 ## Run locally
 
-Use Node.js 24 and an authorised [FACEIT Data API](https://docs.faceit.com/api/data/) server key. Copy `.env.example` to `.env.local`. Set `FACEIT_API_KEY` and, for replay testing, `FAANG_OWNER_ID` to your FACEIT player UUID. Keep this file private.
+Use Node.js 24 and an authorised [FACEIT Data API](https://docs.faceit.com/api/data/) server key. Copy `.env.example` to `.env.local`. Set `FACEIT_API_KEY`. Keep this file private.
 
 ```sh
 npm ci
@@ -48,7 +48,7 @@ npm run test:e2e
 ## Review a match
 
 1. Paste a FACEIT profile link or enter a nickname. Filter by map and result. The history includes all lineups. Open a completed match for the scoreboard.
-2. On the configured local profile, choose **Demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
+2. In the match, choose **Demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
 3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. Feed and zone links start two seconds before the event. Select a single player on the heatmap to see the total number of affected rounds and jump back five seconds before each event.
 4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by team, side, player, event and time window. Select a zone to jump to the first matching moment in any round.
 
@@ -89,13 +89,15 @@ Each lookup uses the requested FACEIT player ID. Reload or change the profile to
 
 ## Invite-only test
 
-The public interface can request live stats and match comparisons with an invitation code. Only the local development server supports replay review for its configured participant. For Netlify set the server secrets `FACEIT_API_KEY` and `FAANG_INVITE_SHA256` (lowercase hex SHA-256 of a random invitation code). The function refuses requests without this configuration. A shared code grants access to stats and does not verify player identity. Never commit or log it.
+Enter a profile, then the invitation code. Choose **Open file** on a finished 5v5 match or select a game on each side of **Compare**. Only open recordings you have permission to review. FAANG checks the selected profile against the roster. The shared code does not verify the identity of the visitor.
+
+Set the server secrets `FACEIT_API_KEY` and `FAANG_INVITE_SHA256` (lowercase hex SHA-256 of a random code) for each Netlify deployment. The function refuses unconfigured requests. Keep the code and keys out of Git and logs.
 
 ## File handling and limits
 
 Select a CS2 `.dem`, a single Zstandard frame (`.dem.zst`), gzip (`.dem.gz`) or a standard ZIP containing one unencrypted demo (stored or Deflate). Detection uses the bytes. No nested archives, disk images or older CS:GO replays. Maximum 512 MiB compressed and expanded, 64 MiB Zstandard window, three minutes per import.
 
-A dedicated browser worker parses the selected file with [cs2parser](https://www.npmjs.com/package/cs2parser/v/3.1.1) (MPL-2.0). The app keeps up to two parsed games in memory until you leave the profile. No replay uploads, chat or voice in the viewer. Profile and match requests use a server-side adapter. Keep the dev server local. The owner setting is for testing only. Hosted playback requires verified sign-in and authorisation.
+A dedicated browser worker parses the selected file with [cs2parser](https://www.npmjs.com/package/cs2parser/v/3.1.1) (MPL-2.0). The app keeps up to two parsed games in memory until you leave the profile. No replay uploads, chat or voice in the viewer. Profile and match requests use a server-side adapter. Keep the dev server local.
 
 [FACEIT download instructions](https://support.faceit.com/hc/en-us/articles/10622392832412-How-to-download-and-watch-a-CS2-demo) · [Downloads API](https://docs.faceit.com/getting-started/Guides/download-api/) · [Interface glossary](docs/INTERFACE.md)
 

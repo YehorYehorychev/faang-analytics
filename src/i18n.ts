@@ -84,10 +84,10 @@ const copy = {
     "Вибери вище перемогу й поразку на одній мапі. Відкрий обидва записи. Теплові мапи з’являться тут автоматично.",
   ],
   fileReady: ["Demo ready", "Запись готова", "Запис готовий"],
-  notOwn: [
-    "Owner access required",
-    "Только для владельца записи",
-    "Лише для власника запису",
+  reviewUnavailable: [
+    "Replay unavailable. FACEIT must confirm one map, ten players and a final score.",
+    "Повтор недоступен. Для сверки нужны одна карта, десять игроков и итоговый счёт от FACEIT.",
+    "Повтор недоступний. Для звірки потрібні одна мапа, десять гравців і підсумковий рахунок від FACEIT.",
   ],
   smallSample: [
     "Fewer than 10 rounds on one or both sides of the comparison. Review the marked moments before drawing conclusions.",
@@ -338,17 +338,11 @@ const copy = {
     "На вкладке «Карты» собраны результаты загруженных игр. Выбери карту, чтобы увидеть её историю. Загрузи ещё матчи для большей выборки.",
     "На вкладці «Мапи» зібрано результати завантажених ігор. Вибери мапу, щоб переглянути історію. Завантаж більше матчів, щоб збільшити вибірку.",
   ],
-  compareInfo: import.meta.env.PROD
-    ? [
-        "Select a win and a loss on the same map. Compare opening duels, utility damage and your team's share of opening wins.",
-        "Выбери победу и поражение на одной карте. Сравни первые дуэли, урон гранатами и долю первых дуэлей, выигранных командой.",
-        "Вибери перемогу й поразку на одній мапі. Порівняй перші дуелі, шкоду від гранат і частку виграних командою перших дуелей.",
-      ]
-    : [
-        "Select a win and a loss on the same map. Open both demos in Compare to see heatmaps side by side. Select a zone and jump to the first visit in each round.",
-        "Выбери победу и поражение на одной карте. Открой обе демки во вкладке «Сравнение», чтобы увидеть тепловые карты рядом. Выбери зону и нажми на раунд для просмотра.",
-        "Вибери перемогу й поразку на одній мапі. Відкрий обидва записи у вкладці «Порівняння», щоб побачити теплові мапи поряд. Вибери зону й натисни на раунд для перегляду.",
-      ],
+  compareInfo: [
+    "Select a win and a loss on the same map. Open both demos in Compare to see heatmaps side by side. Select a zone and jump to the first visit in each round.",
+    "Выбери победу и поражение на одной карте. Открой обе демки во вкладке «Сравнение», чтобы увидеть тепловые карты рядом. Выбери зону и нажми на раунд для просмотра.",
+    "Вибери перемогу й поразку на одній мапі. Відкрий обидва записи у вкладці «Порівняння», щоб побачити теплові мапи поряд. Вибери зону й натисни на раунд для перегляду.",
+  ],
   privacyText: [
     "We send the nickname to the official FACEIT Data API. Public match details stay in memory for this visit. Only your language preference is saved on this device. Avatars load from FACEIT. Your selected demo is parsed on this device.",
     "Ник передаётся в официальный Data API FACEIT. Открытые данные матчей остаются в памяти на время просмотра. На устройстве сохраняется только выбранный язык. Аватары загружаются с FACEIT. Выбранная демка обрабатывается на этом устройстве.",
@@ -475,15 +469,10 @@ const copy = {
     "Сравнить первые дуэли и гранаты",
     "Порівняти перші дуелі та гранати",
   ],
-  pilotReplay: [
-    "This test includes stats and match comparisons. Demo files can only be opened in the local prototype.",
-    "В тесте доступны статистика и сравнение матчей. Открыть демку можно в локальном прототипе.",
-    "У тесті доступні статистика й порівняння матчів. Відкрити запис можна в локальному прототипі.",
-  ],
   replay: [
-    "Open a finished match in the configured local profile to select your own CS2 demo. Automatic downloads are paused.",
-    "В локальном профиле открой завершённый матч и выбери свою демку CS2. Автоматическая загрузка приостановлена.",
-    "У локальному профілі відкрий завершений матч і вибери свій запис CS2. Автоматичне завантаження призупинено.",
+    "Open a finished 5v5 match and choose a CS2 demo you have permission to review. The file stays on this device.",
+    "Открой завершённый матч 5 на 5 и выбери демку CS2, которую можешь разбирать. Файл останется на устройстве.",
+    "Відкрий завершений матч 5 на 5 і вибери запис CS2, який маєш право аналізувати. Файл залишиться на пристрої.",
   ],
   demoRoom: ["Demo on FACEIT", "Демка на FACEIT", "Запис на FACEIT"],
   demoSteps: [

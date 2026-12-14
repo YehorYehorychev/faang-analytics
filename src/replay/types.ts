@@ -1,5 +1,5 @@
 export type Verification = {
-  owner: string;
+  playerId: string;
   salt: string;
   me: number;
   map: string;

@@ -157,12 +157,12 @@ export function board(match: unknown, result: unknown): Detail {
 import { fingerprint, type Verification } from "../src/replay/types.ts";
 import type { Board } from "../src/model.ts";
 
-// Dev-server only. Bind the demo to the complete scoreboard and designated owner.
+// The selected participant sets the perspective. This does not authenticate the visitor.
 // Per-request salting prevents stable identifiers in the replay payload.
 export async function verifyRoster(
   board: Board,
   raw: unknown,
-  owner: string,
+  playerId: string,
 ): Promise<Verification | undefined> {
   const rosters = Object.values(obj(obj(raw).teams)).flatMap((t) =>
     array(obj(t).roster),
@@ -170,21 +170,31 @@ export async function verifyRoster(
   if (
     !board.map ||
     board.teams.length !== 2 ||
-    board.teams.some((t) => t.players.length !== 5 || t.score === null)
+    board.teams.some(
+      (t) =>
+        t.players.length !== 5 ||
+        t.score === null ||
+        !Number.isSafeInteger(t.score),
+    )
   )
     return;
   const teams = board.teams
     .slice()
     .sort(
       (a, b) =>
-        Number(b.players.some((p) => p.id === owner)) -
-        Number(a.players.some((p) => p.id === owner)),
+        Number(b.players.some((p) => p.id === playerId)) -
+        Number(a.players.some((p) => p.id === playerId)),
     );
   const people = teams.flatMap((t) => t.players);
-  const me = people.findIndex((p) => p.id === owner);
-  const ids = people.map((p) =>
-    text(rosters.find((r) => r.player_id === p.id)?.game_player_id),
-  );
+  const links = new Map(rosters.map((r) => [r.player_id, r.game_player_id]));
+  if (
+    rosters.length !== 10 ||
+    links.size !== 10 ||
+    new Set(people.map((p) => p.id)).size !== 10
+  )
+    return;
+  const me = people.findIndex((p) => p.id === playerId);
+  const ids = people.map((p) => text(links.get(p.id)));
   if (
     me < 0 ||
     me >= 5 ||
@@ -194,7 +204,7 @@ export async function verifyRoster(
     return;
   const salt = crypto.randomUUID();
   return {
-    owner,
+    playerId,
     salt,
     me,
     map: board.map,

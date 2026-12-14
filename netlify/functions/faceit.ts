@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { api } from "../../server/api";
 
-// Check the invitation before spending FACEIT quota. Public statistics only.
-// An invite cannot identify a player or grant access to a replay.
+// Gate all upstream requests, including roster checks for user-selected files.
+// The profile sets the replay perspective only. No demo URLs or bytes are accepted.
 export default (request: Request) => {
   const reject = (status: number, error: string) =>
     Response.json(
@@ -27,7 +27,7 @@ export default (request: Request) => {
     )
   )
     return reject(401, "invite");
-  return api(request, process.env.FACEIT_API_KEY);
+  return api(request, process.env.FACEIT_API_KEY, fetch, true);
 };
 export const config = {
   path: "/api/faceit",

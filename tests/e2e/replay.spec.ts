@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { calibration, radarName, slug } from "../../src/replay/map";
 
-test("local CS2 replay stays on device and matches the selected scoreboard", async ({
+test("CS2 replay stays on device and matches the selected scoreboard", async ({
   page,
   browserName,
 }) => {
@@ -360,7 +360,7 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   } = process.env;
   test.skip(
     !name || !loss || !win,
-    "Requires the owner's opposite results on the same map.",
+    "Requires opposite results for the selected player on the same map.",
   );
   test.setTimeout(240000);
   await page.goto("/");

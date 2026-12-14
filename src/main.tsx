@@ -401,7 +401,7 @@ export function App() {
                       <p>{t("formulas")}</p>
                     </details>
                     <p className="notice">
-                      {t(import.meta.env.PROD ? "pilotReplay" : "replay")}
+                      {t("replay")}
                     </p>
                   </>
                 )}

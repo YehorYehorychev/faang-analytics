@@ -18,7 +18,6 @@ import {
   X,
   ChartNoAxesCombined,
   ChevronDown,
-  LockKeyhole,
   FileVideo,
   Play,
 } from "lucide-react";
@@ -145,29 +144,49 @@ function Select({
     </Dropdown>
   );
 }
-function useBoards(rows: Match[]) {
-  const [boards, setBoards] = useState<Detail[]>([]);
-  const [error, setError] = useState<Key | null>(null);
+// Use a single request per match for stats and file verification. Swapping the
+// columns reorders the existing response without rematching a file to a new game.
+function useBoards(rows: Match[], playerId: string) {
+  const [result, setResult] = useState<{
+    key: string;
+    details?: Map<string, Detail>;
+    error?: Key;
+  }>();
   const [attempt, repeat] = useState(0);
-  const ids = rows.map((m) => m.id).join(",");
+  const ids = rows
+    .map((m) => m.id)
+    .sort()
+    .join(",");
+  const key = playerId + ":" + ids + ":" + attempt;
+  const current = result?.key === key ? result : undefined;
+  const error = current?.error;
+  const details = current?.details;
+  const boards = details ? rows.map((m) => details.get(m.id)!) : [];
   useEffect(() => {
+    if (!ids) return;
     const task = new AbortController();
-    setBoards([]);
-    setError(null);
+    const matches = ids.split(",");
     Promise.all(
-      ids
-        .split(",")
-        .map((match) => request<Detail>({ type: "board", match }, task.signal)),
+      matches.map(async (match) => {
+        const detail = await request<Detail>(
+          { type: "board", match, playerId },
+          task.signal,
+        );
+        return [match, detail] as const;
+      }),
     )
-      .then((details) => {
-        if (!task.signal.aborted) setBoards(details);
+      .then((entries) => {
+        if (!task.signal.aborted) setResult({ key, details: new Map(entries) });
       })
       .catch((e) => {
         if (!task.signal.aborted)
-          setError(message(e) === "notFound" ? "missing" : message(e));
+          setResult({
+            key,
+            error: message(e) === "notFound" ? "missing" : message(e),
+          });
       });
     return () => task.abort();
-  }, [ids, attempt]);
+  }, [ids, key, playerId]);
   const { t } = useUI();
   const pending = error ? (
     <div role="alert" className="error">
@@ -180,15 +199,6 @@ function useBoards(rows: Match[]) {
     <Loader small />
   ) : null;
   return { boards, pending };
-}
-function ReplayNote() {
-  const { t } = useUI();
-  return (
-    <p className="notice">
-      <LockKeyhole size={15} />
-      {t(import.meta.env.PROD ? "pilotReplay" : "replay")}
-    </p>
-  );
 }
 function useDemo(save: (demo: Replay | null) => void, start = false) {
   const worker = useRef<Worker | null>(null);
@@ -338,11 +348,11 @@ function Scoreboard({
   compare?: () => void;
 }) {
   const { t, lang } = useUI();
-  const { boards, pending } = useBoards([row]);
+  const { boards, pending } = useBoards([row], id);
   const [index, setIndex] = useState(0);
   const rounds = boards[0]?.boards ?? [];
   const b = rounds[index];
-  const expected = boards[0]?.local;
+  const expected = boards[0]?.review;
   const demo = useDemo(save, !!initial);
   const mine = (players: Member[]) => players.some((m) => m.id === id);
   const teams = (b?.teams ?? [])
@@ -421,7 +431,7 @@ function Scoreboard({
         </Select>
       )}
       {pending}
-      {me && expected?.owner === id && (
+      {me && expected?.playerId === id && (
         <>
           {cached ? (
             <div className="fileRow">
@@ -473,9 +483,14 @@ function Scoreboard({
         </div>
       )}
       {b && <Teams teams={teams} id={id} room={url(row)} />}
-      {expected?.owner !== id && <ReplayNote />}
+      {b && expected?.playerId !== id && (
+        <p className="notice">
+          <Info size={15} />
+          {t("reviewUnavailable")}
+        </p>
+      )}
       <div className="actions">
-        {(!me || expected?.owner !== id || cached) && <Room row={row} />}
+        {(!me || expected?.playerId !== id || cached) && <Room row={row} />}
         {compare && (
           <button className="primary" onClick={compare}>
             {t("select")}
@@ -495,14 +510,19 @@ function StatLine({ values, label }: { values: string[]; label: string }) {
     </div>
   );
 }
-function Deeper({ rows, id }: { rows: Match[]; id: string }) {
+function Deeper({
+  rows,
+  id,
+  boards,
+}: {
+  rows: Match[];
+  id: string;
+  boards: Detail[];
+}) {
   const { t } = useUI();
-  const ordered = rows.slice().sort((a, b) => a.id.localeCompare(b.id));
-  const { pending, boards } = useBoards(ordered);
-  if (pending) return pending;
   const teams = rows.map(
-    (row) =>
-      boards[ordered.indexOf(row)].boards
+    (row, i) =>
+      boards[i].boards
         .find((r) => r.map === row.map)
         ?.teams.find((team) => team.players.some((p) => p.id === id))
         ?.players ?? [],
@@ -539,27 +559,23 @@ type StoreReplay = (game: Replay | null, key: string, keep?: string) => void;
 function PairInput({
   match,
   other,
-  id,
+  review,
   save,
 }: {
   match: Match;
   other: Match;
-  id: string;
+  review: Verification;
   save: StoreReplay;
 }) {
   const { t } = useUI();
-  const { boards, pending } = useBoards([match]);
   const demo = useDemo((game) => save(game, match.id, other.id));
-  const local = boards[0]?.local;
-  if (pending) return <div className="pairPending">{pending}</div>;
-  if (!local || local.owner !== id) return <small>{t("notOwn")}</small>;
   return (
     <>
       {demo.progress === null ? (
         <DemoSource
           compact
           row={match}
-          read={(file) => demo.read(file, local)}
+          read={(file) => demo.read(file, review)}
         />
       ) : (
         <button className="bringFile" onClick={demo.cancel}>
@@ -602,8 +618,7 @@ function Compare({
   const [second, pickSecond] = useState("");
   const [deep, showDeep] = useState(false);
   const current = pairs.find((g) => g.name === map) ?? pairs[0];
-  if (!current) return <div className="empty">{t("noPair")}</div>;
-  const options = current.list.filter(only);
+  const options = current?.list.filter(only) ?? [];
   const a =
     options.find((m) => m.id === first) ??
     options.find((m) => m.win && cache.has(m.id)) ??
@@ -612,7 +627,9 @@ function Compare({
     options.find((m) => m.id === second && same(a, m)) ??
     options.find((m) => same(a, m) && cache.has(m.id)) ??
     options.find((m) => same(a, m))!;
-  const rows = [a, b];
+  const rows = a && b ? [a, b] : [];
+  const { boards, pending } = useBoards(rows, id);
+  if (!current || !a || !b) return <div className="empty">{t("noPair")}</div>;
   const win = a.win ? a : b,
     loss = a.win ? b : a;
   const delta = loss.adr != null && win.adr != null ? loss.adr - win.adr : 0;
@@ -688,22 +705,22 @@ function Compare({
             <ArrowLeftRight size={19} />
           </button>
         </div>
-        {!import.meta.env.PROD && (
-          <section className="pairImport">
-            <h3>
-              <Layers size={18} />
-              {t("compareHeat")}
-            </h3>
-            {cache.has(a.id) && cache.has(b.id) ? (
-              <Suspense fallback={<Loader small />}>
-                <Heatmaps
-                  a={cache.get(a.id)!}
-                  b={cache.get(b.id)!}
-                  onJump={(i, v) => open(rows[i], v)}
-                  titles={rows.map((m) => result(m, t) + " · " + score(m))}
-                />
-              </Suspense>
-            ) : (
+        <section className="pairImport">
+          <h3>
+            <Layers size={18} />
+            {t("compareHeat")}
+          </h3>
+          {cache.has(a.id) && cache.has(b.id) ? (
+            <Suspense fallback={<Loader small />}>
+              <Heatmaps
+                a={cache.get(a.id)!}
+                b={cache.get(b.id)!}
+                onJump={(i, v) => open(rows[i], v)}
+                titles={rows.map((m) => result(m, t) + " · " + score(m))}
+              />
+            </Suspense>
+          ) : (
+            (pending ?? (
               <>
                 <p>{t("pairGuide")}</p>
                 <div className="pairFiles">
@@ -714,27 +731,33 @@ function Compare({
                       </b>
                       {cache.has(m.id) ? (
                         <span className="pairReady">✓ {t("fileReady")}</span>
-                      ) : (
+                      ) : boards[i].review?.playerId === id ? (
                         <PairInput
                           key={m.id + rows[1 - i].id}
                           match={m}
                           other={rows[1 - i]}
                           save={save}
-                          id={id}
+                          review={boards[i].review!}
                         />
+                      ) : (
+                        <small>{t("reviewUnavailable")}</small>
                       )}
                     </div>
                   ))}
                 </div>
               </>
-            )}
-          </section>
-        )}
+            ))
+          )}
+        </section>
         {metrics.map(([label, func]) => (
           <StatLine key={label} label={label} values={rows.map(func)} />
         ))}
         {deep || import.meta.env.PROD ? (
-          <Deeper key={[a.id, b.id].sort().join(":")} rows={rows} id={id} />
+          boards.length === 2 ? (
+            <Deeper rows={rows} id={id} boards={boards} />
+          ) : cache.has(a.id) && cache.has(b.id) ? (
+            pending
+          ) : null
         ) : (
           <button className="subBtn" onClick={() => showDeep(true)}>
             {t("details")}

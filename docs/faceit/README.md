@@ -2,14 +2,15 @@
 
 [Project](../../README.md) · **English** · [Русский](README.ru.md) · [Українська](README.uk.md) · **[HTTP reference](HTTP.md)**
 
-**Local prototype · 13 December 2026**. D1, D3, D4, D6 and D7 have been exercised on real CS2 data. The local replay path uses D6 + D7 and a user-selected file. FACEIT has paused Downloads API applications. The Connect and signed-download flows below are future work.
+**Invitation pilot · 13 December 2026**. D1, D3, D4, D6 and D7 have been exercised on real CS2 data. The manual replay path uses D6 + D7 and a user-selected file. FACEIT has paused Downloads API applications. The Connect and signed-download flows below are future work.
 
 | User action | Calls in order | Stop condition |
 | --- | --- | --- |
 | Paste a profile | [D1 → D3 + D4](HTTP.md#data-api-v4) | Profile has no CS2 entry, or no games in the selected period |
 | Reopen a profile by ID | D2 → D3 + D4 | Player is unavailable |
 | Open a scoreboard | D6 + D7 | Keep the match visible if its stats are missing |
-| Review a replay | [C1–C5](HTTP.md#faceit-connect) → D6 → [R1 → R2](HTTP.md#downloads-v2) | Require a completed match, verified participation and permission to download |
+| Review a file | D6 + D7 → browser worker | One completed map, chosen participant, ten matching players and matching score |
+| Automatic download (planned) | [C1–C5](HTTP.md#faceit-connect) → D6 → [R1 → R2](HTTP.md#downloads-v2) | Require a completed match, verified participation and permission to download |
 | Compare a win and a loss | Repeat the access check for each selection | Require the same map and compatible geometry for a shared overlay |
 
 ## History and results
@@ -20,7 +21,7 @@
 4. D4 provides per-match records. D5 provides aggregates for optional context. Both are labelled `getPlayerStats` in the [schema](https://open.faceit.com/data/v4/docs/swagger.json). Identify them by HTTP method and path. Fetch D6 and D7 only for selected matches or necessary gaps. Separate series results from the score on each map. A D7 `rounds[]` entry does not establish the sequence of in-game rounds.
 5. Validate the dynamic `stats`, `round_stats` and `player_stats` keys, identifiers, units and numeric strings on authorised matches. Missing values stay unknown. Define K/D as total kills divided by total deaths, KDA as the sum of kills and assists divided by total deaths, and AVG as mean kills per map with valid data. For zero deaths show the counts and leave the ratio undefined. Display the denominator and sample size. These are planned FAANG definitions.
 
-## Identity and replays
+## Identity and automatic downloads (planned)
 
 - Use a server-side [authorization code flow with PKCE](https://docs.faceit.com/getting-started/authentication/oauth2/). Pin the issuer and exact redirect URI. Bind a one-use `state`, `nonce` and verifier to the session. Send the S256 challenge. Request `openid` first. Confirm the required scopes and the mapping from the identity to a FACEIT player ID before enabling playback.
 - Reject a mismatched issuer or state, reused code or expired session. Exchange the code in a Netlify Function. Use a maintained OIDC library for client authentication, signature verification via C4, issuer, audience, expiry and nonce checks. If C5 is used, verify that its subject matches the ID token. Keep secrets and provider tokens server-side. Use a short-lived session cookie with `Secure`, `HttpOnly` and `SameSite=Lax`. See [OAuth security guidance](https://www.rfc-editor.org/rfc/rfc9700).
