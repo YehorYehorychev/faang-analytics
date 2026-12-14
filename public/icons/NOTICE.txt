@@ -1,0 +1,12 @@
+FAANG · Interface assets
+
+Source archive by Juknum
+https://github.com/Juknum/counter-strike-icons/tree/887f3e5fc9191000c762fda393327b0552998e95
+
+FACEIT level badges come from faceit/
+CS2 equipment graphics come from cs2/panorama/images/icons/equipment/
+Side emblems come from cs2/panorama/images/icons/ui/
+The event mark comes from cs2/panorama/images/hud/deathnotice/
+The round clock symbols come from cs2/panorama/images/hud/teamcounter/
+
+Counter-Strike artwork belongs to Valve Corporation. The upstream archive describes community and educational use. FACEIT graphics and marks belong to their respective owners. These assets are excluded from FAANG's MIT license. No affiliation or endorsement is implied.

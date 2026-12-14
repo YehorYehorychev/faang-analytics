@@ -1,0 +1,380 @@
+dialog.wide:has(.syncView) {
+  margin: 0;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  background: #0c1119;
+}
+dialog.wide .panel:has(.syncView) {
+  height: 100%;
+  padding: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: auto;
+}
+dialog.wide .panel:has(.syncView) > header {
+  padding: 0 16px;
+  margin: 0;
+  height: 54px;
+  background: #131923;
+  border-bottom: 1px solid #283141;
+}
+dialog.wide .panel:has(.syncView) > header h2 {
+  font-size: 17px;
+}
+.syncView {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  gap: 6px;
+  padding: 0 12px 10px;
+  min-height: 402px;
+  text-align: left;
+}
+.syncPanel > .mapStage {
+  grid-area: auto;
+}
+.syncGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.syncPanel {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto auto;
+  background: #0d121b;
+  border: 1px solid #2a3341;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.syncIntro,
+.syncHeading,
+.syncControls,
+.syncSummary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  justify-content: space-between;
+}
+.syncHeading {
+  padding: 9px 15px;
+  font-size: 15px;
+  gap: 6px;
+  background: #151e2b;
+}
+.syncIntro {
+  font-size: 13px;
+  color: #c4d1e4;
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+.syncIntro b {
+  color: #ffcf78;
+  margin-left: 6px;
+}
+.syncHeading select,
+.syncControls select {
+  font-size: 13px;
+  min-height: 36px;
+  border-color: #647590;
+}
+.syncControls {
+  gap: 10px;
+}
+.syncControls input {
+  flex: 1;
+  accent-color: #ff4d50;
+  min-height: 36px;
+}
+.syncControls time {
+  font-size: 13px;
+  font-weight: 680;
+}
+.syncControls .syncPlay {
+  color: white;
+  background: var(--primary);
+}
+.syncControls .icon[aria-pressed="true"] {
+  background: #39465a;
+  color: white;
+}
+.syncStatus {
+  min-height: 30px;
+}
+.syncSummary {
+  padding: 10px 6px;
+  justify-content: center;
+  gap: 24px;
+  font-size: 13px;
+  background: #161e2b;
+  color: #bccadc;
+}
+.syncSummary b {
+  color: white;
+}
+.syncLegend {
+  color: #a7b6c7;
+  font-size: 12px;
+  text-align: center;
+}
+.endMark {
+  color: #c4d1e4;
+  font-size: 13px;
+}
+@media (max-width: 990px) {
+  .syncHeading {
+    font-size: 13px;
+    padding: 5px 7px;
+  }
+  .syncHeading select {
+    font-size: 12px;
+    max-width: 190px;
+  }
+  .syncHeading .gameClock {
+    min-width: 54px;
+    font-size: 15px;
+  }
+  .syncIntro {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .syncSummary {
+    font-size: 12px;
+    gap: 12px;
+  }
+  .syncStatus .attempt {
+    font-size: 11px;
+    gap: 5px;
+  }
+}
+@media (max-width: 760px) and (min-height: 506px) {
+  .syncGrid {
+    grid-template-columns: 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+  .syncView {
+    min-height: 504px;
+  }
+  .syncStatus:not(:has(.attempt)) {
+    display: none;
+  }
+  .syncSummary {
+    padding: 4px;
+  }
+  .syncControls {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .syncControls input {
+    order: -1;
+    flex-basis: 100%;
+    min-height: 24px;
+    margin: 0;
+  }
+}
+@media (max-width: 760px) {
+  .syncView {
+    padding: 0 4px 4px;
+    gap: 3px;
+  }
+  .syncIntro > div:first-child span {
+    display: none;
+  }
+  .syncIntro {
+    padding: 0 4px;
+    min-height: 32px;
+  }
+  .syncHeading {
+    font-size: 11px;
+    padding: 2px 5px;
+  }
+  .syncHeading select {
+    max-width: 138px;
+  }
+  .syncHeading .dropdown {
+    min-width: 0;
+  }
+  .syncPanel .endMark {
+    font-size: 11px;
+  }
+  .syncSummary {
+    gap: 6px;
+    font-size: 11px;
+  }
+  .syncLegend {
+    font-size: 11px;
+  }
+}
+@media (max-height: 505px) and (min-width: 480px) {
+  .syncIntro > div:first-child,
+  .syncSummary,
+  .syncLegend {
+    display: none;
+  }
+  .syncIntro {
+    min-height: 30px;
+    justify-content: center;
+  }
+  .syncHeading select {
+    max-width: 96px;
+  }
+  .syncHeading .gameClock {
+    font-size: 13px;
+  }
+  .syncStatus:not(:has(.attempt)) {
+    display: none;
+  }
+  .syncView {
+    min-height: 248px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .syncControls .icon {
+    width: 32px;
+    height: 34px;
+  }
+  dialog.wide .panel:has(.syncView) > header {
+    height: 42px;
+  }
+}
+.syncHeading {
+  container: duo / inline-size;
+}
+.syncHeading > b {
+  white-space: nowrap;
+}
+@container duo (max-width:424px) {
+  .syncHeading .dropdown {
+    width: 108px;
+    flex: 0 1 108px;
+    min-width: 78px;
+    --arrow-inset: 7px;
+  }
+  .syncHeading .dropdown select {
+    color: transparent;
+    width: 100%;
+    max-width: none;
+  }
+  .syncHeading option {
+    color: white;
+  }
+}
+.miniRound {
+  min-width: 0;
+}
+@container duo (max-width:424px) {
+  .miniRound {
+    position: relative;
+    flex: 0 1 112px;
+    min-width: 66px;
+  }
+  .syncHeading .miniRound .dropdown {
+    width: 100%;
+  }
+  .syncHeading .miniRound:after {
+    z-index: 2;
+    content: attr(data-round);
+    position: absolute;
+    display: grid;
+    place-items: center;
+    inset: 0 25px 0 5px;
+    pointer-events: none;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px) and (min-height: 506px) and (max-height: 659px) {
+  .syncIntro {
+    min-height: 29px;
+  }
+  .syncView {
+    min-height: 485px;
+  }
+  .syncControls .icon {
+    height: 34px;
+    width: 34px;
+  }
+  .syncHeading .dropdown select {
+    min-height: 30px;
+  }
+  .syncControls time {
+    font-size: 12px;
+  }
+}
+.syncSummary {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  padding: 5px 8px;
+}
+.syncSummary .dropdown {
+  flex: 1 0 100px;
+  max-width: 183px;
+  --field-start: 9px;
+  --arrow-inset: 7px;
+}
+.syncSummary select {
+  min-height: 32px;
+  font-size: 12px;
+  border-color: #63728a;
+}
+@media (max-width: 990px) {
+  .syncSummary .dropdown {
+    max-width: 130px;
+  }
+  .syncSummary {
+    gap: 6px 8px;
+    font-size: 11px;
+  }
+}
+@media (max-width: 380px) and (min-height: 506px) {
+  .syncSummary span {
+    display: none;
+  }
+  .syncLegend {
+    display: none;
+  }
+  .syncView {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  .syncSummary .dropdown {
+    max-width: 100%;
+    width: 100%;
+  }
+  .syncSummary select {
+    min-height: 27px;
+  }
+}
+
+.syncIntro > .syncAligned:first-child {
+  display: block;
+  min-width: 0;
+}
+.syncAligned .alignedHint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.syncAligned .alignedHint b {
+  margin-left: 0;
+}
+.syncAligned .subBtn {
+  min-height: 34px;
+  padding: 6px 10px;
+  color: #f1f4fb;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .syncIntro:has(.syncAligned) {
+    padding-block: 4px;
+  }
+  .syncAligned .alignedHint {
+    font-size: 12px;
+  }
+  .syncAligned .subBtn {
+    padding-inline: 6px;
+    font-size: 12px;
+  }
+}

@@ -1,4 +1,10 @@
-import { createContext, useContext, useEffect, useRef } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import { ChevronDown, X } from "lucide-react";
 import mark from "../brand/FAANG_F.svg";
 import type { ComponentPropsWithoutRef, ReactNode } from "react";
@@ -18,6 +24,18 @@ export function Dropdown(props: ComponentPropsWithoutRef<"select">) {
   );
 }
 
+// Close while the element is still mounted so the browser restores focus
+// to the opener. This also works when import progress replaces the score sheet.
+export function useModal() {
+  const ref = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return ref;
+}
+
 export function Dialog({
   title,
   children,
@@ -29,26 +47,28 @@ export function Dialog({
   close: () => void;
   wide?: boolean;
 }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useModal();
+  const id = useId();
   const { t } = useUI();
-  useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
   return (
     <dialog
       className={wide ? "wide" : ""}
-      aria-labelledby="dialog-title"
+      aria-labelledby={id}
       ref={ref}
-      onCancel={close}
+      onCancel={(e) => {
+        // File pickers also bubble a cancel event through their parent dialog.
+        if (e.target !== e.currentTarget) return;
+        e.preventDefault();
+        e.stopPropagation();
+        close();
+      }}
       onClick={(e) => {
         if (e.target === e.currentTarget) close();
       }}
     >
       <div className="panel">
         <header>
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={id}>{title}</h2>
           <button onClick={close} aria-label={t("close")} className="icon">
             <X />
           </button>
@@ -56,6 +76,16 @@ export function Dialog({
         {children}
       </div>
     </dialog>
+  );
+}
+export function PendingRows() {
+  const { t } = useUI();
+  return (
+    <div className="pendingRows" role="status" aria-label={t("loading")}>
+      {[0, 1, 2].map((n) => (
+        <div className="shimmer" key={n} aria-hidden="true" />
+      ))}
+    </div>
   );
 }
 export function Loader({ small = false }: { small?: boolean }) {
@@ -66,11 +96,11 @@ export function Loader({ small = false }: { small?: boolean }) {
       role="status"
       aria-label={t("loading")}
     >
-      {Array.from({ length: small ? 3 : 7 }, (_, i) => (
-        <div key={i} className="shimmer" />
-      ))}
-      <div className="flight">
-        <img src={mark} width={small ? 90 : 114} alt="" />
+      <div className="flight" aria-hidden="true">
+        <div className="brandMotion">
+          <img src={mark} width="128" height="128" alt="" />
+          <span />
+        </div>
       </div>
     </div>
   );

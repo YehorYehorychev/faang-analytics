@@ -30,6 +30,26 @@ export function lossMoney(counter: unknown) {
 function valid(pt: Point | null | undefined): pt is Point {
   return !!pt && Math.abs(pt.x) < 32768 && Math.abs(pt.y) < 32768;
 }
+// World-space origins use the same cell encoding for loose items and projectiles.
+function origin(name: string, props: Record<string, unknown>) {
+  const base =
+    name + ".CBodyComponentBaseAnimGraph.m_skeletonInstance.m_vecOrigin.";
+  const coord = (axis: string) =>
+    Number(props[base + "m_cell" + axis]) * 512 -
+    16384 +
+    Number(props[base + "m_vec" + axis] ?? 0);
+  return { x: coord("X"), y: coord("Y"), z: coord("Z") };
+}
+
+export function droppedPosition(
+  props: Record<string, unknown>,
+): Point | undefined {
+  const owner = props["CC4.m_hOwnerEntity"];
+  if (typeof owner !== "number" || entityIdFromHandle(owner) !== null) return;
+  const pt = origin("CC4", props);
+  if (valid(pt) && Math.abs(pt.z) < 32768 && (pt.x || pt.y || pt.z)) return pt;
+}
+
 export async function parse(
   file: Blob,
   expected: Verification,
@@ -46,6 +66,8 @@ export async function parse(
   const rounds: Round[] = [];
   const identities: string[] = [];
   let current: Round | undefined;
+  let c4Id = -1;
+  let ownershipChanged = false;
   const index = (id: string | undefined) => (id ? identities.indexOf(id) : -1);
   const time = () => r.currentTime - start;
   function mismatch(): never {
@@ -57,6 +79,7 @@ export async function parse(
   });
   r.gameEvents.on("round_freeze_end", () => {
     current = undefined;
+    placementId = undefined;
     airborne.clear();
     clouds.clear();
     const rules = r.gameRules;
@@ -89,6 +112,9 @@ export async function parse(
       if (identities.length !== 10 || new Set(identities).size !== 10)
         mismatch();
     }
+    // The opening drop may already have happened during freeze time.
+    c4Id = r.entities.findIndex((entity) => entity?.className === "CC4");
+    ownershipChanged = false;
     const n = rules.roundsPlayed;
     if (!Number.isInteger(n) || n < 0 || n > 100 || n > rounds.length)
       mismatch();
@@ -134,6 +160,7 @@ export async function parse(
       };
     }
     current = {
+      limit: seconds(rules.roundTime),
       economy,
       side: ref.teamNumber,
       frames: [],
@@ -178,15 +205,10 @@ export async function parse(
         airborne.delete(id);
         continue;
       }
-      const base =
-        ent.className +
-        ".CBodyComponentBaseAnimGraph.m_skeletonInstance.m_vecOrigin.";
-      const props = ent.properties as Record<string, unknown>;
-      const coord = (d: string) =>
-        Number(props[base + "m_cell" + d]) * 512 -
-        16384 +
-        Number(props[base + "m_vec" + d] ?? 0);
-      const point = { t, x: coord("X"), y: coord("Y"), z: coord("Z") };
+      const point = {
+        t,
+        ...origin(ent.className, ent.properties as Record<string, unknown>),
+      };
       if (valid(point) && flight.path && flight.path.length < 140) {
         const last = flight.path.at(-1);
         if (!last || Math.hypot(point.x - last.x, point.y - last.y) > 0.5) {
@@ -204,6 +226,8 @@ export async function parse(
       const pos = p.position;
       if (valid(pos)) {
         const inv = p.inventory;
+        const c4 = inv?.items.find((item) => item.name === "c4");
+        if (c4) c4Id = c4.entityId;
         players[i] = {
           x: pos.x,
           y: pos.y,
@@ -213,7 +237,7 @@ export async function parse(
           helmet: p.hasHelmet,
           kit: p.hasDefuser,
           zeus: inv?.items.some((item) => item.name === "taser"),
-          c4: inv?.items.some((item) => item.name === "c4"),
+          c4: !!c4 && !current.plant,
           utility: grenades(inv?.items ?? []),
           hp: p.health,
           z: Math.round(pos.z),
@@ -225,9 +249,62 @@ export async function parse(
         };
       }
     }
-    current.frames.push({ t, players });
+    const frame: Frame = { t, players };
+    const item = r.entities[c4Id];
+    if (
+      !current.plant &&
+      item?.className === "CC4" &&
+      !players.some((p) => p?.c4)
+    ) {
+      frame.droppedC4 = droppedPosition(
+        item.properties as Record<string, unknown>,
+      );
+    }
+    current.frames.push(frame);
   }
-  r.on("tickend", () => sample());
+  let placementId: number | undefined;
+  let plantedId: number | null = null;
+  const seconds = (n: unknown) =>
+    typeof n === "number" && Number.isFinite(n) && n > 0 && n < 3600
+      ? n
+      : undefined;
+  function interrupt() {
+    const last = current?.plant?.attempts.at(-1);
+    if (last && last.stopped == null) last.stopped = time();
+  }
+  // Some replays omit abort events. Read the entity between frame samples
+  // so even very short attempts survive pausing or seeking backwards.
+  r.on("tickend", () => {
+    // Include short handoffs between two regular (16 Hz) samples.
+    sample(ownershipChanged);
+    ownershipChanged = false;
+    if (placementId != null && current && !current.plant) {
+      const item = r.entities[placementId];
+      if (
+        item?.className === "CC4" &&
+        (item.properties as Record<string, unknown>)["CC4.m_bStartedArming"] ===
+          false
+      )
+        stopPlacement();
+    }
+    const plant = current?.plant;
+    if (!plant || plant.outcome || plantedId == null) return;
+    const entity = r.entities[plantedId];
+    if (entity?.className !== "CPlantedC4") return;
+    const props = entity.properties as Record<string, unknown>;
+    plant.length ??= seconds(props["CPlantedC4.m_flTimerLength"]);
+    const last = plant.attempts.at(-1);
+    if (!last || last.stopped != null) return;
+    if (props["CPlantedC4.m_bBeingDefused"] === true) {
+      last.length ??= seconds(props["CPlantedC4.m_flDefuseLength"]);
+    } else if (
+      props["CPlantedC4.m_bBeingDefused"] === false &&
+      !props["CPlantedC4.m_bBombDefused"] &&
+      time() > last.at
+    ) {
+      interrupt();
+    }
+  });
   function mark(
     kind: Marker["kind"],
     pos: Point | null | undefined,
@@ -261,6 +338,8 @@ export async function parse(
     }
   }
   r.gameEvents.on("player_death", (e) => {
+    if (current?.placements?.at(-1)?.player === index(e.player?.steamId))
+      stopPlacement();
     mark(
       "death",
       e.player?.position,
@@ -339,9 +418,64 @@ export async function parse(
       { id: e.entityid, end: time() + Math.min(15, e.blind_duration) },
     );
   });
+  function stopPlacement() {
+    placementId = undefined;
+    const a = current?.placements?.at(-1);
+    if (a && a.stopped == null && a.length == null) a.stopped = time();
+  }
+  r.gameEvents.on("bomb_dropped", (e) => {
+    if (!current || current.plant) return;
+    c4Id = e.entindex;
+    ownershipChanged = true;
+  });
+  r.gameEvents.on("bomb_pickup", () => {
+    ownershipChanged = true;
+  });
+  r.gameEvents.on("bomb_beginplant", (e) => {
+    if (!current || current.plant) return;
+    if (++events > 80000) throw Error("large");
+    stopPlacement();
+    placementId = e.player?.inventory?.items.find(
+      (item) => item.name === "c4",
+    )?.entityId;
+    (current.placements ??= []).push({
+      at: time(),
+      player: index(e.player?.steamId),
+    });
+  });
+  r.gameEvents.on("bomb_abortplant", stopPlacement);
   r.gameEvents.on("bomb_planted", (e) => {
+    if (!current) return;
+    const placing = current.placements?.at(-1);
+    if (
+      placing &&
+      placing.stopped == null &&
+      placing.player === index(e.player?.steamId)
+    )
+      placing.length = seconds(time() - placing.at);
+    placementId = undefined;
+    plantedId = entityIdFromHandle(e.c4);
+    ownershipChanged = true;
+    current.plant = { at: time(), attempts: [] };
     mark("bomb", e.player?.position, index(e.player?.steamId));
   });
+  r.gameEvents.on("bomb_begindefuse", (e) => {
+    const plant = current?.plant;
+    if (!plant || plant.outcome) return;
+    if (++events > 80000) throw Error("large");
+    interrupt();
+    plant.attempts.push({ at: time(), player: index(e.player?.steamId) });
+  });
+  r.gameEvents.on("bomb_abortdefuse", interrupt);
+  for (const [event, kind] of [
+    ["bomb_defused", "defused"],
+    ["bomb_exploded", "exploded"],
+  ] as const) {
+    r.gameEvents.on(event, () => {
+      const plant = current?.plant;
+      if (plant && !plant.outcome) plant.outcome = { kind, at: time() };
+    });
+  }
   r.gameEvents.on("round_end", (e) => {
     if (!current) return;
     sample(true);
@@ -375,6 +509,16 @@ export async function parse(
   if (order.length !== 10 || order.includes(-1) || new Set(order).size !== 10)
     mismatch();
   const remap = (i: number) => (i < 0 ? -1 : order.indexOf(i));
+  // Some captures have no abort event. Use the recorded state change above.
+  // A cancelled placement can share the measured duration only if successful
+  // placements in this demo agree within two samples at 64 ticks per second.
+  const lengths = rounds.flatMap((round) =>
+    (round.placements ?? []).flatMap((a) => (a.length ? [a.length] : [])),
+  );
+  const typical =
+    lengths.length && Math.max(...lengths) - Math.min(...lengths) <= 2 / 64
+      ? lengths[0]
+      : undefined;
   // Put the profile's team first. Resolve the side separately after each swap.
   const refInOurTeam = remap(0) < 5;
   for (const round of rounds) {
@@ -382,6 +526,13 @@ export async function parse(
       const buys = round.economy.players;
       round.economy.players = order.map((i) => buys[i]);
     }
+    for (const a of round.placements ?? []) {
+      a.player = remap(a.player);
+      if (a.stopped != null && typical && a.stopped - a.at < typical)
+        a.length = typical;
+    }
+    for (const attempt of round.plant?.attempts ?? [])
+      attempt.player = remap(attempt.player);
     if (!refInOurTeam) round.side = 5 - round.side;
     for (const frame of round.frames)
       frame.players = order.map((i) => frame.players[i]);

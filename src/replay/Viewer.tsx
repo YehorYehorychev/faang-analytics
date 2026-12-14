@@ -1,3 +1,4 @@
+import { useMapZoom, ZoomControls } from "./Zoom";
 import {
   useState,
   useLayoutEffect,
@@ -6,8 +7,11 @@ import {
   useRef,
   useCallback,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import {
+  PenLine,
+  Save,
   Pause,
   Play,
   ChevronLeft,
@@ -22,8 +26,6 @@ import {
   CircleHelp,
   Eye,
   EyeOff,
-  ZoomIn,
-  ZoomOut,
   Scan,
   Check,
   X,
@@ -32,7 +34,7 @@ import {
   Wallet,
 } from "lucide-react";
 import type { Replay } from "./types";
-import { Dropdown, useUI } from "../ui";
+import { Dropdown, useUI, useModal } from "../ui";
 import type { Key } from "../i18n";
 import { nameOf, W, H, visible, type Level } from "./map";
 import type { Terrain } from "./terrain";
@@ -51,12 +53,19 @@ import {
   type Filter,
   type Density,
 } from "./heat";
-import { draw, interpolate, type Box } from "./radar";
+import { draw, interpolate, cameraView, type Box } from "./radar";
 import "./viewer.css";
+import ReviewPanel from "./ReviewPanel";
+import { clockAt } from "./clock";
+import { AttemptBar, GameTimer } from "./GameTimer";
+import { useBoard, DrawingLayer, Roster, Toolbar, SaveSheet } from "./Board";
+import type { Shape } from "./strategies";
+import { slug } from "./map";
+import { c4Description } from "./c4";
 import { aliveChange } from "./motion";
 import { EconomySheet } from "./Economy";
 import type { BadgeOffsets } from "./badges";
-import { Kill, PlayerCard, UtilityLegend } from "./Hud";
+import { Kill, PlayerCard, SideEmblem, UtilityLegend } from "./Hud";
 
 const time = (s: number) =>
   Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
@@ -150,6 +159,7 @@ function OpeningReview({
   );
 }
 function HeatView({
+  controls,
   bg,
   contrast,
   data,
@@ -163,6 +173,7 @@ function HeatView({
   outlines,
   onMoment,
 }: {
+  controls: ReactNode;
   onMoment: (v: Visit) => void;
   terrain?: Terrain;
   contrast: boolean;
@@ -197,6 +208,7 @@ function HeatView({
           {t("rounds")} · {data.count}
         </span>
       </figcaption>
+      {controls}
       {data.kind !== "presence" && (
         <div
           className={
@@ -214,7 +226,7 @@ function HeatView({
                     : "mapContact",
             )}
             <strong>
-              {data.count ? data.eventRounds + " / " + data.count : "—"}
+              {data.count ? data.eventRounds + " / " + data.count : "N/A"}
             </strong>
           </div>
           {!data.opening && data.moments.length > 0 && (
@@ -316,7 +328,7 @@ function HeatView({
                 <span>
                   {name.replace("Bombsite", "").replace(/^Middle$/, "Mid")}
                 </span>
-                <b>{percent == null ? "—" : percent + "%"}</b>
+                <b>{percent == null ? "N/A" : percent + "%"}</b>
                 <i>
                   <i style={{ width: (percent ?? 0) + "%" }} />
                 </i>
@@ -346,6 +358,8 @@ export function Heatmaps({
 }) {
   const { t } = useUI();
   const [filter, change] = useState<Filter>(defaults);
+  const [individuals, setIndividuals] = useState<number[]>([-1, -1]);
+  const [selectedRounds, setSelectedRounds] = useState<number[]>([-1, -1]);
   const [contrast, setContrast] = useState(
     () =>
       typeof matchMedia !== "undefined" &&
@@ -358,6 +372,9 @@ export function Heatmaps({
     setRoute("");
   }
   function update(values: Partial<Filter>) {
+    if (values.side != null || values.group != null)
+      setSelectedRounds([-1, -1]);
+    if (values.player != null || values.group != null) setIndividuals([-1, -1]);
     change((old) => ({ ...old, ...values }));
     pick("");
   }
@@ -366,11 +383,95 @@ export function Heatmaps({
     b,
     sharedFloor,
   );
+  const games = useMemo(() => (b ? [a, b] : [a]), [a, b]);
   const views = useMemo(
     () =>
-      [a, ...(b ? [b] : [])].map((game) => heat(game, filter, project, level)),
-    [a, b, filter, project, level],
+      games.map((game, i) =>
+        heat(
+          game,
+          {
+            ...filter,
+            round: selectedRounds[i] < 0 ? undefined : selectedRounds[i],
+            player: individuals[i] >= 0 ? individuals[i] : filter.player,
+          },
+          project,
+          level,
+        ),
+      ),
+    [games, filter, selectedRounds, individuals, project, level],
   );
+  function controls(i: number) {
+    const game = games[i];
+    const side = (s: number) => (filter.group === 1 ? 5 - s : s);
+    const eligible = game.rounds
+      .map((r, index) => ({ r, index }))
+      .filter(({ r }) => !filter.side || side(r.side) === filter.side);
+    const team =
+      filter.group === 0
+        ? t("mine")
+        : filter.group === 1
+          ? t("enemy")
+          : t("both");
+    return (
+      <div className="heatScope">
+        <div>
+          <b>{filter.player === 10 ? t("meOnly") : team}</b>
+          {filter.side !== 0 && (
+            <span>
+              {filter.group === 1 ? t("enemyPair") : t("ourPair")}{" "}
+              {filter.side === 3 ? "CT" : "T"} ·{" "}
+              {filter.group === 1 ? t("ourPair") : t("enemyPair")}{" "}
+              {filter.side === 3 ? "T" : "CT"}
+            </span>
+          )}
+        </div>
+        <div>
+          <Dropdown
+            value={selectedRounds[i]}
+            aria-label={titles[i] + " · " + t("oneRound")}
+            onChange={(e) => {
+              setSelectedRounds(
+                selectedRounds.map((n, j) => (j === i ? +e.target.value : n)),
+              );
+              pick("");
+            }}
+          >
+            <option value={-1}>
+              {t("allRounds")} ({eligible.length})
+            </option>
+            {eligible.map(({ r, index }) => (
+              <option value={index} key={index}>
+                {t("oneRound")} {index + 1} · {side(r.side) === 3 ? "CT" : "T"}{" "}
+                · {t(r.winner === side(r.side) ? "win" : "loss")}
+              </option>
+            ))}
+          </Dropdown>
+          {b && filter.group !== -1 && filter.player !== 10 && (
+            <Dropdown
+              value={individuals[i]}
+              aria-label={titles[i] + " · " + t("player")}
+              onChange={(e) => {
+                setIndividuals(
+                  individuals.map((n, j) => (j === i ? +e.target.value : n)),
+                );
+                pick("");
+              }}
+            >
+              <option value={-1}>{t("whole")}</option>
+              {game.names.map(
+                (n, j) =>
+                  Number(j >= 5) === filter.group && (
+                    <option key={j} value={j}>
+                      {j + 1} · {n}
+                    </option>
+                  ),
+              )}
+            </Dropdown>
+          )}
+        </div>
+      </div>
+    );
+  }
   const max = Math.max(...views.map((v) => v.peak));
   function jumpTo(i: number, visit: Visit) {
     // Keep the whole team and follow-up visible after an opening death.
@@ -544,6 +645,7 @@ export function Heatmaps({
           <div className="heatViews">
             {views.map((data, i) => (
               <HeatView
+                controls={controls(i)}
                 key={i}
                 {...{
                   bg,
@@ -636,7 +738,8 @@ export function Heatmaps({
               {comparable && diff(zone) > 0 && (
                 <p className="difference">
                   <b>
-                    Δ {(diff(zone) * 100).toFixed(1)} {t("pp")}
+                    {titles[0]} · {+(share(zone, 0) * 100).toFixed(1)}% /{" "}
+                    {titles[1]} · {+(share(zone, 1) * 100).toFixed(1)}%
                   </b>{" "}
                   {zone === zones[0] ? t("deltaZone") : t("rounds")}
                 </p>
@@ -659,7 +762,7 @@ export function Heatmaps({
                       <strong>
                         {view.count
                           ? Math.round((100 * first.length) / view.count) + "%"
-                          : "—"}
+                          : "N/A"}
                       </strong>{" "}
                       <small>
                         {first.length} / {view.count} · {t("rounds")}
@@ -670,7 +773,7 @@ export function Heatmaps({
                             ? "firstVisit"
                             : "firstEvent",
                         )}{" "}
-                        <b>{start != null ? time(start) : "—"}</b>
+                        <b>{start != null ? time(start) : "N/A"}</b>
                       </p>
                       {first.length > 0 && view.group !== -1 && (
                         <p className="winCount">
@@ -775,13 +878,29 @@ export function Heatmaps({
   );
 }
 type Controls = {
+  identity: string;
+  review: boolean;
+  closeReview: () => void;
   game: Replay;
   initial?: Visit;
   hidden: boolean;
   seekTo?: Visit;
   sharedFloor: FloorState;
 };
-function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
+function Film({
+  game,
+  initial,
+  hidden,
+  seekTo,
+  sharedFloor,
+  review,
+  identity,
+  closeReview,
+}: Controls) {
+  const [visited, keep] = useState(false);
+  useEffect(() => {
+    if (review) keep(true);
+  }, [review]);
   const { t } = useUI();
   const selfLabel = t("yourself");
   const [index, select] = useState(initial?.round ?? 0);
@@ -791,32 +910,11 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     Math.max(0, (initial?.t ?? 0) - (initial?.lead ?? 2)),
   );
   const [focus, follow] = useState(initial?.player ?? -1),
-    [rival, pair] = useState(initial?.opponent ?? -1),
-    [zoom, setZoom] = useState(1);
+    [rival, pair] = useState(initial?.opponent ?? -1);
   const ref = useRef<HTMLCanvasElement>(null);
   const offsets = useRef<BadgeOffsets>(new Map());
   const current = useRef(position);
-  const camera = useRef({ x: W / 2, y: H / 2 });
-  const drag = useRef<{ x: number; y: number; id: number } | null>(null);
   const repaint = useRef<(() => void) | null>(null);
-  function magnify(point = { x: W / 2, y: H / 2 }) {
-    drag.current = null;
-    camera.current = point;
-    tags.current.clear();
-    offsets.current.clear();
-    setZoom(zoom > 1 ? 1 : 2);
-  }
-  function moveCamera(x: number, y: number) {
-    const limit = (v: number, length: number) => {
-      const pad = length / (2 * zoom);
-      return Math.max(pad, Math.min(length - pad, v));
-    };
-    camera.current = {
-      x: limit(camera.current.x + x, W),
-      y: limit(camera.current.y + y, H),
-    };
-    if (!playing) repaint.current?.();
-  }
   const [economy, showEconomy] = useState(false);
   const rail = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -857,6 +955,35 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   }, [showNames]);
   const rd = game.rounds[index];
   const field = useField(game, undefined, sharedFloor);
+  const [editing, edit] = useState(false);
+  const [saving, save] = useState(false);
+  const drawing = editing && !hidden && !playing;
+  const board = useBoard(index + "/" + field.level, drawing);
+  const control = useMapZoom(
+    !drawing && focus >= 0,
+    drawing ? board.tool : undefined,
+  );
+  const { view } = control;
+  const { zoom } = view;
+  const camera = useRef(view);
+  useLayoutEffect(() => {
+    camera.current = view;
+    tags.current.clear();
+    offsets.current.clear();
+    repaint.current?.();
+  }, [view]);
+  const toggleDraw = useCallback(() => {
+    play(false);
+    setPosition(current.current);
+    edit((v) => !v);
+    save(false);
+  }, []);
+  useEffect(() => {
+    if (playing || hidden) edit(false);
+  }, [playing, hidden]);
+  useEffect(() => {
+    save(false);
+  }, [index, field.level]);
   const seek = useCallback((n: number) => {
     tags.current.clear();
     offsets.current.clear();
@@ -878,7 +1005,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   useEffect(() => {
     if (!seekTo) return;
     if (seekTo.level) field.setFloor(seekTo.level);
-    if (seekTo.player === -1) setZoom(1);
+    if (seekTo.player === -1) control.reset();
     select(seekTo.round);
     follow(seekTo.player);
     pair(seekTo.opponent ?? -1);
@@ -887,6 +1014,7 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   }, [seekTo, seek]);
   useEffect(() => {
     if (hidden) {
+      setPosition(current.current);
       play(false);
       return;
     }
@@ -902,15 +1030,16 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
         game,
         rd,
         current.current,
-        focus,
+        drawing ? -1 : focus,
         rival,
         tags.current,
-        zoom,
+        camera.current.zoom,
         field.level,
         camera.current,
         selfLabel,
         showNames,
         offsets.current,
+        drawing,
       );
     repaint.current = paint;
     const render = (now: number) => {
@@ -922,8 +1051,11 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
         );
       last = now;
       paint();
-      if (!playing) return;
-      if (now - reported > 70 || current.current >= rd.duration) {
+      if (!playing) {
+        setPosition(current.current);
+        return;
+      }
+      if (now - reported > 48 || current.current >= rd.duration) {
         reported = now;
         setPosition(current.current);
       }
@@ -962,14 +1094,15 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     field.level,
     rival,
     playing ? 0 : position,
+    drawing,
     selfLabel,
     showNames,
-    zoom,
     hidden,
   ]);
   useEffect(() => {
     if (hidden || economy) return;
     function key(e: KeyboardEvent) {
+      if (document.querySelector(".guidePanel[open]")) return;
       if (
         e.altKey ||
         e.metaKey ||
@@ -979,6 +1112,15 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
         )
       )
         return;
+      if (
+        (e.code === "KeyD" || (e.key === "Escape" && drawing)) &&
+        !e.repeat &&
+        !e.shiftKey
+      ) {
+        e.preventDefault();
+        toggleDraw();
+        return;
+      }
       if (e.code === "KeyN" && !e.shiftKey && !e.repeat) {
         e.preventDefault();
         toggleNames();
@@ -1017,9 +1159,55 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [rd, hidden, toggle, seek, economy, toggleNames]);
+  }, [rd, hidden, toggle, seek, economy, toggleNames, drawing, toggleDraw]);
   const players = interpolate(rd.frames, position);
+  const clock = clockAt(rd, position);
+  const base: Shape[] = drawing
+    ? players.flatMap((player, slot) => {
+        if (
+          !player ||
+          !visible(field.level, player, game.map) ||
+          board.items.some((s) => s.slot === slot)
+        )
+          return [];
+        const { x, y } = field.project(player);
+        if (x < 0 || x > W || y < 0 || y > H) return [];
+        return [
+          {
+            kind: "drawPlayer" as const,
+            slot,
+            points: [{ x: Math.round(x), y: Math.round(y) }],
+          },
+        ];
+      })
+    : [];
+  const tactical = {
+    ...board,
+    items: [...base, ...board.items],
+    change: (value: Shape[] | 1 | -1) =>
+      board.change(
+        Array.isArray(value)
+          ? value.filter((item) => !base.includes(item))
+          : value,
+      ),
+  };
   const tracked = players[focus];
+  useLayoutEffect(() => {
+    if (!drawing || focus < 0) return;
+    const { dx, dy } = cameraView(
+      players,
+      rd,
+      position,
+      focus,
+      field.project,
+      camera.current,
+      camera.current.zoom,
+    );
+    control.center(
+      (W / 2 - dx) / camera.current.zoom,
+      (H / 2 - dy) / camera.current.zoom,
+    );
+  }, [drawing, focus]);
   const actualFloor: Level =
     tracked && visible("lower", tracked, game.map) ? "lower" : "upper";
   const hasFloors = field.level !== "all";
@@ -1034,10 +1222,9 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
     !players.some((p) => p && visible(field.level, p, game.map));
   const goFloor = (level: Level) => {
     field.setFloor(level);
-    camera.current = { x: W / 2, y: H / 2 };
     follow(-1);
     pair(-1);
-    setZoom(1);
+    control.reset();
     tags.current.clear();
     offsets.current.clear();
   };
@@ -1108,365 +1295,445 @@ function Film({ game, initial, hidden, seekTo, sharedFloor }: Controls) {
   const onPlayer = (i: number) => {
     follow(focus === i ? -1 : i);
     pair(-1);
-    if (focus === i) setZoom(1);
+    if (focus === i) control.reset();
   };
   return (
-    <div className="film">
-      <aside className="people">
-        {[0, 1].map((team) => (
-          <section key={team} className={"squad" + team}>
-            <h3>
-              <span>
-                <i className="teamShape" aria-hidden="true" />
-                {t(team ? "enemy" : "mine")} ·{" "}
-                {(rd.side === 2) !== !!team ? "T" : "CT"}
-              </span>
-              <b>
-                {players.slice(team * 5, team * 5 + 5).filter(Boolean).length}/5
-              </b>
-            </h3>
-            {game.names.slice(team * 5, team * 5 + 5).map((n, j) => {
-              const i = team * 5 + j,
-                p = players[i];
-              return (
-                <PlayerCard
-                  key={i}
-                  i={i}
-                  p={p}
-                  name={n}
-                  self={i === game.me}
-                  selected={focus === i || rival === i}
-                  follow={() => onPlayer(i)}
-                />
-              );
-            })}
-          </section>
-        ))}
-        {focus >= 0 ? (
-          <div className="pairPicker">
-            <Choice
-              label="rival"
-              v={rival}
-              set={(v) => pair(+v)}
-              options={[
-                [-1, t("rival")],
-                ...game.names
-                  .map((name, i): [number, string] => [i, name])
-                  .filter(([i]) => focus >= 5 !== i >= 5),
-              ]}
-            />
-          </div>
-        ) : (
-          <p>{t("follow")}</p>
-        )}
-      </aside>
-      <div className="screen">
-        <div className="roundMenu">
-          <strong className="squad0" aria-label={t("mine") + " " + score[0]}>
-            <i className="teamShape" aria-hidden="true" />
-            {score[0]}
-          </strong>
-          <button
-            className="icon"
-            disabled={index === 0}
-            aria-label={t("prevRound")}
-            onClick={() => jump(index - 1)}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <Choice
-            label="oneRound"
-            v={index}
-            set={(s) => jump(+s)}
-            options={game.rounds.map((r, i) => [
-              i,
-              t("oneRound") +
-                " " +
-                (i + 1) +
-                " · " +
-                (r.side === 2 ? "T" : "CT"),
-            ])}
-          />
-          <button
-            className="icon"
-            disabled={index === game.rounds.length - 1}
-            aria-label={t("nextRound")}
-            onClick={() => jump(index + 1)}
-          >
-            <ChevronRight size={18} />
-          </button>
-          <strong className="squad1" aria-label={t("enemy") + " " + score[1]}>
-            {score[1]}
-            <i className="teamShape" aria-hidden="true" />
-          </strong>
-        </div>
-        <div className="mapStage">
-          <canvas
-            width={W * 2}
-            height={H * 2}
-            ref={ref}
-            aria-label={game.map + " · " + t("film")}
-            role="img"
-            aria-description={t("markerKey") + " " + t("panHint")}
-            tabIndex={zoom > 1 && focus < 0 ? 0 : undefined}
-            onKeyDown={(e) => {
-              if (
-                zoom <= 1 ||
-                focus >= 0 ||
-                !["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(
-                  e.key,
-                ) ||
-                e.altKey ||
-                e.ctrlKey ||
-                e.metaKey
-              )
-                return;
-              e.preventDefault();
-              e.stopPropagation();
-              moveCamera(
-                45 *
-                  (Number(e.key === "ArrowRight") -
-                    Number(e.key === "ArrowLeft")),
-                45 *
-                  (Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp")),
-              );
-            }}
-            className={
-              zoom > 1 ? (focus < 0 ? "pannable" : "tracking") : "zoomable"
+    <>
+      {(visited || review) && (
+        <ReviewPanel
+          key={identity}
+          active={review}
+          identity={identity}
+          game={game}
+          field={field}
+          snapshot={{
+            round: index,
+            t: position,
+            level: field.level,
+            player: focus,
+            opponent: rival,
+            won: rd.side === rd.winner,
+            items: board.items,
+            note: "",
+          }}
+          jump={(v, items) => {
+            const level = v.level ?? field.level;
+            field.setFloor(level);
+            play(false);
+            control.reset();
+            select(v.round);
+            follow(v.player);
+            pair(v.opponent ?? -1);
+            seek(Math.max(0, v.t - (v.lead ?? 3)));
+            save(false);
+            if (items?.length) {
+              board.load(v.round + "/" + level, items);
+              edit(true);
             }
-            onDoubleClick={(e) => {
-              const r = e.currentTarget.getBoundingClientRect();
-              const k = Math.min(r.width / W, r.height / H);
-              const x = (e.clientX - r.left - r.width / 2) / k + W / 2,
-                y = (e.clientY - r.top - r.height / 2) / k + H / 2;
-              if (x >= 0 && x <= W && y >= 0 && y <= H) magnify({ x, y });
-            }}
-            onPointerDown={(e) => {
-              if (zoom === 1 || focus >= 0 || e.button !== 0 || !e.isPrimary)
-                return;
-              e.currentTarget.setPointerCapture(e.pointerId);
-              drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
-            }}
-            onLostPointerCapture={() => {
-              drag.current = null;
-            }}
-            onPointerMove={(e) => {
-              const last = drag.current;
-              if (!last || last.id !== e.pointerId || zoom === 1 || focus >= 0)
-                return;
-              const { clientWidth: w, clientHeight: h } = e.currentTarget;
-              const k = zoom * Math.min(w / W, h / H);
-              if (!k) return;
-              moveCamera((last.x - e.clientX) / k, (last.y - e.clientY) / k);
-              last.x = e.clientX;
-              last.y = e.clientY;
-            }}
-          />
-          {offFloor && (
-            <button className="changeFloor" onClick={() => goFloor(other)}>
-              {t("otherFloor")} ·{" "}
-              {t(other === "lower" ? "downstairs" : "upper")} →
-            </button>
-          )}
-        </div>
-        <div className="mapActions">
-          <div
-            className="mapTag"
-            onChangeCapture={(e) => {
-              if (e.target instanceof HTMLSelectElement)
-                goFloor(e.target.value as Level);
-            }}
-          >
-            {field.caption}
-          </div>
-          <button
-            type="button"
-            className="namesToggle"
-            aria-pressed={showNames}
-            aria-keyshortcuts="N"
-            aria-label={t("showNameTags")}
-            title={t("showNameTags") + " (N)"}
-            onClick={toggleNames}
-          >
-            {showNames ? (
-              <Eye size={16} aria-hidden="true" />
-            ) : (
-              <EyeOff size={16} aria-hidden="true" />
-            )}
-            {t("nameTags")}
-          </button>
-          <button
-            className="icon magnify"
-            title={t("zoom")}
-            aria-label={t("zoom")}
-            aria-pressed={zoom > 1}
-            onClick={() => magnify()}
-          >
-            {zoom > 1 ? <ZoomOut size={18} /> : <ZoomIn size={18} />}
-          </button>
-        </div>
-      </div>
-      <aside className="feed">
-        <h3>
-          {t("feed")}{" "}
-          {strength ? (
-            <small
-              className="aliveChange"
-              title={t("aliveChange")}
-              aria-label={
-                t("aliveChange") +
-                " " +
-                strength.before.join(" v ") +
-                " → " +
-                strength.after.join(" v ")
-              }
-            >
-              <span>{strength.before.join("v")} → </span>
-              <b className="squad0">{strength.after[0]}</b>v
-              <b className="squad1">{strength.after[1]}</b>
-            </small>
-          ) : (
-            <small>{rival >= 0 ? t("allRounds") : plays.length}</small>
-          )}
-        </h3>
-        <div className="duels" ref={feed}>
-          {plays.map((e, i) => (
-            <Kill
-              key={i}
-              event={e}
-              names={game.names}
-              me={game.me}
-              current={i === active}
-              seen={e.num < index || (e.num === index && e.t <= position)}
-              stamp={(rival >= 0 ? "R" + (e.num + 1) + " · " : "") + time(e.t)}
-              go={() => {
-                select(e.num);
-                seek(Math.max(0, e.t - 2));
-                play(true);
-              }}
-            />
+            closeReview();
+          }}
+        />
+      )}
+      <div className="film" hidden={review}>
+        <aside className="people">
+          {[0, 1].map((team) => (
+            <section key={team} className={"squad" + team}>
+              <h3>
+                <span>
+                  <SideEmblem side={team ? 5 - rd.side : rd.side} />
+                  {t(team ? "enemy" : "mine")} ·{" "}
+                  {(rd.side === 2) !== !!team ? "T" : "CT"}
+                </span>
+                <b>
+                  {players.slice(team * 5, team * 5 + 5).filter(Boolean).length}
+                  /5
+                </b>
+              </h3>
+              {game.names.slice(team * 5, team * 5 + 5).map((n, j) => {
+                const i = team * 5 + j,
+                  p = players[i];
+                return (
+                  <PlayerCard
+                    key={i}
+                    i={i}
+                    p={p}
+                    name={n}
+                    self={i === game.me}
+                    selected={focus === i || rival === i}
+                    follow={() => onPlayer(i)}
+                  />
+                );
+              })}
+            </section>
           ))}
-          {!plays.length && <p>{t("noEvents")}</p>}
-        </div>
-      </aside>
-      <div className="deck">
-        {economy && rd.economy && (
-          <EconomySheet
-            buy={rd.economy}
-            me={game.me}
-            side={rd.side}
-            names={game.names}
-            round={index + 1}
-            close={() => showEconomy(false)}
-          />
-        )}
-        <div className="railTools">
-          {rd.economy && (
-            <button
-              className="economyBtn"
-              aria-haspopup="dialog"
-              onClick={() => {
-                play(false);
-                showEconomy(true);
-              }}
-            >
-              <Wallet size={15} />
-              {t("buy")}
-            </button>
+          {focus >= 0 ? (
+            <div className="pairPicker">
+              <Choice
+                label="rival"
+                v={rival}
+                set={(v) => pair(+v)}
+                options={[
+                  [-1, t("rival")],
+                  ...game.names
+                    .map((name, i): [number, string] => [i, name])
+                    .filter(([i]) => focus >= 5 !== i >= 5),
+                ]}
+              />
+            </div>
+          ) : (
+            <p>{t("follow")}</p>
           )}
-          <div ref={rail} className="roundsRail">
-            {game.rounds.map((r, i) => (
-              <button
-                key={i}
-                title={
-                  t("oneRound") +
-                  " " +
-                  (i + 1) +
-                  " · " +
-                  t(r.side === r.winner ? "win" : "loss")
-                }
-                aria-label={
-                  t("oneRound") +
-                  " " +
-                  (i + 1) +
-                  " · " +
-                  t(r.side === r.winner ? "win" : "loss")
-                }
-                aria-pressed={i === index}
-                className={r.side === r.winner ? "visitWin" : "visitLoss"}
-                onClick={() => jump(i)}
+        </aside>
+        <div className="screen">
+          <div className="replayTop">
+            <div className="topRow">
+              <div
+                className="roundMenu"
+                data-round={index + 1 + " · " + (rd.side === 2 ? "T" : "CT")}
               >
-                {r.side === r.winner ? (
-                  <Check size={11} aria-hidden="true" />
-                ) : (
-                  <X size={11} aria-hidden="true" />
-                )}
-                {i + 1}
+                <button
+                  className="icon"
+                  disabled={index === 0}
+                  aria-label={t("prevRound")}
+                  onClick={() => jump(index - 1)}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <Choice
+                  label="oneRound"
+                  v={index}
+                  set={(s) => jump(+s)}
+                  options={game.rounds.map((r, i) => [
+                    i,
+                    t("oneRound") +
+                      " " +
+                      (i + 1) +
+                      " · " +
+                      (r.side === 2 ? "T" : "CT"),
+                  ])}
+                />
+                <button
+                  className="icon"
+                  disabled={index === game.rounds.length - 1}
+                  aria-label={t("nextRound")}
+                  onClick={() => jump(index + 1)}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+              <div className="clockScore">
+                <strong
+                  className="squad0"
+                  aria-label={t("mine") + " " + score[0]}
+                >
+                  <SideEmblem side={rd.side} />
+                  {score[0]}
+                </strong>
+                <GameTimer clock={clock} />
+                <strong
+                  className="squad1"
+                  aria-label={t("enemy") + " " + score[1]}
+                >
+                  {score[1]}
+                  <SideEmblem side={5 - rd.side} />
+                </strong>
+              </div>
+              <button
+                type="button"
+                className="drawBtn"
+                aria-label={t(drawing ? "drawDone" : "drawMode")}
+                aria-pressed={drawing}
+                title={t(drawing ? "drawDone" : "drawMode") + " (D)"}
+                aria-keyshortcuts="D"
+                onClick={toggleDraw}
+              >
+                {drawing ? <Check size={18} /> : <PenLine size={17} />}
+                <span>{t(drawing ? "drawDone" : "drawMode")}</span>
               </button>
-            ))}
+            </div>
+            <div className="clockDetail">
+              {clock.attempt || clock.outcome ? (
+                <AttemptBar clock={clock} names={game.names} />
+              ) : (
+                <div className="liveSides">
+                  <b className="squad0">
+                    {rd.side === 2 ? "T" : "CT"} ·{" "}
+                    {players.slice(0, 5).filter(Boolean).length}/5
+                  </b>
+                  <span>
+                    {t("elapsedTime")} {time(position)}
+                  </span>
+                  <b className="squad1">
+                    {players.slice(5, 10).filter(Boolean).length}/5 ·{" "}
+                    {rd.side === 2 ? "CT" : "T"}
+                  </b>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="mapStage" {...control.stage}>
+            <canvas
+              width={W * 2}
+              height={H * 2}
+              ref={ref}
+              aria-label={game.map + " · " + t("film")}
+              role="img"
+              aria-description={[
+                t("markerKey"),
+                t("panHint"),
+                !drawing && c4Description(game, rd, position, t),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              {...control.canvas}
+            />
+            {drawing && (
+              <DrawingLayer
+                map={game.map}
+                level={field.level}
+                key={board.scope + board.tool}
+                board={tactical}
+                zoom={zoom}
+                dx={W / 2 - view.x * zoom}
+                dy={H / 2 - view.y * zoom}
+              />
+            )}
+            {!drawing && offFloor && (
+              <button className="changeFloor" onClick={() => goFloor(other)}>
+                {t("otherFloor")} ·{" "}
+                {t(other === "lower" ? "downstairs" : "upper")} →
+              </button>
+            )}
+          </div>
+          <div className="mapActions">
+            {drawing ? (
+              <div className="inkDock">
+                {saving ? (
+                  <SaveSheet
+                    items={tactical.items}
+                    map={slug(game.map)}
+                    level={field.level}
+                    onSaved={() => {}}
+                    close={() => save(false)}
+                  />
+                ) : (
+                  <>
+                    {board.tool === "drawPlayer" && (
+                      <Roster board={board} side={rd.side} names={game.names} />
+                    )}
+                    <div className="inkLine">
+                      <Toolbar board={board}>
+                        <button
+                          className="icon saveReplay"
+                          title={t("tacticSave")}
+                          aria-label={t("tacticSave")}
+                          onClick={() => save(true)}
+                        >
+                          <Save size={18} />
+                        </button>
+                      </Toolbar>
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : (
+              <>
+                <div
+                  className="mapTag"
+                  onChangeCapture={(e) => {
+                    if (e.target instanceof HTMLSelectElement)
+                      goFloor(e.target.value as Level);
+                  }}
+                >
+                  {field.caption}
+                </div>
+                <button
+                  type="button"
+                  className="namesToggle"
+                  aria-pressed={showNames}
+                  aria-keyshortcuts="N"
+                  aria-label={t("showNameTags")}
+                  title={t("showNameTags") + " (N)"}
+                  onClick={toggleNames}
+                >
+                  {showNames ? (
+                    <Eye size={16} aria-hidden="true" />
+                  ) : (
+                    <EyeOff size={16} aria-hidden="true" />
+                  )}
+                  {t("nameTags")}
+                </button>
+              </>
+            )}
+            <ZoomControls control={control} />
           </div>
         </div>
-        <div className="transport">
-          <button
-            className="icon"
-            aria-label={t(playing ? "pause" : "play")}
-            onClick={toggle}
-          >
-            {playing ? <Pause size={19} /> : <Play size={19} />}
-          </button>
-          <time>
-            {time(position)} <span>/ {time(rd.duration)}</span>
-          </time>
-          <div className="timeline">
-            <input
-              type="range"
-              min="0"
-              max={rd.duration}
-              step="any"
-              value={position}
-              aria-label={t("seek")}
-              aria-valuetext={time(position) + " / " + time(rd.duration)}
-              style={
-                {
-                  "--done": (100 * position) / rd.duration + "%",
-                } as CSSProperties
-              }
-              onChange={(e) => seek(+e.target.value)}
-            />
-            {rd.events
-              .filter((e) => e.kind === "death" || e.kind === "bomb")
-              .map((e, i) => (
-                <i
-                  key={i}
-                  className={squad(e.by)}
-                  style={{
-                    left:
-                      "clamp(0px, " +
-                      (100 * e.t) / rd.duration +
-                      "%, 100% - 3px)",
-                    background: e.kind === "bomb" ? "#ff5d58" : undefined,
-                  }}
-                />
-              ))}
+        <aside className="feed">
+          <h3>
+            {t("feed")}{" "}
+            {strength ? (
+              <small
+                className="aliveChange"
+                title={t("aliveChange")}
+                aria-label={
+                  t("aliveChange") +
+                  " " +
+                  strength.before.join(" v ") +
+                  " → " +
+                  strength.after.join(" v ")
+                }
+              >
+                <span>{strength.before.join("v")} → </span>
+                <b className="squad0">{strength.after[0]}</b>v
+                <b className="squad1">{strength.after[1]}</b>
+              </small>
+            ) : (
+              <small>{rival >= 0 ? t("allRounds") : plays.length}</small>
+            )}
+          </h3>
+          <div className="duels" ref={feed}>
+            {plays.map((e, i) => (
+              <Kill
+                key={i}
+                event={e}
+                names={game.names}
+                me={game.me}
+                current={i === active}
+                seen={e.num < index || (e.num === index && e.t <= position)}
+                stamp={
+                  (rival >= 0 ? "R" + (e.num + 1) + " · " : "") + time(e.t)
+                }
+                go={() => {
+                  select(e.num);
+                  seek(Math.max(0, e.t - 2));
+                  play(true);
+                }}
+              />
+            ))}
+            {!plays.length && <p>{t("noEvents")}</p>}
           </div>
-          <Choice
-            label="speed"
-            v={speed}
-            set={(s) => setSpeed(+s)}
-            options={[0.25, 0.5, 1, 2, 4, 8].map((n) => [n, n + "×"])}
-          />
+        </aside>
+        <div className="deck">
+          {economy && rd.economy && (
+            <EconomySheet
+              buy={rd.economy}
+              me={game.me}
+              side={rd.side}
+              names={game.names}
+              round={index + 1}
+              close={() => showEconomy(false)}
+            />
+          )}
+          <div className="railTools">
+            {rd.economy && (
+              <button
+                className="economyBtn"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  play(false);
+                  showEconomy(true);
+                }}
+              >
+                <Wallet size={15} />
+                {t("buy")}
+              </button>
+            )}
+            <div ref={rail} className="roundsRail">
+              {game.rounds.map((r, i) => (
+                <button
+                  key={i}
+                  title={
+                    t("oneRound") +
+                    " " +
+                    (i + 1) +
+                    " · " +
+                    t(r.side === r.winner ? "win" : "loss")
+                  }
+                  aria-label={
+                    t("oneRound") +
+                    " " +
+                    (i + 1) +
+                    " · " +
+                    t(r.side === r.winner ? "win" : "loss")
+                  }
+                  aria-pressed={i === index}
+                  className={r.side === r.winner ? "visitWin" : "visitLoss"}
+                  onClick={() => jump(i)}
+                >
+                  {r.side === r.winner ? (
+                    <Check size={11} aria-hidden="true" />
+                  ) : (
+                    <X size={11} aria-hidden="true" />
+                  )}
+                  {i + 1}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="transport">
+            <button
+              className="icon"
+              aria-label={t(playing ? "pause" : "play")}
+              onClick={toggle}
+            >
+              {playing ? <Pause size={19} /> : <Play size={19} />}
+            </button>
+            <time>
+              {time(position)} <span>/ {time(rd.duration)}</span>
+            </time>
+            <div className="timeline">
+              <input
+                type="range"
+                min="0"
+                max={rd.duration}
+                step="any"
+                value={position}
+                aria-label={t("seek")}
+                aria-valuetext={time(position) + " / " + time(rd.duration)}
+                style={
+                  {
+                    "--done": (100 * position) / rd.duration + "%",
+                  } as CSSProperties
+                }
+                onChange={(e) => seek(+e.target.value)}
+              />
+              {rd.events
+                .filter((e) => e.kind === "death" || e.kind === "bomb")
+                .map((e, i) => (
+                  <i
+                    key={i}
+                    className={squad(e.by)}
+                    style={{
+                      left:
+                        "clamp(0px, " +
+                        (100 * e.t) / rd.duration +
+                        "%, 100% - 3px)",
+                      background: e.kind === "bomb" ? "#ff5d58" : undefined,
+                    }}
+                  />
+                ))}
+            </div>
+            <Choice
+              label="speed"
+              v={speed}
+              set={(s) => setSpeed(+s)}
+              options={[0.25, 0.5, 1, 2, 4, 8].map((n) => [n, n + "×"])}
+            />
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
 export default function Viewer({
+  identity,
   game,
   back,
   clear,
   initial,
   compare,
 }: {
+  identity: string;
   compare?: () => void;
   game: Replay;
   back: () => void;
@@ -1475,6 +1742,7 @@ export default function Viewer({
 }) {
   const { t } = useUI();
   const sharedFloor = useFloor(game.map, initial?.level);
+  const [review, setReview] = useState(false);
   const [keepHeat, remember] = useState(false);
   const [showHeat, toggle] = useState(false),
     [visit, go] = useState<Visit>();
@@ -1482,11 +1750,11 @@ export default function Viewer({
     [help, explain] = useState(false);
   const shell = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
-    // The two tabs share a scroll container. After selecting a round low
+    // The tabs share a scroll container. After selecting a round low
     // on a phone, place the player and its controls back in view.
     const panel = shell.current?.closest(".panel");
     if (panel) panel.scrollTop = 0;
-  }, [showHeat, visit]);
+  }, [showHeat, visit, review]);
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", update);
@@ -1513,19 +1781,36 @@ export default function Viewer({
           <span>{t("data")}</span>
         </button>
         <div className="segmented">
-          <button aria-pressed={!showHeat} onClick={() => toggle(false)}>
+          <button
+            aria-pressed={!showHeat && !review}
+            onClick={() => {
+              setReview(false);
+              toggle(false);
+            }}
+          >
             <Activity size={16} />
             {t("film")}
           </button>
           <button
             aria-pressed={showHeat}
             onClick={() => {
+              setReview(false);
               remember(true);
               toggle(true);
             }}
           >
             <MapIcon size={16} />
             {t("heat")}
+          </button>
+          <button
+            className="reviewTab"
+            aria-pressed={review}
+            onClick={() => {
+              toggle(false);
+              setReview(true);
+            }}
+          >
+            {t("reviewTab")}
           </button>
           {compare && (
             <button
@@ -1550,7 +1835,8 @@ export default function Viewer({
             className="icon"
             aria-label={t("guide")}
             title={t("guide")}
-            aria-pressed={help}
+            aria-haspopup="dialog"
+            aria-expanded={help}
             onClick={() => explain(!help)}
           >
             <CircleHelp size={18} />
@@ -1567,24 +1853,22 @@ export default function Viewer({
           )}
         </div>
       </div>
-      {help && (
-        <button className="guidePanel" onClick={() => explain(false)}>
-          <Clock3 size={18} />
-          <span>
-            {t("markerKey")} {t("guideBody")} {t("panHint")}
-            <br />
-            <br />
-            {t("hudGuide")}
-            <UtilityLegend />
-            {t("topoHint")}
-          </span>
-        </button>
-      )}
+      {help && <ReplayGuide close={() => explain(false)} />}
       <div hidden={showHeat} className="filmSlot">
         <Film
           game={game}
           sharedFloor={sharedFloor}
-          hidden={showHeat}
+          identity={identity}
+          review={review}
+          closeReview={() => {
+            setReview(false);
+            shell.current
+              ?.querySelector<HTMLButtonElement>(
+                ".viewHeader .segmented button",
+              )
+              ?.focus({ preventScroll: true });
+          }}
+          hidden={showHeat || review}
           initial={initial}
           seekTo={visit}
         />
@@ -1603,5 +1887,45 @@ export default function Viewer({
         </div>
       )}
     </section>
+  );
+}
+
+function ReplayGuide({ close }: { close: () => void }) {
+  const { t } = useUI();
+  const ref = useModal();
+  return (
+    <dialog
+      ref={ref}
+      className="guidePanel"
+      aria-label={t("guide")}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+      onCancel={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        close();
+      }}
+    >
+      <div>
+        <header>
+          <h3>{t("guide")}</h3>
+          <button className="icon" aria-label={t("close")} onClick={close}>
+            <X size={18} />
+          </button>
+        </header>
+        <span>
+          {t("drawHint")} {t("clockHint")}
+          <br />
+          <br />
+          {t("markerKey")} {t("c4Key")} {t("guideBody")} {t("panHint")}
+          <br />
+          <br />
+          {t("hudGuide")}
+          <UtilityLegend />
+          {t("topoHint")}
+        </span>
+      </div>
+    </dialog>
   );
 }

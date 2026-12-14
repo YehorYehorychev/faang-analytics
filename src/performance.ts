@@ -12,7 +12,7 @@ export function swingPercent(value: unknown): number | null {
 }
 
 export function signedPercent(n?: number | null) {
-  if (n == null) return "—";
+  if (n == null) return "N/A";
   const v = Math.abs(n).toFixed(2);
   return (v === "0.00" ? "" : n < 0 ? "−" : "+") + v + "%";
 }
@@ -24,24 +24,26 @@ export function levelInfo(level: number | null, elo: number | null) {
   const floors = [0, 100, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
   const limit = floors[level + 1];
   return {
-    color:
-      level === 1
-        ? "#f7faff"
-        : level <= 3
-          ? "#52fa85"
-          : level <= 7
-            ? "#ffdf3d"
-            : level <= 9
-              ? "#ff9738"
-              : "#ff5555",
+    level,
     remaining:
       elo != null && elo >= floors[level] && elo < limit ? limit - elo : null,
   };
 }
 
-export function diff(k: number | null, d: number | null) {
-  if (k == null || d == null) return "—";
-  return k === d ? "0" : (k > d ? "+" : "−") + Math.abs(k - d);
+export function duelResult(won?: number | null, attempts?: number | null) {
+  if (
+    won == null ||
+    attempts == null ||
+    !Number.isInteger(won) ||
+    !Number.isInteger(attempts) ||
+    won < 0 ||
+    won > attempts
+  )
+    return null;
+  return {
+    count: won + " / " + attempts,
+    rate: attempts ? Math.round((100 * won) / attempts) + "%" : null,
+  };
 }
 
 export type DuelStats = Pick<
@@ -53,6 +55,7 @@ export type DuelStats = Pick<
   | "won1v2"
   | "played1v2"
   | "utility"
+  | "flashes"
   | "flashed"
 >;
 export function teamPerformance(players: Member[]): DuelStats {
@@ -71,6 +74,7 @@ export function teamPerformance(players: Member[]): DuelStats {
     won1v2: sum("won1v2"),
     played1v2: sum("played1v2"),
     utility: sum("utility"),
+    flashes: sum("flashes"),
     flashed: sum("flashed"),
   };
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import {
   levelInfo,
-  diff,
+  duelResult,
   signedPercent,
   swingPercent,
   teamPerformance,
@@ -23,6 +23,7 @@ const players: Member[] = Array.from({ length: 10 }, (_, i) => ({
   attempts: 4,
   utility: 10,
   flashed: 3,
+  flashes: 2,
   clutches: 0,
   played1v1: 1,
   won1v1: 0,
@@ -34,10 +35,8 @@ test("CS2 levels use the source level, not inferred leaderboard ranks", () => {
   expect(levelInfo(6, 1900)?.remaining).toBeNull();
   expect(levelInfo(null, 1000)).toBeNull();
   expect(levelInfo(11, 3100)).toBeNull();
-  expect(
-    new Set(Array.from({ length: 10 }, (_, i) => levelInfo(i + 1, null)?.color))
-      .size,
-  ).toBe(5);
+  for (let i = 1; i <= 10; i++) expect(levelInfo(i, null)?.level).toBe(i);
+  expect(levelInfo(0, 3100)).toBeNull();
 });
 test("signed Swing values keep units, zero and missing states separate", () => {
   expect(signedPercent(swingPercent("−2,40 %"))).toBe("−2.40%");
@@ -55,7 +54,7 @@ test("signed Swing values keep units, zero and missing states separate", () => {
     Infinity,
     -101,
   ])
-    expect(signedPercent(swingPercent(invalid))).toBe("—");
+    expect(signedPercent(swingPercent(invalid))).toBe("N/A");
 });
 test("official fields map to the player, with no fallback to RWS", () => {
   const stats = board(
@@ -71,6 +70,8 @@ test("official fields map to the player, with no fallback to RWS", () => {
                   player_stats: {
                     "FACEIT Rating": "1.10",
                     "Round Swing": "-1.22%",
+                    "Flash Count": "0",
+                    "Enemies Flashed": "0",
                     "1v1Wins": "2",
                     "1v1Count": "3",
                   },
@@ -84,12 +85,14 @@ test("official fields map to the player, with no fallback to RWS", () => {
     },
   ).boards[0].teams[0].players;
   expect(stats[0]).toMatchObject({
+    flashes: 0,
+    flashed: 0,
     rating: 1.1,
     swing: -1.22,
     won1v1: 2,
     played1v1: 3,
   });
-  expect(stats[1]).toMatchObject({ rating: null, swing: null });
+  expect(stats[1]).toMatchObject({ rating: null, swing: null, flashes: null });
 });
 test("partial totals stay unknown without hiding other metrics", () => {
   const side = players.slice(0, 5);
@@ -98,6 +101,7 @@ test("partial totals stay unknown without hiding other metrics", () => {
     attempts: 20,
     utility: 50,
     flashed: 15,
+    flashes: 10,
     won1v1: 0,
     played1v2: null,
   });
@@ -106,13 +110,21 @@ test("partial totals stay unknown without hiding other metrics", () => {
     teamPerformance(side.map((p, i) => (i ? p : { ...p, utility: null }))),
   ).toMatchObject({ utility: null, flashed: 15 });
 });
-test("net kills keep the sign and missing data", () => {
-  expect([diff(15, 11), diff(9, 14), diff(13, 13), diff(null, 3)]).toEqual([
-    "+4",
-    "−5",
-    "0",
-    "—",
-  ]);
+test("duel counts separate no attempts, losses and missing observations", () => {
+  expect(duelResult(0, 0)).toEqual({ count: "0 / 0", rate: null });
+  expect(duelResult(0, 3)?.rate).toBe("0%");
+  expect(duelResult(2, 3)?.rate).toBe("67%");
+  expect(duelResult(3, 2)).toBeNull();
+  expect(duelResult(null, 1)).toBeNull();
+  const side = players
+    .slice(0, 5)
+    .map((p, i) => (i ? p : { ...p, entries: 0, attempts: 1, flashes: null }));
+  const team = teamPerformance(side);
+  expect(team.flashes).toBeNull();
+  expect(duelResult(team.entries, team.attempts)).toEqual({
+    count: "8 / 17",
+    rate: "47%",
+  });
 });
 test("hosted statistics require a configured invitation before any upstream call", async () => {
   const { default: hosted } = await import("../../netlify/functions/faceit");

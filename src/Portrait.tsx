@@ -3,7 +3,7 @@ import { Play, Pause } from "lucide-react";
 import { useUI } from "./ui";
 import type { renderPortrait } from "./helmetScene";
 
-export function Portrait() {
+export function Portrait({ suspended = false }: { suspended?: boolean }) {
   const { t } = useUI();
   const image = useRef<HTMLImageElement>(null);
   const layer = useRef<HTMLCanvasElement>(null);
@@ -14,9 +14,7 @@ export function Portrait() {
     if (!loaded || !image.current?.naturalWidth || !layer.current) return;
     const source = image.current,
       canvas = layer.current;
-    const media = matchMedia(
-      "(min-width: 901px) and (prefers-reduced-motion: no-preference)",
-    );
+    const media = matchMedia("(prefers-reduced-motion: no-preference)");
     let renderer: ReturnType<typeof renderPortrait>,
       raf = 0,
       elapsed = 0,
@@ -26,7 +24,7 @@ export function Portrait() {
       pending = false;
     function tick(ms: number) {
       if (!renderer) return;
-      if (ms - last >= 1000 / 30 - 1) {
+      if (ms - last >= 1000 / (canvas.width <= 1100 ? 24 : 60) - 1) {
         if (last) elapsed += Math.min(ms - last, 80);
         last = ms;
         renderer.draw(elapsed / 1000);
@@ -50,11 +48,13 @@ export function Portrait() {
       pending = true;
       void import("./helmetScene")
         .then((module) => {
+          pending = false;
           if (disposed || !media.matches) return;
+          canvas.width = innerWidth <= 900 ? 1100 : 1650;
+          canvas.height = innerWidth <= 900 ? 458 : 687;
           renderer = module.renderPortrait(canvas, source);
           if (renderer) {
             enable(true);
-            pending = false;
             refresh();
           }
         })
@@ -85,19 +85,16 @@ export function Portrait() {
       renderer?.dispose();
     };
   }, [loaded]);
-  const pausedRef = useRef(paused),
+  const pausedRef = useRef(paused || suspended),
     wake = useRef<null | (() => void)>(null);
   useEffect(() => {
-    pausedRef.current = paused;
+    pausedRef.current = paused || suspended;
     wake.current?.();
-  }, [paused]);
+  }, [paused, suspended]);
   const label = t(paused ? "motionOn" : "motionOff");
   return (
     <>
-      <div
-        aria-hidden="true"
-        className={"art " + (loaded ? "ready" : "shimmer")}
-      >
+      <div aria-hidden="true" className={loaded ? "art ready" : "art"}>
         <img
           ref={image}
           src="/hero.webp"

@@ -1,12 +1,11 @@
-import { useEffect, useRef } from "react";
 import { X } from "lucide-react";
-import { useUI } from "../ui";
+import { useUI, useModal } from "../ui";
 import type { Economy, Buy } from "./types";
 
 const money = (n: number | null | undefined) =>
-  n != null && Number.isFinite(n) ? "$" + n.toLocaleString("en-US") : "—";
+  n != null && Number.isFinite(n) ? "$" + n.toLocaleString("en-US") : "N/A";
 import { itemName, effects, utilitySlots } from "./loadout";
-import { GearIcon, Token, UtilityLegend } from "./Hud";
+import { GearIcon, Token, SideEmblem, UtilityLegend } from "./Hud";
 export function EconomySheet({
   names,
   me,
@@ -23,12 +22,7 @@ export function EconomySheet({
   close: () => void;
 }) {
   const { t } = useUI();
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const el = ref.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
+  const ref = useModal();
   return (
     <dialog
       className="economySheet"
@@ -67,8 +61,8 @@ export function EconomySheet({
               <section key={team} className={"squad" + team}>
                 <h4>
                   <span>
-                    <i className="teamShape" aria-hidden="true" />{" "}
-                    {t(team ? "enemy" : "mine")} · {actual === 2 ? "T" : "CT"}
+                    <SideEmblem side={actual} /> {t(team ? "enemy" : "mine")} ·{" "}
+                    {actual === 2 ? "T" : "CT"}
                   </span>
                   {loss != null && (
                     <small>
@@ -102,7 +96,7 @@ export function EconomySheet({
                           </span>
                         ))}
                         <span>
-                          <GearIcon id="vest" />
+                          {p.armor > 0 && <GearIcon id="vest" />}
                           {t("armorValue")} {p.armor}
                         </span>
                         {p.helmet && (

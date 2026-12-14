@@ -1,4 +1,5 @@
-import { Skull, ChevronRight, Crosshair } from "lucide-react";
+import headshot from "../icons/cs2/icon_headshot.svg";
+import { Skull, ChevronRight } from "lucide-react";
 import { useUI } from "../ui";
 import { nameOf } from "./map";
 import type { Marker, Position } from "./types";
@@ -11,22 +12,28 @@ import {
 } from "./loadout";
 
 import { iconType, silhouettes } from "./gear";
+export function SideEmblem({ side }: { side: number }) {
+  return (
+    <i
+      className="sideEmblem"
+      aria-hidden="true"
+      data-side={side === 3 ? "ct" : "t"}
+    />
+  );
+}
+
+const badges = new Set(["c4", "defuser", "kevlar", "helmet"]);
 export function GearIcon({ id, title }: { id: string; title?: string }) {
   const variant = iconType(id);
   if (!variant) return null;
-  const [width, d] = silhouettes[variant];
   return (
-    <svg
-      aria-hidden="true"
+    <img
+      alt=""
       data-gear={variant}
-      className={width === 36 ? "gearBadge" : "slotMark"}
-      viewBox={`0 0 ${width} 36`}
-      width={width}
-      height="36"
-    >
-      <title>{title ?? itemName(id)}</title>
-      <path d={d} fill="currentColor" fillRule="evenodd" />
-    </svg>
+      className={badges.has(variant) ? "gearBadge" : "slotMark"}
+      src={silhouettes.get(variant)}
+      title={title ?? itemName(id)}
+    />
   );
 }
 export function Token({
@@ -38,24 +45,17 @@ export function Token({
 }) {
   const { t } = useUI();
   const def = effects[id];
+  // Retain the exact alpha mask. Color is a secondary cue shared with the map.
   return (
-    <svg
+    <i
       className={active ? "utilGlyph equipped" : "utilGlyph"}
       data-utility={id}
       style={{ color: def.color }}
-      viewBox={
-        id === "HE" ? "0 0 24 24" : id === "MO" ? "-2 -2 28 28" : "-1 -1 26 26"
-      }
       aria-hidden="true"
-      fill="currentColor"
-      fillRule="evenodd"
+      title={t(def.key)}
     >
-      <title>{t(def.key)}</title>
-      <g transform={id === "HE" ? undefined : "rotate(14 12 12)"}>
-        <path d={def.shape} fill="#e2ebf8" />
-        <path d={def.stripe} />
-      </g>
-    </svg>
+      <span style={{ maskImage: 'url("' + silhouettes.get(def.icon) + '")' }} />
+    </i>
   );
 }
 export function UtilityLegend() {
@@ -192,8 +192,8 @@ export function Kill({
   go: () => void;
 }) {
   const { t } = useUI();
-  const by = names[e.by] ?? "—",
-    target = names[e.target] ?? "—";
+  const by = names[e.by] ?? "N/A",
+    target = names[e.target] ?? "N/A";
   const id = e.item ?? "",
     util = utilityOf(id);
   const name = itemName(id);
@@ -264,7 +264,7 @@ export function Kill({
         <span className="fragItem">{name}</span>
         {e.head && (
           <b className="headshot">
-            <Crosshair size={11} aria-hidden="true" />
+            <img src={headshot} alt="" width="15" height="15" />
             HS
           </b>
         )}

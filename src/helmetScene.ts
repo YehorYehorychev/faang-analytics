@@ -30,19 +30,39 @@ const outline = [
   [623, 71],
   [638, 51],
 ];
+
 function geometry() {
   const vertices: number[] = [];
+  // Sample the outline with extra vertices along long edges. The three
+  // convex surfaces share an anchored seam around the neck and temples.
+  const rim = outline.flatMap(([x, y], i) => {
+    const [u, v] = outline[(i + 1) % outline.length];
+    const n = Math.ceil(Math.hypot(u - x, v - y) / 9);
+    return Array.from({ length: n }, (_, j) => [
+      x + ((u - x) * j) / n,
+      y + ((v - y) * j) / n,
+    ]);
+  });
+  const rings = 28;
   const vertex = (i: number, k: number) => {
-    const [x, y] = outline[i % outline.length],
-      a = (k * Math.PI) / 32;
-    vertices.push(
-      761 + (x - 761) * Math.sin(a),
-      149 + (y - 149) * Math.sin(a),
-      92 * Math.cos(a),
-    );
+    const [u, v] = rim[i % rim.length],
+      angle = (k * Math.PI) / (rings * 2);
+    const x = 761 + (u - 761) * Math.sin(angle),
+      y = 149 + (v - 149) * Math.sin(angle);
+    const dome = (x0: number, y0: number, w: number, h: number) => {
+      const r = (x - x0) ** 2 / (w * w) + (y - y0) ** 2 / (h * h);
+      return Math.max(0, 1 - r) ** 2;
+    };
+    const visor = dome(700, 182 - (x - 700) * 0.29, 104, 51);
+    const cup = dome(853, 168, 66, 81);
+    const brow = dome(744, 94 - (x - 744) * 0.28, 164, 51);
+    const z =
+      93 * Math.cos(angle) +
+      Math.min(1, (1 - k / rings) * 6) * (19 * visor + 27 * cup + 12 * brow);
+    vertices.push(x, y, z);
   };
-  for (let k = 0; k < 16; k++)
-    for (let i = 0; i < outline.length; i++) {
+  for (let k = 0; k < rings; k++)
+    for (let i = 0; i < rim.length; i++) {
       vertex(i, k);
       vertex(i + 1, k);
       vertex(i, k + 1);
@@ -75,28 +95,47 @@ uniform float time;
 varying vec2 uv;
 varying float head;
 varying vec3 normal;
+
 void main(){
  vec3 point=p;
  head=step(0.,p.z);
  uv=p.xy/vec2(1100.,458.);
  normal=vec3(0.,0.,1.);
+ float breath=sin(time*1.31+.25*sin(time*.48))+.12*sin(time*2.62);
+ float push=.014*(.5-.5*cos(.61*time))+.004*sin(time*.86);
  if(head>0.){
   // Asymmetric holds and a delayed return around the neck pivot.
   float beat=mod(time,17.8);
-  float breath=sin(time*1.32+.22*sin(time*.58));
+
   float turnLeft=smoothstep(1.35,2.46,beat)-smoothstep(4.15,6.4,beat);
   float turnBack=smoothstep(9.27,10.69,beat)-smoothstep(13.9,15.5,beat);
   float settle=smoothstep(1.58,2.38,beat)-smoothstep(2.52,3.78,beat);
-  float yaw=.034*turnLeft-.024*turnBack+.004*sin(time*.83);
-  float nod=.005*breath+.011*settle-.006*turnBack;
+  float yaw=.080*turnLeft-.068*turnBack+.014*sin(time*.83)+.006*breath;
+  float nod=.014*breath+.029*settle-.019*turnBack+.006*sin(time*1.84);
+  float lean=.007*breath-.016*turnLeft+.011*turnBack;
   mat3 turn=mat3(cos(yaw),0.,-sin(yaw),0.,1.,0.,sin(yaw),0.,cos(yaw))
            *mat3(1.,0.,0.,0.,cos(nod),sin(nod),0.,-sin(nod),cos(nod));
-  normal=turn*normalize((p-vec3(761.,149.,0.))/vec3(154.,170.,92.));
+  vec3 shell=normalize((p-vec3(761.,149.,0.))/vec3(154.,170.,92.));
+  vec2 cup=(p.xy-vec2(853.,168.))/vec2(54.,71.);
+  vec2 glass=(p.xy-vec2(700.,182.-(p.x-700.)*.29))/vec2(102.,46.);
+  vec3 shaped=mix(shell,normalize(vec3(cup,.63)),1.-smoothstep(.58,1.1,length(cup)));
+  shaped=mix(shaped,normalize(vec3(glass.x*.81-.31,glass.y*.48,.79)),1.-smoothstep(.42,1.,length(glass)));
+  normal=turn*shaped;
   vec3 neck=vec3(799.,284.,0.);
   point=neck+turn*(p-neck);
-  point.y-=.65*breath;
-  point.xy=vec2(761.,149.)+(point.xy-vec2(761.,149.))*1.009;
+  point.xy=neck.xy+mat2(cos(lean),sin(lean),-sin(lean),cos(lean))*(point.xy-neck.xy);
+  point.y-=1.55*breath;
+  vec2 origin=vec2(761.,149.);
+  // Reproject from the rest camera. The source texture remains fixed on
+  // the mesh and the near surface moves farther than the silhouette.
+  point.xy=origin+(point.xy-origin)*1.024*(1650.-p.z)/(1650.-point.z);
+ }else{
+  // Breathing lifts the near shoulder, anchored at the lower edge.
+  vec2 v=p.xy/vec2(1100.,458.);
+  uv.y+=.004*breath*v.y*v.x;
  }
+ // A restrained camera move, with a different depth for the back plate.
+ point.xy=vec2(770.,182.)+(point.xy-vec2(770.,182.))*(1.008+push*(.76+.24*head));
  gl_Position=vec4(point.xy/vec2(550.,-229.)+vec2(-1.,1.),0.,1.);
 }`;
 const fragmentShader = `
@@ -107,6 +146,7 @@ uniform sampler2D visor;
 varying vec2 uv;
 varying float head;
 varying vec3 normal;
+
 float hash(vec2 p) {
  vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
  q+=dot(q,q.yzx+33.33);
@@ -125,13 +165,20 @@ void main(){
   vec3 n=normalize(normal);
   vec2 lens=uv*vec2(1942.,809.)-vec2(1110.,240.);
   float glass=texture2D(visor,lens/vec2(256.,160.)).a;
-  float sweep=124.+124.*sin(time*.92-.45)+21.*sin(time*1.84-.9);
+  vec3 reflected=reflect(vec3(0.,0.,-1.),n);
+  float sweep=112.+89.*sin(time*.71-.51)+14.*sin(time*1.42-1.02)-86.*reflected.x;
   float glint=lens.x+.22*(lens.y-68.)+.0017*pow(abs(lens.y-64.),2.)-sweep-44.*n.x;
-  float strobe=.68+.28*cos(time*1.84);
+  float strobe=.46+.18*cos(time*1.42);
   float light=exp(-glint*glint*.0012)+.86*exp(-.085*glint*glint)+.4*exp(-.026*(glint+17.)*(glint+17.));
   col+=glass*strobe*light*vec3(.31,.133,.086)*smoothstep(30.,58.,lens.y)*(1.-smoothstep(81.,148.,lens.y));
+  float sheen=pow(max(0.,dot(reflected,normalize(vec3(-.41,-.22,.88)))),18.);
+  col+=glass*vec3(.092,.113,.14)*sheen;
   float rim=pow(max(0.,dot(n,normalize(vec3(.92,-.39,.15)))),7.);
-  col.r+=.085*rim*(1.+sin(time*1.44));
+  float roll=dot(n,normalize(vec3(-.53+.19*sin(time*.79),-.65,.52)));
+  float metal=smoothstep(.015,.36,col.g);
+  col+=vec3(.165,.025,.012)*rim*(1.+sin(time*1.44))+
+       vec3(.18,.21,.24)*pow(max(0.,roll),19.)*metal*(.72+.28*cos(time*1.3));
+
  }else if(uv.x>.32){
   float mask=(1.-smoothstep(218.,350.,p.y))*smoothstep(936.,1024.,p.x);
   mask+=smoothstep(351.,500.,p.x)*(1.-smoothstep(552.,713.,p.x));
@@ -252,7 +299,7 @@ function lightingOnly(canvas: HTMLCanvasElement, source: HTMLImageElement) {
   const draw = (t: number) => {
     if (Math.floor(t * 18) === frame) return;
     frame = Math.floor(t * 18);
-    c.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    c.setTransform(canvas.width / 1100, 0, 0, canvas.height / 458, 0, 0);
     c.drawImage(source, 0, 0, 1100, 458);
     c.save();
     c.globalCompositeOperation = "screen";

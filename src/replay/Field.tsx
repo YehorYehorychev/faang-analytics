@@ -5,7 +5,7 @@ import {
   useRef,
   useSyncExternalStore,
 } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, ImageUp } from "lucide-react";
 import { Dropdown, useUI } from "../ui";
 import type { Replay } from "./types";
 import { compile, surveyFor, type Atlas } from "./terrain";
@@ -305,9 +305,7 @@ export function useField(a: Replay, b?: Replay, sharedFloor?: FloorState) {
           <span>Minimaps by </span>setpos.gg
         </a>
       ) : waiting || (pending && !image) ? (
-        <span role="status" className="loadingMap shimmer">
-          {t("mapStyle")}…
-        </span>
+        <span role="status">{t("loading")}…</span>
       ) : !terrain && !image ? (
         <span>{t("approx")}</span>
       ) : null}
@@ -353,12 +351,13 @@ export function useField(a: Replay, b?: Replay, sharedFloor?: FloorState) {
             </button>
           ) : (
             <button
+              type="button"
               className="swapRadar"
-              aria-label={t("radarFile")}
+              aria-label={t("radarFile") + " · PNG, WebP"}
               onClick={() => ref.current?.click()}
               title={t("radarBatch") + " · " + t("radarFormat")}
             >
-              <span aria-hidden="true">＋</span>
+              <ImageUp size={17} aria-hidden="true" />
               <span>{t("radarFile")}</span>
             </button>
           )}

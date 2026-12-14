@@ -6,30 +6,8 @@ body {
 }
 .boot {
   display: grid;
-  gap: 22px;
-  align-content: center;
-  height: 100svh;
-  width: min(88%, 1320px);
-  margin: auto;
-}
-.ghost {
-  height: 60px;
-  border-radius: 8px;
-}
-.ghost:nth-child(1) {
-  width: 23%;
-  height: 20px;
-}
-.ghost:nth-child(2) {
-  width: 50%;
-  height: clamp(125px, 20vw, 220px);
-}
-.ghost:nth-child(3) {
-  width: 55%;
-}
-.ghost:nth-child(4) {
-  height: 140px;
-  margin-top: 5vh;
+  place-items: center;
+  min-height: 100svh;
 }
 .shimmer {
   background-color: #181a20;
@@ -57,38 +35,84 @@ body {
   }
 }
 .flight {
-  position: fixed;
-  inset: 0;
-  z-index: 20;
   pointer-events: none;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle, #090a0deb, transparent 220px);
-  animation: show 0.18s ease-out both;
+  animation: show 180ms ease-out both;
 }
-.flight img {
-  animation: flight 1.95s linear infinite;
-  transform-origin: 50% 50%;
-  will-change: transform;
-  filter: drop-shadow(0 4px 15px #ef272840);
+/* Keep the original mark readable through the whole cycle. Only the light
+   inside the fixed SVG mask travels, so the silhouette never wobbles. */
+.brandMotion {
+  width: 128px;
+  height: 128px;
+  display: grid;
+  place-items: center;
+  position: relative;
+  isolation: isolate;
 }
-.flight::before {
+.brandMotion img {
+  width: 100%;
+  height: 100%;
+  grid-area: 1/1;
+}
+.brandMotion span {
+  position: absolute;
+  inset: 0;
+  mask: url("../brand/FAANG_F.svg") center / contain no-repeat;
+  background: linear-gradient(132deg, #ff8580 10%, #ff3d3d 52%, #ca0f23 82%);
+}
+.brandMotion span::before,
+.brandMotion span::after {
   content: "";
   position: absolute;
-  width: 90px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-  border: 1px solid #ee414166;
-  border-top-color: #ff6262;
-  border-right-color: transparent;
-  animation: flight 2.5s linear infinite reverse;
+  inset: 0;
+  background: linear-gradient(
+    116deg,
+    transparent 32%,
+    #ffc9b9a8 48%,
+    #fff9f4 50%,
+    #ffcec8a3 52%,
+    transparent 58%
+  );
+  transform: translate3d(-85%, 0, 0);
+  animation: traceMark 2.25s cubic-bezier(0.35, 0, 0.22, 1) infinite;
 }
-@keyframes flight {
-  from {
-    transform: rotate(0turn);
+.brandMotion span::after {
+  opacity: 0.42;
+  animation-delay: 0.18s;
+}
+.brandMotion::before {
+  content: "";
+  position: absolute;
+  inset: -24%;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse,
+    #ff332b40,
+    #e3232312 36%,
+    transparent 65%
+  );
+  animation: markLight 2.25s ease-in-out infinite;
+}
+@keyframes traceMark {
+  0%,
+  6% {
+    transform: translate3d(-85%, 0, 0);
   }
-  to {
-    transform: rotate(1turn);
+  74%,
+  100% {
+    transform: translate3d(85%, 0, 0);
+  }
+}
+@keyframes markLight {
+  0%,
+  100% {
+    opacity: 0.38;
+    transform: scale(0.86);
+  }
+  38% {
+    opacity: 1;
+    transform: scale(1.03);
   }
 }
 @keyframes show {

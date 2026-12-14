@@ -1,5 +1,6 @@
 import {
   useRef,
+  useCallback,
   lazy,
   Suspense,
   useEffect,
@@ -13,7 +14,6 @@ import {
   ExternalLink,
   Info,
   Layers,
-  LoaderCircle,
   Check,
   X,
   ChartNoAxesCombined,
@@ -32,28 +32,30 @@ import {
   type Detail,
   type Member,
 } from "./model";
-import { Dialog, Dropdown, Loader, request, useUI } from "./ui";
+import { Dialog, Dropdown, Loader, PendingRows, request, useUI } from "./ui";
 import { message, type T, type Locale, type Key } from "./i18n";
 import type { View } from "./main";
-import { Level, Rating, Swing, Teams, Difference } from "./MatchStats";
-import {
-  signedPercent,
-  teamPerformance,
-  type DuelStats,
-  diff,
-} from "./performance";
+import { Level, Rating, Swing, Teams, DuelNumber } from "./MatchStats";
+import { teamPerformance, type DuelStats, duelResult } from "./performance";
 import "./dashboard.css";
+import { FormMetrics, FormTrend, InContext } from "./FormStats";
+import { KdaLine, StatHint } from "./StatHint";
 import type { Replay, Update, Verification } from "./replay/types";
+import type { Moment } from "./replay/review";
+const CoachPairs = lazy(() =>
+  import("./replay/ReviewPanel").then((m) => ({ default: m.CoachPairs })),
+);
 const Viewer = lazy(() => import("./replay/Viewer"));
+const SyncView = lazy(() => import("./replay/SyncView"));
 const Heatmaps = lazy(() =>
   import("./replay/Viewer").then((m) => ({ default: m.Heatmaps })),
 );
 import type { Visit } from "./replay/heat";
 type Cache = Map<string, Replay>;
 
-const fmt = (n: number | null, dec = 0) => (n == null ? "—" : n.toFixed(dec));
-const pct = (n: number | null) => (n == null ? "—" : fmt(n) + "%");
-const score = (m: Match) => (m.score ? m.score.join(" : ") : "—");
+const fmt = (n: number | null, dec = 0) => (n == null ? "N/A" : n.toFixed(dec));
+const pct = (n: number | null) => (n == null ? "N/A" : fmt(n) + "%");
+const score = (m: Match) => (m.score ? m.score.join(" : ") : "N/A");
 const date = (m: Match, lang: Locale) =>
   m.time
     ? new Date(m.time * 1000).toLocaleDateString(lang, {
@@ -61,7 +63,7 @@ const date = (m: Match, lang: Locale) =>
         month: "short",
         year: "2-digit",
       })
-    : "—";
+    : "N/A";
 // The full score is already above each picker. Short dates leave room
 // to distinguish multiple matches played on the same day.
 const matchTime = (m: Match, lang: Locale) =>
@@ -75,12 +77,13 @@ const matchTime = (m: Match, lang: Locale) =>
           hourCycle: "h23",
         })
         .replace(",", "")
-    : "—";
+    : "N/A";
 const result = (m: Match, t: T) =>
-  m.win === null ? "—" : t(m.win ? "win" : "loss");
+  m.win === null ? "N/A" : t(m.win ? "win" : "loss");
 const kdaLine = (m: Match | Member) =>
   [m.kills, m.deaths, m.assists].map((x) => x ?? "–").join(" / ");
-const entry = (p: DuelStats) => fmt(p.entries) + " / " + fmt(p.attempts);
+const entry = (p: DuelStats) =>
+  duelResult(p.entries, p.attempts)?.count ?? "N/A";
 const only = (m: Match) => m.win !== null && !!m.map && !m.series;
 const same = (a: Match, b: Match) =>
   only(a) && only(b) && a.win !== b.win && a.map === b.map;
@@ -91,7 +94,7 @@ const tabs = [
   ["maps", Layers],
   ["compare", ArrowLeftRight],
 ] as const;
-function Metric({ label, value }: { label: string; value: string }) {
+function Metric({ label, value }: { label: ReactNode; value: string }) {
   return (
     <div className="metric">
       <span>{label}</span>
@@ -105,6 +108,12 @@ function Flag({ row }: { row: Match }) {
     <span
       className={"outcome " + (row.win == null ? "" : row.win ? "won" : "lost")}
     >
+      {row.win != null &&
+        (row.win ? (
+          <Check aria-hidden="true" size={15} />
+        ) : (
+          <X aria-hidden="true" size={15} />
+        ))}
       {result(row, t)}
     </span>
   );
@@ -196,7 +205,11 @@ function useBoards(rows: Match[], playerId: string) {
       </button>
     </div>
   ) : !boards.length ? (
-    <Loader small />
+    rows.length === 1 ? (
+      <PendingRows />
+    ) : (
+      <p role="status">{t("loading")}…</p>
+    )
   ) : null;
   return { boards, pending };
 }
@@ -332,6 +345,7 @@ function DemoSource({
 }
 function Scoreboard({
   initial,
+  remember,
   row,
   id,
   close,
@@ -340,6 +354,11 @@ function Scoreboard({
   save,
 }: {
   initial?: Visit;
+  remember: (
+    matchId: string,
+    rating?: number | null,
+    swing?: number | null,
+  ) => void;
   cached?: Replay;
   save: (data: Replay | null) => void;
   row: Match;
@@ -370,11 +389,27 @@ function Scoreboard({
     }))
     .sort((a, b) => Number(mine(b.players)) - Number(mine(a.players)));
   const me = teams.flatMap((m) => m.players).find((m) => m.id === id);
+  useEffect(() => {
+    if (
+      rounds.length === 1 &&
+      !row.series &&
+      (me?.rating != null || me?.swing != null)
+    )
+      remember(row.id, me.rating, me.swing);
+  }, [row.id, row.series, rounds.length, me?.rating, me?.swing, remember]);
   if (demo.progress !== null)
     return (
       <Dialog key="loading" wide close={close} title={t("reading")}>
         <section className="importing">
           <Loader small />
+          <div
+            className="readMeter"
+            role="progressbar"
+            aria-label={t("reading")}
+            aria-valuenow={demo.progress}
+          >
+            <i style={{ transform: "scaleX(" + demo.progress / 100 + ")" }} />
+          </div>
           <b>{demo.progress}%</b>
           <p>{t("scopeLocal")}</p>
           <button className="subBtn" onClick={demo.cancel}>
@@ -393,6 +428,7 @@ function Scoreboard({
       >
         <Suspense fallback={<Loader small />}>
           <Viewer
+            identity={id + "." + row.id}
             game={cached}
             initial={initial}
             compare={compare}
@@ -412,83 +448,87 @@ function Scoreboard({
       close={close}
       title={b?.map || row.map || t("data")}
     >
-      <div className="boardHead">
-        <Flag row={row} />
-        <b>{score(row)}</b>
-        <time>{date(row, lang)}</time>
-      </div>
-      {rounds.length > 1 && (
-        <Select
-          label={t("map")}
-          value={String(index)}
-          change={(s) => setIndex(+s)}
-        >
-          {rounds.map((r, i) => (
-            <option key={i} value={i}>
-              {i + 1} · {r.map}
-            </option>
-          ))}
-        </Select>
-      )}
-      {pending}
-      {me && expected?.playerId === id && (
-        <>
-          {cached ? (
-            <div className="fileRow">
-              <button className="primary" onClick={() => demo.setWatch(true)}>
-                <Play size={16} />
-                {t("film")}
-              </button>
-              <small>
-                {t("fileReady")} · {t("scopeLocal")}
-              </small>
-            </div>
-          ) : (
-            <DemoSource row={row} read={(file) => demo.read(file, expected)} />
-          )}
-          {demo.error && (
-            <div className="error" role="alert">
-              {t(demo.error)}
-            </div>
-          )}
-        </>
-      )}
-      {me && (
-        <div className="metrics mini">
-          {me.rating != null ? (
-            <div className="metric">
-              <span>FACEIT Rating</span>
-              <Rating v={me.rating} />
-            </div>
-          ) : (
-            <Metric
-              label="K/R"
-              value={fmt(
-                ratio(me.kills, me.rounds ?? (row.series ? null : row.rounds)),
-                2,
-              )}
-            />
-          )}
-          <div className="metric">
-            <span>{me.swing != null ? "Round Swing" : "K−D"}</span>
-            {me.swing != null ? (
-              <Swing v={me.swing} />
-            ) : (
-              <Difference kills={me.kills} deaths={me.deaths} />
-            )}
-          </div>
-          <Metric label={t("entry")} value={entry(me)} />
-          <Metric label={t("utility")} value={fmt(me.utility)} />
-          <Metric label={t("flashed")} value={fmt(me.flashed)} />
+      <div
+        className="scoreScroll"
+        role="region"
+        aria-label={t("data")}
+        tabIndex={0}
+      >
+        <div className="boardHead">
+          <Flag row={row} />
+          <b>{score(row)}</b>
+          <time>{date(row, lang)}</time>
         </div>
-      )}
-      {b && <Teams teams={teams} id={id} room={url(row)} />}
-      {b && expected?.playerId !== id && (
-        <p className="notice">
-          <Info size={15} />
-          {t("reviewUnavailable")}
-        </p>
-      )}
+        {rounds.length > 1 && (
+          <Select
+            label={t("map")}
+            value={String(index)}
+            change={(s) => setIndex(+s)}
+          >
+            {rounds.map((r, i) => (
+              <option key={i} value={i}>
+                {i + 1} · {r.map}
+              </option>
+            ))}
+          </Select>
+        )}
+        {pending}
+        {me && expected?.playerId === id && (
+          <>
+            {cached ? (
+              <div className="fileRow">
+                <button className="primary" onClick={() => demo.setWatch(true)}>
+                  <Play size={16} />
+                  {t("film")}
+                </button>
+                <small>
+                  {t("fileReady")} · {t("scopeLocal")}
+                </small>
+              </div>
+            ) : (
+              <DemoSource
+                row={row}
+                read={(file) => demo.read(file, expected)}
+              />
+            )}
+            {demo.error && (
+              <div className="error" role="alert">
+                {t(demo.error)}
+              </div>
+            )}
+          </>
+        )}
+        {me && (
+          <div className="metrics mini contributions">
+            <div className="metric">
+              <span>
+                <StatHint text={t("duelNote")}>{t("openingShort")}</StatHint>
+              </span>
+              <DuelNumber descriptive won={me.entries} attempts={me.attempts} />
+            </div>
+            <Metric
+              label={<StatHint text={t("flashNote")}>{t("flashes")}</StatHint>}
+              value={fmt(me.flashes)}
+            />
+            <Metric
+              label={<StatHint text={t("blindNote")}>{t("flashed")}</StatHint>}
+              value={fmt(me.flashed)}
+            />
+            <Metric
+              label={<StatHint text={t("damageNote")}>{t("utility")}</StatHint>}
+              value={fmt(me.utility)}
+            />
+          </div>
+        )}
+        {me && <InContext me={me} players={teams.flatMap((t) => t.players)} />}
+        {b && <Teams teams={teams} id={id} room={url(row)} />}
+        {b && expected?.playerId !== id && (
+          <p className="notice">
+            <Info size={15} />
+            {t("reviewUnavailable")}
+          </p>
+        )}
+      </div>
       <div className="actions">
         {(!me || expected?.playerId !== id || cached) && <Room row={row} />}
         {compare && (
@@ -501,7 +541,7 @@ function Scoreboard({
     </Dialog>
   );
 }
-function StatLine({ values, label }: { values: string[]; label: string }) {
+function StatLine({ values, label }: { values: ReactNode[]; label: string }) {
   return (
     <div className="statLine">
       <b>{values[0]}</b>
@@ -530,15 +570,21 @@ function Deeper({
   const players = teams.map((team) => team.find((p) => p.id === id));
   const totals = teams.map(teamPerformance);
   const pick = (f: (p: Member) => string) =>
-    players.map((p) => (p ? f(p) : "—"));
+    players.map((p) => (p ? f(p) : "N/A"));
   return (
     <>
-      <StatLine values={pick(entry)} label={t("entry")} />
+      <StatLine
+        values={pick(entry)}
+        label={t("entry") + " · " + t("wonAttempts")}
+      />
+      <StatLine
+        values={pick((p) => duelResult(p.entries, p.attempts)?.rate ?? "N/A")}
+        label={t("openingShort") + " · " + t("rate")}
+      />
       <StatLine values={totals.map((p) => entry(p))} label={t("teamOpening")} />
       <StatLine
         values={totals.map((p) => {
-          const rate = ratio(p.entries, p.attempts);
-          return rate === null ? "—" : pct(rate * 100);
+          return duelResult(p.entries, p.attempts)?.rate ?? "N/A";
         })}
         label={t("teamOpeningRate")}
       />
@@ -549,6 +595,7 @@ function Deeper({
         )}
         label={t("utility") + " · " + t("perRound")}
       />
+      <StatLine values={pick((p) => fmt(p.flashes))} label={t("flashes")} />
       <StatLine values={pick((p) => fmt(p.flashed))} label={t("flashed")} />
     </>
   );
@@ -578,8 +625,7 @@ function PairInput({
           read={(file) => demo.read(file, review)}
         />
       ) : (
-        <button className="bringFile shimmer" onClick={demo.cancel}>
-          <LoaderCircle size={15} className="spin" />
+        <button className="bringFile" onClick={demo.cancel}>
           {demo.progress}% · {t("cancel")}
         </button>
       )}
@@ -613,6 +659,8 @@ function Compare({
       g.list.some((m) => cache.has(m.id) && m.win) &&
       g.list.some((m) => cache.has(m.id) && m.win === false),
   );
+  const [sync, setSync] = useState(false);
+  const [aligned, align] = useState<[Moment, Moment]>();
   const [map, pickMap] = useState(start?.map ?? cachedPair?.name ?? "");
   const [first, pickFirst] = useState(start?.id ?? "");
   const [second, pickSecond] = useState("");
@@ -635,12 +683,6 @@ function Compare({
   const delta = loss.adr != null && win.adr != null ? loss.adr - win.adr : 0;
   const metrics: [string, (m: Match) => string][] = [
     [t("rounds"), (m) => fmt(m.rounds)],
-    rows.some((m) => m.rating != null)
-      ? ["FACEIT Rating", (m) => fmt(m.rating ?? null, 2)]
-      : ["K/R", (m) => fmt(ratio(m.kills, m.rounds), 2)],
-    rows.some((m) => m.swing != null)
-      ? ["Round Swing", (m) => signedPercent(m.swing)]
-      : ["K−D", (m) => diff(m.kills, m.deaths)],
     ["K / D / A", kdaLine],
     ["K/D", (m) => fmt(kd(m), 2)],
     ["KDA", (m) => fmt(kda(m), 2)],
@@ -712,7 +754,46 @@ function Compare({
           </h3>
           {cache.has(a.id) && cache.has(b.id) ? (
             <Suspense fallback={<Loader small />}>
+              <button
+                type="button"
+                className="syncOpen subBtn"
+                onClick={() => {
+                  align(undefined);
+                  setSync(true);
+                }}
+              >
+                <Play size={16} />
+                {t("syncWatch")}
+              </button>
+              <CoachPairs
+                key={loss.id + "/" + win.id}
+                game={cache.get(loss.id)!}
+                win={cache.get(win.id)!}
+                winFirst={!!a.win}
+                jump={(g, v) => open(g === cache.get(loss.id) ? loss : win, v)}
+                align={(bad, good) => {
+                  align(a.win ? [good, bad] : [bad, good]);
+                  setSync(true);
+                }}
+              />
+              {sync && (
+                <Dialog
+                  wide
+                  title={current.name + " · " + t("syncWatch")}
+                  close={() => setSync(false)}
+                >
+                  <Suspense fallback={<Loader />}>
+                    <SyncView
+                      aligned={aligned}
+                      a={cache.get(a.id)!}
+                      b={cache.get(b.id)!}
+                      titles={rows.map((m) => result(m, t) + " · " + score(m))}
+                    />
+                  </Suspense>
+                </Dialog>
+              )}
               <Heatmaps
+                key={a.id + "/" + b.id}
                 a={cache.get(a.id)!}
                 b={cache.get(b.id)!}
                 onJump={(i, v) => open(rows[i], v)}
@@ -749,6 +830,22 @@ function Compare({
             ))
           )}
         </section>
+        {rows.some((m) => m.swing != null) && (
+          <StatLine
+            label="Round Swing"
+            values={rows.map((m) => (
+              <Swing key={m.id} v={m.swing} />
+            ))}
+          />
+        )}
+        {rows.some((m) => m.rating != null) && (
+          <StatLine
+            label="FACEIT Rating"
+            values={rows.map((m) => (
+              <Rating key={m.id} v={m.rating} />
+            ))}
+          />
+        )}
         {metrics.map(([label, func]) => (
           <StatLine key={label} label={label} values={rows.map(func)} />
         ))}
@@ -793,7 +890,7 @@ type Props = {
   mode: View;
   setMode: (mode: View) => void;
   more: () => void;
-  pending: boolean;
+  pending: "refresh" | "more" | null;
   refresh: ReactNode;
 };
 export default function Dashboard({
@@ -815,9 +912,36 @@ export default function Dashboard({
   }
   const [start, setStart] = useState<Match | null>(null);
   const [help, explain] = useState(false);
-  const { player, matches } = data;
-  const ratings = matches.some((m) => m.rating != null);
-  const swings = matches.some((m) => m.swing != null);
+  const { player } = data;
+  // A scoreboard may carry a rating even if the history endpoint lacks it.
+  const [scores, setScores] = useState<
+    Map<string, Pick<Match, "rating" | "swing">>
+  >(() => new Map());
+  const remember = useCallback(
+    (matchId: string, rating?: number | null, swing?: number | null) => {
+      const key = player.id + "/" + matchId;
+      setScores((old) => {
+        const prev = old.get(key);
+        if (prev?.rating === rating && prev?.swing === swing) return old;
+        return new Map(old).set(key, { rating, swing });
+      });
+    },
+    [player.id],
+  );
+  const matches = useMemo(
+    () =>
+      data.matches.map((m) => {
+        const extra = scores.get(player.id + "/" + m.id);
+        return extra
+          ? {
+              ...m,
+              rating: m.rating ?? extra.rating,
+              swing: m.swing ?? extra.swing,
+            }
+          : m;
+      }),
+    [data.matches, player.id, scores],
+  );
   const [cache, setCache] = useState<Cache>(() => new Map());
   function save(game: Replay | null, key = selected?.id, keep?: string) {
     if (!key) return;
@@ -841,6 +965,12 @@ export default function Dashboard({
         )
       : matches;
   const s = summary(shown);
+  const resultFiltered = mode === "matches" && win !== null;
+  const ratings = shown.flatMap((m) => (m.rating == null ? [] : [m.rating]));
+  const swings = shown.some((m) => m.swing != null);
+  const average = ratings.length
+    ? ratings.reduce((a, b) => a + b, 0) / ratings.length
+    : null;
   const lowest = groups
     .filter((g) => g.stats.played >= 5)
     .sort((a, b) => a.stats.winrate! - b.stats.winrate!)[0];
@@ -875,17 +1005,19 @@ export default function Dashboard({
           )}
         </div>
         <div className="identity">
-          <a
-            target="_blank"
-            rel="noopener noreferrer"
-            href={
-              "https://www.faceit.com/en/players/" +
-              encodeURIComponent(player.name)
-            }
-          >
-            {player.name}
-            <ExternalLink size={16} />
-          </a>
+          <h1>
+            <a
+              target="_blank"
+              rel="noopener noreferrer"
+              href={
+                "https://www.faceit.com/en/players/" +
+                encodeURIComponent(player.name)
+              }
+            >
+              {player.name}
+              <ExternalLink size={16} />
+            </a>
+          </h1>
           <Level player={player} />
         </div>
         {matches.length > 0 && (
@@ -909,11 +1041,11 @@ export default function Dashboard({
                     onClick={() => open(m)}
                   >
                     {m.win === null ? (
-                      "—"
+                      "N/A"
                     ) : m.win ? (
-                      <Check size={16} strokeWidth={3} />
+                      <Check size={20} strokeWidth={3.2} />
                     ) : (
-                      <X size={15} strokeWidth={2.75} />
+                      <X size={19} strokeWidth={3.1} />
                     )}
                   </button>
                 ))}
@@ -941,28 +1073,35 @@ export default function Dashboard({
         <>
           <section className="metrics summaryMetrics">
             <div className="metric ratingSummary">
-              <span>K/R</span>
-              <strong>{fmt(s.kr, 2)}</strong>
-              <a
-                href={
-                  "https://www.faceit.com/en/players/" +
-                  encodeURIComponent(player.name)
-                }
-                rel="noopener noreferrer"
-                target="_blank"
-                aria-label={"Rating · Swing · " + t("profileScore")}
-                title={t("profileScore")}
-              >
-                Rating · Swing <ExternalLink size={12} />
-              </a>
+              <span>
+                {average == null ? "FACEIT Rating" : t("profileAverage")}
+              </span>
+              {average != null ? (
+                <>
+                  <Rating v={average} />
+                  <small>
+                    {ratings.length} / {shown.length} · {t("matchesShort")}
+                  </small>
+                </>
+              ) : (
+                <a
+                  href={
+                    "https://www.faceit.com/en/players/" +
+                    encodeURIComponent(player.name)
+                  }
+                  rel="noopener noreferrer"
+                  target="_blank"
+                  aria-label={t("profileScore")}
+                  title={t("profileScore")}
+                >
+                  {t("onFaceit")} <ExternalLink size={14} />
+                </a>
+              )}
             </div>
             <Metric label={t("matchesShort")} value={String(shown.length)} />
-            <Metric label={t("rate")} value={pct(s.winrate)} />
-            <Metric label="AVG" value={fmt(s.avg, 1)} />
-            <Metric label="K/D" value={fmt(s.kd, 2)} />
-            <Metric label="KDA" value={fmt(s.kda, 2)} />
-            <Metric label="ADR" value={fmt(s.adr, 1)} />
+            <FormMetrics rows={shown} filtered={resultFiltered} />
           </section>
+          {!resultFiltered && <FormTrend rows={shown} />}
           <div className="scope">
             <span>
               {t("shown")} {shown.length} / {matches.length} · {t("sample")}{" "}
@@ -998,7 +1137,7 @@ export default function Dashboard({
             </Select>
           </div>
           {shown.length ? (
-            <section className="surface list">
+            <section className={"surface list" + (swings ? " withSwing" : "")}>
               <div className="row titles">
                 <span>{t("map")}</span>
                 <span>{t("result")}</span>
@@ -1006,44 +1145,71 @@ export default function Dashboard({
                 <span>K / D / A</span>
                 <span>K/D</span>
                 <span>ADR</span>
-                <span>HS</span>
-                <span>{ratings ? "Rating" : "K/R"}</span>
-                <span>{swings ? "Swing" : "K−D"}</span>
+                <span>
+                  <StatHint text={t("hsInfo")}>HS</StatHint>
+                </span>
+                {swings && <span>Swing</span>}
+                <span className="ratingTitle">
+                  <StatHint text={t("ratingHelp")}>FACEIT Rating</StatHint>
+                </span>
               </div>
               {shown.map((m) => (
-                <button className="row game" key={m.id} onClick={() => open(m)}>
-                  <span className="map">
-                    {m.map || (m.series ? t("series") : "CS2")}
-                    <time>{date(m, lang)}</time>
-                  </span>
+                <div
+                  className="row game"
+                  key={m.id}
+                  data-result={
+                    m.win == null ? undefined : m.win ? "win" : "loss"
+                  }
+                >
+                  <button
+                    type="button"
+                    className="openMatch"
+                    onClick={() => open(m)}
+                  >
+                    <span className="map">
+                      {m.map || (m.series ? t("series") : "CS2")}
+                      <time>{date(m, lang)}</time>
+                      <span className="statLabel">
+                        {" "}
+                        {result(m, t)} · {score(m)} · {kdaLine(m)}
+                      </span>
+                    </span>
+                  </button>
                   <Flag row={m} />
-                  <strong>{score(m)}</strong>
-                  <span>{kdaLine(m)}</span>
+                  <strong className="matchScore">{score(m)}</strong>
+                  <KdaLine row={m} />
                   <span>{fmt(kd(m), 2)}</span>
                   <span>{fmt(m.adr, 1)}</span>
                   <span>{pct(m.hs)}</span>
-                  <span className="gameRating">
-                    <span className="statLabel">
-                      {ratings ? "Rating " : "K/R "}
+                  {swings && (
+                    <span className="gameSwing">
+                      <span className="statLabel">Swing </span>
+                      <Swing v={m.swing} />
                     </span>
-                    {ratings ? (
+                  )}
+                  <span className="gameRating">
+                    <span className="statLabel">Rating </span>
+                    {m.rating != null ? (
                       <Rating v={m.rating} />
                     ) : (
-                      fmt(ratio(m.kills, m.rounds), 2)
-                    )}
-                  </span>
-                  <span className="gameSwing">
-                    <span className="statLabel">
-                      {swings ? "Swing " : "K−D "}
-                    </span>
-                    {swings ? (
-                      <Swing v={m.swing} />
-                    ) : (
-                      <Difference kills={m.kills} deaths={m.deaths} />
+                      <a
+                        className="boardLink"
+                        href={url(m) + "/scoreboard"}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={[
+                          t("profileScore"),
+                          m.map,
+                          date(m, lang),
+                          score(m),
+                        ].join(" · ")}
+                      >
+                        FACEIT <ExternalLink size={13} />
+                      </a>
                     )}
                   </span>
                   <ChevronRight size={17} />
-                </button>
+                </div>
               ))}
             </section>
           ) : (
@@ -1125,20 +1291,27 @@ export default function Dashboard({
           open={open}
         />
       )}
-      {pending && <Loader small />}
       {data.next && (
-        <button className="subBtn more" disabled={pending} onClick={more}>
-          {pending ? (
-            <LoaderCircle size={17} className="spin" />
+        <button
+          className="subBtn more"
+          disabled={!!pending}
+          aria-busy={pending === "more"}
+          onClick={more}
+        >
+          {pending === "more" ? (
+            t("loading")
           ) : (
-            <ChevronDown size={17} />
+            <>
+              <ChevronDown size={17} />
+              {t("more")}
+            </>
           )}
-          {t("more")}
         </button>
       )}
       {selected && (
         <Scoreboard
           save={(g) => save(g)}
+          remember={remember}
           initial={initial}
           cached={cache.get(selected.id)}
           row={matches.find((m) => m.id === selected.id) ?? selected}
@@ -1149,6 +1322,9 @@ export default function Dashboard({
       )}
       {help && (
         <Dialog title={t("metrics")} close={() => explain(false)}>
+          <h3>{t("formScale")}</h3>
+          <p>{t("formGuide")}</p>
+          <br />
           <p>{t("formulas")}</p>
           <br />
           <p>{t("ratingHelp")}</p>

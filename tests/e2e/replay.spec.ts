@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { accessibility } from "./accessibility";
+import { cancelFilePicker } from "./filePicker";
 import { existsSync } from "node:fs";
 import { basename } from "node:path";
 import { calibration, radarName, slug } from "../../src/replay/map";
@@ -24,7 +25,7 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   const data = await (await first).json();
   const index = data.matches.findIndex((m: { id: string }) => m.id === match);
   expect(index).toBeGreaterThanOrEqual(0);
-  await page.locator(".game").nth(index).click();
+  await page.locator(".openMatch").nth(index).click();
   const upload = page.locator("input[type=file]");
   await expect(upload).toHaveCount(1);
   const room = page.locator(".fileRow .demoRoom");
@@ -34,6 +35,10 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   );
   await expect(room).toHaveAttribute("target", "_blank");
   await expect(room).toHaveAttribute("rel", "noopener noreferrer");
+  await cancelFilePicker(
+    page.locator(".fileRow .primary"),
+    ".dem,.zst,.gz,.zip",
+  );
   const invalid = Buffer.from("not a CS2 demo file");
   await page.locator(".demoSource").evaluate((el) => {
     const transfer = new DataTransfer();
@@ -55,7 +60,8 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   });
   await upload.setInputFiles(file!);
   await expect(page.locator(".importing .flight img")).toBeVisible();
-  await expect(page.locator(".importing .shimmer").first()).toBeVisible();
+  await expect(page.locator(".importing .shimmer")).toHaveCount(0);
+  await expect(page.locator(".importing [role=progressbar]")).toBeVisible();
   await expect(page.locator(".film canvas")).toBeVisible({ timeout: 120000 });
   const rounds = data.matches[index].score.reduce(
     (a: number, b: number) => a + b,
@@ -63,6 +69,20 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   );
   await expect(page.locator(".roundMenu option")).toHaveCount(rounds);
   await expect(page.locator(".people button")).toHaveCount(10);
+  const emblems = page.locator(".people h3 .sideEmblem");
+  await expect(emblems).toHaveCount(2);
+  expect(
+    (
+      await emblems.evaluateAll((els) =>
+        els.map((e) => e.getAttribute("data-side")),
+      )
+    ).sort(),
+  ).toEqual(["ct", "t"]);
+  const gear = page.locator(".people img[data-gear]");
+  await expect(gear.first()).toBeVisible();
+  await gear.evaluateAll(async (icons) => {
+    await Promise.all(icons.map((icon) => (icon as HTMLImageElement).decode()));
+  });
   const map = slug(data.matches[index].map);
   const notes = page.locator(".film .fieldNote");
   const lower =
@@ -106,6 +126,37 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
     await expect(notes).toHaveAttribute("data-background", base);
   }
   const canvas = page.locator(".film canvas");
+  await expect(page.locator(".gameClock")).toBeVisible();
+  const toggleBoard = page.locator(".drawBtn");
+  await toggleBoard.click();
+  const ink = page.locator(".inkCanvas");
+  const bounds = (await ink.boundingBox())!;
+  const cx = bounds.x + bounds.width / 2,
+    cy = bounds.y + bounds.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 50, cy + 44, { steps: 8 });
+  await page.mouse.up();
+  await expect(ink.locator('[data-kind="drawPen"]')).toHaveCount(1);
+  await page.locator(".roundMenu select").selectOption("1");
+  await expect(ink.locator('[data-kind="drawPen"]')).toHaveCount(0);
+  await page.locator(".roundMenu select").selectOption("0");
+  await expect(ink.locator('[data-kind="drawPen"]')).toHaveCount(1);
+  const review = page.locator(".reviewTab");
+  await review.click();
+  await page.locator(".coachNotes summary").click();
+  await page.locator(".coachNotes input").fill("First position");
+  await page.locator(".coachNotes .primary").click();
+  await expect(page.locator(".openMark")).toContainText("First position");
+  await page.locator(".openMark").click();
+  await expect(ink.locator('[data-kind="drawPen"]')).toHaveCount(1);
+  await page.locator(".saveReplay").click();
+  await page.locator(".saveScheme input").fill("Review");
+  await page.locator(".saveBtn").click();
+  await expect(page.locator(".saveArea [role=status]")).toBeVisible();
+  await page.locator(".saveScheme .icon").click();
+  await page.keyboard.press("Escape");
+  await expect(ink).toHaveCount(0);
   const names = page.locator(".namesToggle");
   await expect(names).toHaveAttribute("aria-pressed", "true");
   const nameSnapshot = () =>
@@ -119,6 +170,9 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   await expect(names).toHaveAttribute("aria-pressed", "true");
   await expect.poll(async () => (await nameSnapshot()) === named).toBe(true);
   expect(await canvas.getAttribute("title")).toBeNull();
+  await canvas.click();
+  await expect(canvas).toHaveClass("pannable");
+  await page.locator(".magnify").click();
   await canvas.dblclick();
   await expect(page.locator(".magnify")).toHaveAttribute(
     "aria-pressed",
@@ -257,10 +311,35 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   await page.locator(".transport select").selectOption("1");
   await page.setViewportSize({ width: 1280, height: 800 });
   if (browserName === "chromium") await accessibility(page);
+  const guide = page.locator(".viewHeader .tools button").first();
+  await guide.press("Enter");
+  await expect(page.locator(".guidePanel[open]")).toBeVisible();
+  if (browserName === "chromium") await accessibility(page);
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeFocused();
   await page.locator(".economyBtn").click();
   await expect(page.locator(".ecoTeams .ecoLine b")).toHaveCount(10);
   await expect(page.locator(".ecoTeams .selfTag")).toHaveText("You");
-  await expect(page.locator(".economySheet .utilityLegend svg")).toHaveCount(6);
+  await expect(
+    page.locator(".economySheet .utilityLegend .utilGlyph"),
+  ).toHaveCount(6);
+  const masks = await page
+    .locator(".economySheet .utilityLegend .utilGlyph > span")
+    .evaluateAll(async (els) =>
+      Promise.all(
+        els.map(async (el) => {
+          const css = getComputedStyle(el);
+          const src = css.maskImage.match(/^url\(["']?([^"']+?)["']?\)$/)?.[1];
+          if (!src) return "";
+          const image = new Image();
+          image.src = src;
+          await image.decode();
+          return src;
+        }),
+      ),
+    );
+  expect(masks).not.toContain("");
+  expect(new Set(masks).size).toBe(6);
   if (browserName === "chromium") await accessibility(page);
   await page.keyboard.press("Escape");
   await expect(page.locator(".economySheet")).toHaveCount(0);
@@ -281,8 +360,17 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   await page.locator(".pairPicker select").selectOption("0");
   await expect(page.locator(".film .feed h3 small")).toBeVisible();
   await page.locator(".transport select").selectOption("2");
-  const range = page.locator("[type=range]");
+  const range = page.locator(".transport input[type=range]");
   await range.fill("2");
+  if (await radarFile.count()) {
+    const loadRadar = notes.locator(".swapRadar");
+    await expect(loadRadar).toHaveAccessibleName(/radar.*PNG.*WebP/i);
+    await cancelFilePicker(loadRadar, "image/png,image/webp");
+    await expect(start).toHaveValue("1");
+    await expect(range).toHaveValue("2");
+    await expect(notes).toHaveAttribute("data-background", base);
+    await expect(page.locator(".pairPicker select")).toHaveValue("0");
+  }
   await range.blur();
   await page.keyboard.press("Period");
   await expect
@@ -365,6 +453,48 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
         .evaluate((el) => el.scrollWidth - el.clientWidth),
     ).toBeLessThanOrEqual(1);
   }
+  await review.click();
+  await page.locator(".deleteMark").click();
+  await expect(page.locator(".openMark")).toHaveCount(0);
+  await page.locator(".undoMark").click();
+  await expect(page.locator(".openMark")).toContainText("First position");
+  await page.locator(".coachNotes summary").click();
+  const sections = page.locator(".reviewSections button");
+  for (const i of [0, 1, 2]) {
+    await sections.nth(i).click();
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 790 });
+      expect(
+        await page
+          .locator(".reviewStudio")
+          .evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      expect(
+        await page
+          .locator(".reviewSide button")
+          .first()
+          .evaluate((el) => el.getBoundingClientRect().height),
+      ).toBeLessThanOrEqual(44);
+    }
+    if (browserName === "chromium") await accessibility(page);
+    if (i === 1) {
+      await page.locator(".patterns select").first().selectOption("7");
+      await page.locator(".pathItem").first().click();
+      await expect(page.locator(".pathItem").first()).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+      await page.locator(".openPath").first().click();
+      await expect(page.locator(".film")).toBeVisible();
+      await review.click();
+    }
+  }
+  await page.locator(".impact select").first().selectOption("-2");
+  const episode = page.locator(".impactList button").first();
+  if (await episode.count()) {
+    await episode.click();
+    await expect(page.locator(".film")).toBeVisible();
+  }
   expect(network).toBe(0);
   await page.locator(".viewHeader > .icon").click();
   await expect(upload).toHaveCount(1);
@@ -413,7 +543,7 @@ test("a win and a loss open together, with a jump to the marked round", async ({
       basename(file).startsWith(m.id),
     );
     expect(index).toBeGreaterThanOrEqual(0);
-    await page.locator(".game").nth(index).click();
+    await page.locator(".openMatch").nth(index).click();
     await page.locator("input[type=file]").setInputFiles(file);
     await expect(page.locator(".film canvas")).toBeVisible({ timeout: 90000 });
     await page.keyboard.press("Escape");
@@ -422,6 +552,47 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   await page.locator(".tabs button").last().click();
   const pair = page.locator(".paired");
   await expect(pair.locator("canvas")).toHaveCount(2);
+  await page.locator(".forecastNav").click();
+  await expect(pair).toBeHidden();
+  await expect(page.locator("#roomLink")).toBeVisible();
+  await page.goBack();
+  await expect(pair).toBeVisible();
+  await expect(pair.locator("canvas")).toHaveCount(2);
+  await page.locator(".coachPairs summary").click();
+  const align = page.locator(".alignPair").first();
+  if (await align.count()) {
+    await align.click();
+    await expect(page.locator(".alignedHint")).toBeVisible();
+    const synced = page.locator(".syncPanel canvas");
+    const before = await synced.evaluateAll((cs) =>
+      cs.map((c) => Number(c.getAttribute("data-time"))),
+    );
+    await page.locator(".syncControls input").fill("1");
+    const after = await synced.evaluateAll((cs) =>
+      cs.map((c) => Number(c.getAttribute("data-time"))),
+    );
+    for (const i of [0, 1]) expect(after[i] - before[i]).toBeCloseTo(1);
+    await page.locator(".alignedHint button").click();
+    await expect(synced.first()).toHaveAttribute("data-time", "0");
+    await expect(synced.last()).toHaveAttribute("data-time", "0");
+    await page.keyboard.press("Escape");
+  }
+  await page.locator(".syncOpen").click();
+  const duo = page.locator(".syncPanel canvas");
+  await expect(duo).toHaveCount(2);
+  await page.locator(".syncControls input").fill("3");
+  await page.locator(".syncPlay").click();
+  await expect
+    .poll(async () => Number(await duo.first().getAttribute("data-time")))
+    .toBeGreaterThan(3.4);
+  await page.locator(".syncPlay").click();
+  const sameTime = await duo.evaluateAll((cs) =>
+    cs.map((el) => el.getAttribute("data-time")),
+  );
+  expect(sameTime[0]).toEqual(sameTime[1]);
+  await page.locator(".syncSummary select").first().selectOption("7");
+  await page.keyboard.press("Escape");
+  await expect(duo).toHaveCount(0);
   const pick = pair.locator(".zoneReview select").first();
   const previous = await pick.inputValue();
   await pair
@@ -493,22 +664,35 @@ test("a win and a loss open together, with a jump to the marked round", async ({
     const collisions = await page.locator("dialog").evaluate((d) => {
       const items = Array.from(
         d.querySelectorAll(
-          ".panel>header h2,.panel>header button,.viewHeader button,.roundMenu button,.roundMenu select,.roundMenu strong,.mapActions button,.mapActions a,.mapActions select,.transport button,.timeline input,.transport select,.economyBtn",
+          ".panel>header h2,.panel>header button,.viewHeader button,.roundMenu button,.roundMenu select,.clockScore strong,.gameClock,.drawBtn,.mapActions button,.mapActions a,.mapActions select,.mapActions input[type=range],.transport button,.timeline input,.transport select,.economyBtn",
         ),
       )
-        .map((el) => el.getBoundingClientRect())
-        .filter((el) => el.width);
-      return items.some((a, i) =>
-        items
-          .slice(i + 1)
-          .some(
-            (b) =>
-              Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
-              Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1,
-          ),
-      );
+        .map((el) => ({ el, rect: el.getBoundingClientRect() }))
+        .filter((x) => x.rect.width);
+      const overlaps: string[] = [];
+      for (const [index, { el, rect: a }] of items.entries())
+        for (const { el: other, rect: b } of items.slice(index + 1)) {
+          if (
+            Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
+            Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1
+          ) {
+            overlaps.push(
+              [el, other]
+                .map((x) =>
+                  [
+                    x.className,
+                    x.getAttribute("aria-label"),
+                    x.getBoundingClientRect().x,
+                    x.getBoundingClientRect().y,
+                  ].join(" "),
+                )
+                .join(" / "),
+            );
+          }
+        }
+      return overlaps;
     });
-    expect(collisions, "header width " + width).toBe(false);
+    expect(collisions, "header width " + width).toEqual([]);
   }
   await page.locator(".compareReplay").click();
   await expect(teams.nth(1)).toHaveAttribute("aria-pressed", "true");

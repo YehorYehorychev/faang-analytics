@@ -5,7 +5,7 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
-  <img alt="v0.1.2" src="https://img.shields.io/badge/prototype-v0.1.2-e42b30?style=flat-square&amp;labelColor=181b22">
+  <img alt="v0.2.0" src="https://img.shields.io/badge/prototype-v0.2.0-e42b30?style=flat-square&amp;labelColor=181b22">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
@@ -21,12 +21,12 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **v0.1.2** · Open a match, choose a demo and review it in your browser. The invitation pilot and the local app both support manual import. Automatic downloads are on hold.
+> **v0.2.0** · Scout a lobby before the veto, compare two replays and save key moments for team review. Import demo files manually in your browser.
 
-| Question | Where to look |
-| --- | --- |
-| Who won the opening duels? | **Match → Duels & utility** shows attempts, wins and team totals, including 1v1 and 1v2 clutches. |
-| Where did the first fight happen? | **Heatmap → First contact** links a map location to the original round. |
+| Question                               | Where to look                                                                                         |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Who won the opening duels?             | **Match → Duels & utility** shows attempts, wins and team totals, including 1v1 and 1v2 clutches.     |
+| Where did the first fight happen?      | **Heatmap → First contact** links a map location to the original round.                               |
 | What changed between a win and a loss? | **Compare** the same map, side and time window. Switch between both teams and check the round counts. |
 
 ## Run locally
@@ -51,6 +51,9 @@ npm run test:e2e
 2. In the match, choose **Demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
 3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. Feed and zone links start two seconds before the event. Select a single player on the heatmap to see the total number of affected rounds and jump back five seconds before each event.
 4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by team, side, player, event and time window. Select a zone to jump to the first matching moment in any round.
+5. Choose **Watch both replays** to sync two rounds from the same map. Select rounds and players independently. The shorter round holds its final frame while the other continues. The 5v4 and 4v5 counts show how many rounds your team won after the opening elimination.
+6. Press **D** to pause and draw. Move player markers, add arrows and mark utility. Undo with **Ctrl/Cmd + Z**. The clock follows the recording, including the planted C4 and defuse attempts when reported.
+7. Open **Tactics board** from the home page to plan without a replay. Named plans are stored in this browser for this site and map. Clearing site data removes them.
 
 <details>
 <summary><strong>Replay controls, heatmap methodology and radar setup</strong></summary>
@@ -83,17 +86,41 @@ The **Heatmap → Deaths → Opening deaths** shows the first recorded death in 
 
 </details>
 
+## Coach review
+
+Open **Review** in a 2D replay. Choose **Coach bookmarks** to save a timestamp, floor, selected players, drawings and a note in this browser. Reopen the same match and file under the same FACEIT profile to use the bookmark. Anyone with access to this browser profile can view its local data.
+
+- **Coach review** highlights up to three lost rounds with no trade within five seconds of the opening death. It looks for wins on the same side and map with similar positions, timing and team equipment. Under **Compare**, open two recordings and choose **Play both** to line up the opening kills. Changing a round returns to synchronization by round start.
+- **Player routes** shows paths in the selected recording. Filter by player, side, time, result or team equipment. The contact time is the first recorded damage against an opponent in either direction.
+- **Utility impact** separates enemy, teammate and self blinds. Damage or a kill during an active blind is a timing observation. Overlapping effects count once against the latest flash.
+
+## Before the veto
+
+**Veto assistant** shows distinct games, player coverage and median ADR. Select your team to see suggestions. Both sides need at least eight distinct games and three players with at least three games each on the map. A suggestion needs both a three ADR gap and a five percentage point gap in adjusted win rate. These heuristics do not alter the forecast.
+
+Open **Match forecast** in the header or use the direct route `/#forecast`. Paste a FACEIT CS2 room link during the veto. The main search also accepts room links. Pick your side to read the comparison from its perspective. The room estimate and the experimental FAANG estimate are independent. Review form, per-round career utility, shared history and map samples. Shared games do not establish party membership.
+
+FAANG uses up to 30 previous 5v5 BO1 results per player within 90 days. It needs four players with five results per side. If any rank is unavailable, both team ratings are excluded. Incomplete coverage also excludes shared history. Lifetime values never enter the prediction. The percentages are experimental and have not been calibrated.
+
+In **Together**, choose a player to see previous games against current opponents. We compare up to 30 qualifying games per player in the 90 days before the room. A game counts once per selected player. The result does not affect the forecast.
+
+In replays and tactics you can zoom from 100% to 400% with the slider or wheel. Click a replay map to zoom in. Select the hand to pan while drawing. Click the percentage to reset.
+
 ## Rating and Round Swing
 
-A dash means the source omitted the value. The Data API may omit both scores. A positive Swing can appear in a loss. Read the [Rating FAQ](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing explanation](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) for context.
+N/A means the source omitted the value. The Data API may omit both scores. A positive Swing can appear in a loss. Read the [Rating FAQ](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing explanation](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) for context.
 
-Each lookup uses the requested FACEIT player ID. Reload or change the profile to fetch new results. If the API omits ratings or Swing, the tables show **K/R** (kills per round) and **K−D** (net kills) under their own headings. The **Rating · Swing** link opens the corresponding FACEIT profile or scoreboard. No saved account values or manual scores are used.
+The history, team tables and comparison show official scores when the API returns them. If a rating is missing, follow the FACEIT link to the match scoreboard. The average includes only rated matches in the current selection. Its fraction gives the sample size. Colour bands are a FAANG display convention.
+
+Hover, focus or tap **K / D / A** to see kills, deaths, assists and the calculation for net kills. **Duels & utility** separates opening wins and attempts, 1v1 and 1v2 clutches, flashbangs thrown, enemy blinds and utility damage. Team rates use total wins divided by total attempts. Zero attempts have no win rate. Incomplete data stays unavailable.
 
 ## Invite-only test
 
 Enter a profile, then the invitation code. Choose **Open file** on a finished 5v5 match or select a game on each side of **Compare**. Only open recordings you have permission to review. FAANG checks the selected profile against the roster. The shared code does not verify the identity of the visitor.
 
 Set the server secrets `FACEIT_API_KEY` and `FAANG_INVITE_SHA256` (lowercase hex SHA-256 of a random code) for each Netlify deployment. The function refuses unconfigured requests. Keep the code and keys out of Git and logs.
+
+The FAANG pilot is published manually after release checks. Pushing to `main` does not update the pilot. The footer uses the version in `package.json`.
 
 ## File handling and limits
 
@@ -114,3 +141,5 @@ Read the [roadmap](ROADMAP.md) and [contribution guide](CONTRIBUTING.md) before 
 Project software and accompanying documentation are licensed under [MIT](LICENSE). The [FAANG brand assets](brand/README.md), third-party data, game assets and trademarks are excluded.
 
 FAANG Analytics is an independent community project. FACEIT and Counter-Strike belong to their respective owners. No partnership or endorsement is implied.
+
+FACEIT level badges and Counter-Strike HUD artwork via [Juknum/counter-strike-icons](https://github.com/Juknum/counter-strike-icons/tree/887f3e5fc9191000c762fda393327b0552998e95).

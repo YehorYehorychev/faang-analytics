@@ -1,7 +1,8 @@
 import type { Replay, Point, Round, Marker } from "./types";
 import { W, H, visible, type Level, type Project } from "./map";
-import { interpolate } from "./motion";
-import { placeNumbers, type BadgeOffsets } from "./badges";
+import { c4At, interpolate } from "./motion";
+import { drawC4 } from "./c4";
+import { carrierBadge, placeNumbers, type BadgeOffsets } from "./badges";
 import { effects, utilityOf } from "./loadout";
 type Timer = { p: Point; label: string; color: string };
 export { interpolate } from "./motion";
@@ -476,6 +477,52 @@ function effect(
     timers.push({ p, label: "C4", color: "#ff9393" });
   }
 }
+// Freeze a representative frame of the same FX pass used during playback.
+// A plan has no recorded cloud cells, so use the replay's estimated footprint.
+export function previewEffect(
+  kind: "smoke" | "burn" | "flash" | "he",
+  units: number,
+) {
+  const output = document.createElement("canvas");
+  output.width = output.height = 400;
+  const ctx = output.getContext("2d")!;
+  ctx.scale(2, 2);
+  effect(
+    ctx,
+    { kind, t: 0, by: -1, target: -1, x: 0, y: 0 },
+    kind === "flash" || kind === "he" ? 0.24 : 1,
+    ({ x, y }) => ({ x: 100 + x * units, y: 100 + y * units }),
+    "all",
+    "",
+    [],
+    -1,
+    1,
+  );
+  return output.toDataURL();
+}
+export function cameraView(
+  players: ReturnType<typeof interpolate>,
+  round: Round,
+  t: number,
+  follow: number,
+  project: Project,
+  target: Point | undefined,
+  zoom: number,
+) {
+  const tracked =
+    players[follow] ??
+    (follow >= 0
+      ? round.events.find(
+          (e) => e.kind === "death" && e.target === follow && e.t <= t,
+        )
+      : null);
+  const center = tracked
+    ? project(tracked)
+    : (target ?? { x: W / 2, y: H / 2 });
+  const dx = cap(W / 2 - zoom * center.x, W * (1 - zoom), 0),
+    dy = cap(H / 2 - zoom * center.y, H * (1 - zoom), 0);
+  return { dx, dy };
+}
 export function draw(
   c: Pen,
   bg: HTMLCanvasElement,
@@ -492,6 +539,7 @@ export function draw(
   selfLabel = "You",
   showNames = true,
   offsets: BadgeOffsets = new Map(),
+  planning = false,
 ) {
   const css =
     Math.min(c.canvas.clientWidth, (c.canvas.clientHeight * W) / H) || 850;
@@ -499,18 +547,15 @@ export function draw(
   c.save();
   c.setTransform(c.canvas.width / W, 0, 0, c.canvas.height / H, 0, 0);
   const players = interpolate(round.frames, t);
-  const tracked =
-    players[follow] ??
-    (follow >= 0
-      ? round.events.find(
-          (e) => e.kind === "death" && e.target === follow && e.t <= t,
-        )
-      : null);
-  const center = tracked
-    ? project(tracked)
-    : (target ?? { x: W / 2, y: H / 2 });
-  const dx = cap(W / 2 - zoom * center.x, W * (1 - zoom), 0),
-    dy = cap(H / 2 - zoom * center.y, H * (1 - zoom), 0);
+  const { dx, dy } = cameraView(
+    players,
+    round,
+    t,
+    follow,
+    project,
+    target,
+    zoom,
+  );
   c.translate(dx, dy);
   c.scale(zoom, zoom);
   c.drawImage(bg, 0, 0, W, H);
@@ -535,6 +580,21 @@ export function draw(
       (e.dest && !visible(level, e.dest, game.map))
     )
       continue;
+    if (
+      e.kind === "bomb" &&
+      round.plant?.outcome &&
+      round.plant.outcome.at <= t
+    ) {
+      const p = project(e),
+        exploded = round.plant.outcome.kind === "exploded";
+      glow(c, p, exploded ? 68 : 34, exploded ? "#ff8433" : "#5df5bc");
+      c.beginPath();
+      c.arc(p.x, p.y, exploded ? 49 : 24, 0, tau);
+      c.strokeStyle = exploded ? "#ffb862" : "#5df5bc";
+      c.lineWidth = 3;
+      c.stroke();
+      continue;
+    }
     if (e.kind === "fire" && confirmed.has(e.by)) continue;
     if (e.kind === "blind" && e.end && e.end > t)
       blinded.set(e.target, (e.end - t) / (e.end - e.t));
@@ -563,7 +623,7 @@ export function draw(
     .sort((a, b) => priority(b.i) - priority(a.i));
   const markers: { i: number; p: Box; point: Point; hue: string }[] = [];
   for (const { p, i } of ordered) {
-    if (!p || !visible(level, p, game.map)) continue;
+    if (planning || !p || !visible(level, p, game.map)) continue;
     const pt = screen(project(p));
     if (pt.x < 0 || pt.x > W || pt.y < 0 || pt.y > H) continue;
     const d = 2 * r + (i === game.me ? 10 : 4) * size;
@@ -589,7 +649,39 @@ export function draw(
   }
   c.textAlign = "center";
   c.textBaseline = "middle";
-  const positions = placeNumbers(markers, size, game.me, t, offsets);
+  const bomb = planning ? undefined : c4At(round, t);
+  const dropped = bomb?.dropped;
+  const raw =
+    dropped && visible(level, dropped, game.map)
+      ? screen(project(dropped))
+      : undefined;
+  const ground =
+    raw && raw.x >= 0 && raw.x <= W && raw.y >= 0 && raw.y <= H
+      ? raw
+      : undefined;
+  const positions = placeNumbers(
+    markers,
+    size,
+    game.me,
+    t,
+    offsets,
+    ground,
+    bomb?.carrier,
+  );
+  const owner = markers.findIndex((m) => m.i === bomb?.carrier);
+  const badge =
+    owner >= 0
+      ? carrierBadge(
+          positions[owner],
+          positions,
+          size,
+          offsets.get(markers[owner].i),
+        )
+      : ground;
+  if (badge) {
+    const d = (ground ? 35 : 25) * size;
+    used.push({ ...badge, w: d, h: d });
+  }
   markers.forEach(({ p, point, hue }, j) => {
     const badge = positions[j];
     p.x = badge.x;
@@ -675,6 +767,7 @@ export function draw(
       c.stroke();
     }
   }
+  if (badge) drawC4(c, badge, size, !!ground);
   c.font = "bold " + 15 * size + "px Arial";
   for (const { i, tag, hue } of labels) {
     const { w: width, h: height } = tag;

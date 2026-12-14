@@ -1,3 +1,5 @@
+import { lobby } from "./lobby.ts";
+import { roomPattern as matchID } from "../src/lobby.ts";
 import { verifyRoster } from "./normalize.ts";
 import { nickname } from "../src/model.ts";
 import { board, history, obj, pageSize, profile } from "./normalize.ts";
@@ -14,8 +16,6 @@ class Problem extends Error {
   }
 }
 const id = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-const matchID = /^\d{1,4}-[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
-
 export async function api(
   req: Request,
   key: string | undefined,
@@ -64,6 +64,15 @@ export async function api(
     return obj(await r.json());
   }
   try {
+    if (
+      q.type === "lobby" &&
+      typeof q.match === "string" &&
+      matchID.test(q.match)
+    ) {
+      const data = await lobby(q.match.toLowerCase(), call, abort);
+      if (!data) throw new Problem("badRoom", 422);
+      return response(data);
+    }
     if (
       q.type === "board" &&
       typeof q.match === "string" &&

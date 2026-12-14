@@ -6,7 +6,8 @@ import {
   CircleHelp,
   Search,
   ArrowRight,
-  LockKeyhole,
+  Link2,
+  Gauge,
   ArrowUpRight,
   Activity,
   Layers,
@@ -14,6 +15,7 @@ import {
   ArrowLeftRight,
   ArrowLeft,
   RefreshCw,
+  Route,
 } from "lucide-react";
 import { nickname, merge, type HistoryPage } from "./model";
 import {
@@ -26,12 +28,16 @@ import {
 } from "./i18n";
 import { Context, Loader, Dialog, request } from "./ui";
 import { Portrait } from "./Portrait";
+import { version } from "../package.json";
 import { FeatureArt } from "./FeatureArt";
 import mark from "../brand/FAANG_F.svg";
 import "@fontsource-variable/inter/wght.css";
 import "@fontsource/oswald/700.css";
 import "./style.css";
 
+import { roomId, type LobbyData } from "./lobby";
+const Lobby = lazy(() => import("./MatchRoom"));
+const Tactics = lazy(() => import("./replay/Tactics"));
 const Dashboard = lazy(() => import("./Dashboard"));
 const views = ["matches", "maps", "compare"] as const;
 export type View = (typeof views)[number];
@@ -41,47 +47,152 @@ const cards = [
   { icon: ArrowLeftRight, key: "compare" },
 ] as const;
 import { setInvitation } from "./ui";
+function DiscordLink({
+  label,
+  compact = false,
+}: {
+  label: string;
+  compact?: boolean;
+}) {
+  return (
+    <a
+      className={compact ? "community link" : "community inviteLink"}
+      href="https://discord.gg/KYRpfEwwQy"
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={label}
+      title={label}
+    >
+      <svg
+        width="20"
+        height="20"
+        viewBox="0 0 24 24"
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path
+          fillRule="evenodd"
+          d="M8.1 3.7a18 18 0 0 0-4.7 1.5C1.2 8.6.2 12.5.4 16.8a20 20 0 0 0 5.9 3.1l1.2-2-2-1 .6-.4a14 14 0 0 0 11.8 0l.6.4-2 1 1.2 2a20 20 0 0 0 5.9-3.1c.2-4.3-.8-8.2-3-11.6a18 18 0 0 0-4.7-1.5l-.7 1.4a18 18 0 0 0-6.4 0zM6 12.1a2.1 2.4 0 1 0 4.2 0 2.1 2.4 0 1 0-4.2 0m7.8 0a2.1 2.4 0 1 0 4.2 0 2.1 2.4 0 1 0-4.2 0"
+        />
+      </svg>
+      <span>{compact ? "Discord" : label}</span>
+      {!compact && <ArrowUpRight size={15} aria-hidden="true" />}
+    </a>
+  );
+}
 const repo = "https://github.com/YehorYehorychev/faang-analytics";
 
 export function App() {
+  const [forecast, showForecast] = useState(
+    () => location.hash === "#forecast",
+  );
+  const [link, setLink] = useState("");
+  const lobbyField = useRef<HTMLInputElement>(null);
+  const [room, setRoom] = useState<LobbyData | null>(null);
+  const [planning, plan] = useState(false);
   const [lang, setLang] = useState(initialLang);
   const t = translate(lang);
   const [page, setPage] = useState<HistoryPage | null>(null);
   const [info, setInfo] = useState<"help" | "privacy" | View | null>(null);
   const [mode, setMode] = useState<View>("matches");
   const [busy, setBusy] = useState<"open" | "refresh" | "more" | null>(null);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const [error, setError] = useState<Key | null>(null);
   const [query, setQuery] = useState("");
   const [challenge, setChallenge] = useState<"required" | "wrong" | null>(null);
   const triedInvitation = useRef(false);
 
   const input = useRef<HTMLInputElement>(null);
+  const report = useRef<HTMLElement>(null);
+  const target = room?.id ?? (forecast ? undefined : page?.player.id);
+  useEffect(() => {
+    if (forecast && !room && !busy && !challenge)
+      lobbyField.current?.focus({ preventScroll: true });
+  }, [forecast, room, busy, challenge]);
+  useEffect(() => {
+    if (target) report.current?.focus({ preventScroll: true });
+  }, [target]);
   const controller = useRef<AbortController | null>(null);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.title =
-      (page ? page.player.name + " · " : "") + "FAANG Analytics · CS2";
-  }, [lang, page]);
+      (room || forecast
+        ? t("matchForecast") + " · "
+        : page
+          ? page.player.name + " · "
+          : "") + "FAANG Analytics · CS2";
+  }, [lang, page, room, forecast]);
   function home() {
     controller.current?.abort();
     setBusy(null);
     setError(null);
+    showForecast(false);
+    setLink("");
     setPage(null);
+    setRoom(null);
     setMode("matches");
 
     window.scrollTo(0, 0);
-    requestAnimationFrame(() => input.current?.focus());
+    requestAnimationFrame(() => input.current?.focus({ preventScroll: true }));
+  }
+  function enterForecast() {
+    controller.current?.abort();
+    setBusy(null);
+    setError(null);
+    if (!page) setMode("matches");
+    setLink(!forecast && !room && !page && roomId(query) ? query : "");
+    setRoom(null);
+    showForecast(true);
+    window.scrollTo(0, 0);
+  }
+  function openForecast() {
+    if (!forecast) {
+      if (room) history.replaceState({ forecast: true }, "", "#forecast");
+      else history.pushState({ forecast: true }, "", "#forecast");
+    }
+    enterForecast();
   }
   useEffect(() => {
     function goBack() {
-      if (page || busy) home();
+      if (location.hash === "#forecast" && !forecast) {
+        enterForecast();
+        return;
+      }
+      // Back on a sheet should return to the underlying view, keeping both demos.
+      const modal = Array.from(document.querySelectorAll("dialog[open]")).at(
+        -1,
+      );
+      if (modal && (forecast || ((page || room) && !history.state?.faang))) {
+        if (forecast) history.pushState({ forecast: true }, "", "#forecast");
+        else
+          history.pushState({ faang: true }, "", room ? "#lobby" : "#analysis");
+        modal.dispatchEvent(new Event("cancel", { cancelable: true }));
+        return;
+      }
+      if (forecast) {
+        controller.current?.abort();
+        setChallenge(null);
+        setBusy(null);
+        setError(null);
+        showForecast(false);
+        setRoom(null);
+        if (!page || location.hash !== "#analysis") home();
+        return;
+      }
+      if (page || room || busy) home();
     }
     window.addEventListener("popstate", goBack);
     return () => window.removeEventListener("popstate", goBack);
   });
   async function load(kind: "open" | "refresh" | "more") {
     const name = page?.player.name || nickname(query);
-    if (!name) {
+    const match = forecast ? roomId(link) : page ? "" : roomId(query);
+    if (forecast && !match) {
+      setError("invalidRoom");
+      lobbyField.current?.focus();
+      return;
+    }
+    if (!match && !name) {
       setError("invalid");
       input.current?.focus();
       return;
@@ -90,12 +201,26 @@ export function App() {
     const task = new AbortController();
     controller.current = task;
     setBusy(kind);
+    setRefreshFailed(false);
     setError(null);
     if (kind === "open") {
       window.scrollTo(0, 0);
-      void import("./Dashboard").catch(() => {});
+      void (match ? import("./MatchRoom") : import("./Dashboard")).catch(
+        () => {},
+      );
     }
     try {
+      if (match) {
+        const data = await request<LobbyData>(
+          { type: "lobby", match },
+          task.signal,
+        );
+        if (task.signal.aborted) return;
+        if (!forecast && kind === "open" && !history.state?.faang)
+          history.pushState({ faang: true }, "", "#lobby");
+        setRoom(data);
+        return;
+      }
       const result = await request<HistoryPage>(
         { type: "history", name, ...(kind === "more" ? page?.next : {}) },
         task.signal,
@@ -109,25 +234,37 @@ export function App() {
       if (e instanceof Error && e.message === "invite") {
         setChallenge(triedInvitation.current ? "wrong" : "required");
         setInvitation("");
-      } else setError(message(e));
+      } else {
+        setRefreshFailed(kind === "refresh");
+        setError(message(e));
+        if (kind === "open" && !forecast)
+          requestAnimationFrame(() =>
+            input.current?.focus({ preventScroll: true }),
+          );
+      }
     } finally {
       if (!task.signal.aborted) setBusy(null);
     }
   }
   function start(view: View) {
-    if (!nickname(query)) {
+    if (!nickname(query) && !roomId(query)) {
       setError("invalid");
       return;
     }
     setInfo(null);
-    setMode(view);
+    setMode(roomId(query) ? "matches" : view);
     void load("open");
   }
   const reset = () => {
-    if (history.state?.faang) history.back();
-    else home();
+    if (history.state?.faang || history.state?.forecast) history.back();
+    else {
+      if (forecast)
+        history.replaceState(null, "", location.pathname + location.search);
+      home();
+    }
   };
-  const landing = !page && busy !== "open";
+  const landing = !forecast && !page && !room && busy !== "open";
+  const backLabel = forecast && page ? t("backStats") : t("change");
   return (
     <Context.Provider value={{ lang, t }}>
       <div className={"app " + (landing ? "landing" : "results")}>
@@ -136,8 +273,11 @@ export function App() {
             <button
               onClick={reset}
               className="brand"
-              aria-description={t("home")}
-              title={t("home")}
+              aria-label={
+                "FAANG Analytics · " +
+                (forecast && page ? backLabel : t("home"))
+              }
+              title={forecast && page ? backLabel : t("home")}
             >
               <img src={mark} alt="" />
               <span>FAANG</span> <b>ANALYTICS</b>
@@ -145,14 +285,36 @@ export function App() {
             <nav>
               {!landing && (
                 <button
-                  aria-label={t("change")}
+                  aria-label={backLabel}
+                  title={backLabel}
                   onClick={reset}
                   className="link"
                 >
                   <ArrowLeft size={17} />
-                  <span>{t("change")}</span>
+                  <span>{backLabel}</span>
                 </button>
               )}
+              {(!forecast || room) && busy !== "open" && (
+                <button
+                  className="forecastNav"
+                  onClick={openForecast}
+                  title={room ? t("otherRoom") : t("matchForecast")}
+                >
+                  <Gauge size={18} aria-hidden="true" />
+                  <span>{room ? t("otherRoom") : t("matchForecast")}</span>
+                  <span>{room ? t("otherRoom") : t("prediction")}</span>
+                </button>
+              )}
+              <button
+                className="link tacticOpen"
+                title={t("tactics")}
+                aria-label={t("tactics")}
+                onClick={() => plan(true)}
+              >
+                <Route size={18} />
+                <span>{t("tactics")}</span>
+              </button>
+              <DiscordLink label={t("joinServer")} compact />
               <button
                 aria-label={t("help")}
                 className="link"
@@ -190,7 +352,7 @@ export function App() {
         {landing ? (
           <main>
             <section className="hero">
-              <Portrait />
+              <Portrait suspended={planning} />
               <div className="wrap">
                 <div className="intro">
                   <h1>
@@ -214,6 +376,10 @@ export function App() {
                           autoComplete="off"
                           spellCheck={false}
                           ref={input}
+                          aria-invalid={error === "invalid"}
+                          aria-describedby={
+                            error && !info ? "search-error" : undefined
+                          }
                           aria-label={t("field")}
                           placeholder={t("fieldHint")}
                           value={query}
@@ -225,12 +391,12 @@ export function App() {
                         />
                       </label>
                       <button className="primary">
-                        {t("search")}
+                        {t(roomId(query) ? "prediction" : "search")}
                         <ArrowRight size={19} />
                       </button>
                     </div>
-                    {error ? (
-                      <div role="alert" className="error">
+                    {error && !info ? (
+                      <div role="alert" id="search-error" className="error">
                         {t(error)}
                       </div>
                     ) : (
@@ -247,10 +413,15 @@ export function App() {
                             </button>
                           </>
                         ) : (
-                          <>
-                            <LockKeyhole size={14} />
-                            {t("secure")}
-                          </>
+                          <button
+                            className="roomShortcut"
+                            type="button"
+                            onClick={openForecast}
+                          >
+                            <Link2 size={16} aria-hidden="true" />
+                            {t("forecastShortcut")}
+                            <ArrowRight size={15} aria-hidden="true" />
+                          </button>
                         )}
                       </small>
                     )}
@@ -275,48 +446,154 @@ export function App() {
                 </button>
               ))}
             </section>
+            <div className="wrap strategyRow">
+              <button className="tacticOpen" onClick={() => plan(true)}>
+                <Route size={22} />
+                <span>
+                  <b>{t("tactics")}</b>
+                  <small>{t("tacticIntro")}</small>
+                </span>
+                <ArrowRight size={18} />
+              </button>
+            </div>
           </main>
         ) : (
-          <main className="wrap report">
-            {page ? (
-              <Suspense fallback={<Loader />}>
-                <Dashboard
-                  key={page.player.id}
-                  data={page}
-                  mode={mode}
-                  setMode={setMode}
-                  more={() => load("more")}
-                  pending={busy !== null}
-                  refresh={
-                    <button
-                      disabled={!!busy}
-                      className="icon"
-                      aria-label={t("refresh")}
-                      onClick={() => load("refresh")}
-                    >
-                      <RefreshCw
-                        size={18}
-                        className={busy === "refresh" ? "spin" : ""}
-                      />
-                    </button>
-                  }
-                />
-                {error && (
-                  <p role="alert" className="error">
-                    {t(error)}
-                  </p>
-                )}
-              </Suspense>
-            ) : (
-              <Loader />
+          <main
+            className="wrap report"
+            ref={report}
+            tabIndex={-1}
+            aria-label={
+              forecast || room
+                ? t("matchForecast")
+                : (page?.player.name ?? t("loading"))
+            }
+            aria-busy={!!busy}
+          >
+            {refreshFailed && error && (
+              <p className="error" role="alert">
+                {t(error)}
+              </p>
             )}
+            {forecast && !room && busy !== "open" && (
+              <section className="forecastEntry">
+                <div className="forecastKicker">
+                  <Gauge size={21} /> FACEIT · CS2 · 5v5
+                </div>
+                <h1>{t("matchForecast")}</h1>
+                <p>{t("forecastLead")}</p>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void load("open");
+                  }}
+                  noValidate
+                >
+                  <label htmlFor="roomLink">{t("lobbyInput")}</label>
+                  <div className="entryLine">
+                    <div>
+                      <Link2 size={18} aria-hidden="true" />
+                      <input
+                        ref={lobbyField}
+                        id="roomLink"
+                        type="text"
+                        inputMode="url"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        maxLength={300}
+                        placeholder="faceit.com/…/cs2/room/…"
+                        value={link}
+                        aria-describedby={error ? "roomError" : undefined}
+                        aria-invalid={error === "invalidRoom"}
+                        onChange={(e) => {
+                          setLink(e.target.value);
+                          setError(null);
+                        }}
+                      />
+                    </div>
+                    <button className="primary">
+                      {t("forecastGo")} <ArrowRight size={18} />
+                    </button>
+                  </div>
+                  {error && (
+                    <div role="alert" id="roomError" className="error">
+                      {t(error)}
+                    </div>
+                  )}
+                </form>
+                <dl>
+                  <div>
+                    <dt>FACEIT</dt>
+                    <dd>{t("officialOdds")}</dd>
+                  </div>
+                  <div>
+                    <dt>FAANG · β</dt>
+                    <dd>{t("ownOdds")}</dd>
+                  </div>
+                </dl>
+              </section>
+            )}
+            {room && (
+              <Suspense fallback={<Loader />}>
+                <Lobby
+                  key={room.id}
+                  data={room}
+                  busy={!!busy}
+                  refresh={() => load("refresh")}
+                />
+              </Suspense>
+            )}
+            {page && (
+              <div hidden={forecast}>
+                <Suspense fallback={<Loader />}>
+                  <Dashboard
+                    key={page.player.id}
+                    data={page}
+                    mode={mode}
+                    setMode={setMode}
+                    more={() => load("more")}
+                    pending={busy === "open" ? null : busy}
+                    refresh={
+                      <button
+                        disabled={!!busy}
+                        className="icon"
+                        aria-label={t("refresh")}
+                        onClick={() => load("refresh")}
+                      >
+                        <RefreshCw
+                          size={18}
+                          className={busy === "refresh" ? "spin" : ""}
+                        />
+                      </button>
+                    }
+                  />
+                  {!refreshFailed && !forecast && error && (
+                    <p role="alert" className="error">
+                      {t(error)}
+                    </p>
+                  )}
+                </Suspense>
+              </div>
+            )}
+            {busy === "open" && <Loader />}
           </main>
         )}
         <footer className="wrap">
           <div>
-            <span>{t("source")} · v0.1.0</span>
-            <span className="muted">{t("independent")}</span>
+            <span className="releaseStamp">
+              {t("source")} · v{version}
+            </span>
+            <span className="byline" lang="en">
+              <i
+                className="uaFlag"
+                role="img"
+                aria-label="Ukraine"
+                title="Ukraine"
+              />
+              Made by Team_InVis1ble
+            </span>
           </div>
+          <DiscordLink label={t("joinServer")} />
           <div>
             <button onClick={() => setInfo("privacy")}>{t("privacy")}</button>
             <a href={repo} target="_blank" rel="noopener noreferrer">
@@ -325,6 +602,13 @@ export function App() {
             </a>
           </div>
         </footer>
+        {planning && (
+          <Dialog wide title={t("tactics")} close={() => plan(false)}>
+            <Suspense fallback={<Loader />}>
+              <Tactics />
+            </Suspense>
+          </Dialog>
+        )}
         {challenge && (
           <Dialog
             title={t("invite")}
@@ -349,7 +633,7 @@ export function App() {
                 setInvitation(code);
                 triedInvitation.current = true;
                 setChallenge(null);
-                void load(page ? "refresh" : "open");
+                void load(room || (page && !forecast) ? "refresh" : "open");
               }}
             >
               <label>
@@ -396,6 +680,14 @@ export function App() {
                 ))}
                 {info === "help" && (
                   <>
+                    <section className="guide">
+                      <h3>{t("prediction")}</h3>
+                      <p>{t("roomHint")}</p>
+                    </section>
+                    <section className="guide">
+                      <h3>{t("tactics")}</h3>
+                      <p>{t("tacticIntro")}</p>
+                    </section>
                     <details>
                       <summary>{t("metrics")}</summary>
                       <p>{t("formulas")}</p>
@@ -423,16 +715,17 @@ export function App() {
                           setQuery(e.target.value);
                           setError(null);
                         }}
-                        aria-invalid={!!error}
+                        aria-invalid={error === "invalid"}
+                        aria-describedby={error ? "card-error" : undefined}
                       />
                     </label>
                     {error && (
-                      <div role="alert" className="error">
+                      <div role="alert" id="card-error" className="error">
                         {t(error)}
                       </div>
                     )}
                     <button className="primary">
-                      {t("search")}
+                      {t(roomId(query) ? "prediction" : "search")}
                       <ArrowRight size={18} />
                     </button>
                   </form>

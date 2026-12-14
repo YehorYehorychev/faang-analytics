@@ -33,7 +33,11 @@ export type Position = Point & {
   zeus?: boolean;
   utility?: string;
 };
-export type Frame = { t: number; players: (Position | null)[] };
+export type Frame = {
+  t: number;
+  players: (Position | null)[];
+  droppedC4?: Point;
+};
 export type Marker = Point & {
   t: number;
   by: number;
@@ -71,7 +75,22 @@ export type Buy = {
   utility: string;
 };
 export type Economy = { players: (Buy | null)[]; losses: (number | null)[] };
+export type Attempt = {
+  at: number;
+  player: number;
+  length?: number;
+  stopped?: number;
+};
+export type Plant = {
+  at: number;
+  length?: number;
+  attempts: Attempt[];
+  outcome?: { kind: "defused" | "exploded"; at: number };
+};
 export type Round = {
+  limit?: number;
+  placements?: Attempt[];
+  plant?: Plant;
   economy?: Economy;
   frames: Frame[];
   events: Marker[];

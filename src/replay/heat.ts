@@ -2,6 +2,7 @@ import type { Replay, Round, Point, Position } from "./types";
 import { interpolate } from "./motion";
 import { W, H, type Project, visible, type Level } from "./map";
 export type Filter = {
+  round?: number;
   group: number;
   side: number;
   until: number;
@@ -93,6 +94,7 @@ export function heat(
   const player = f.player === 10 ? game.me : f.player;
   const group = player >= 0 ? Number(player >= 5) : f.group;
   for (const [round, rd] of game.rounds.entries()) {
+    if (f.round != null && f.round !== round) continue;
     const side = group === 1 ? 5 - rd.side : rd.side;
     if (f.side && side !== f.side) continue;
     const lastPlace = new Map<

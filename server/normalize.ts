@@ -128,6 +128,7 @@ function member(player: Dict): Member {
     entries: number(s["Entry Wins"]),
     attempts: number(s["Entry Count"]),
     utility: number(s["Utility Damage"]),
+    flashes: number(s["Flash Count"]),
     flashed: number(s["Enemies Flashed"]),
     clutches: number(s["Clutch Kills"]),
     won1v1: number(s["1v1Wins"]),

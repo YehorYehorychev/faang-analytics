@@ -1,5 +1,5 @@
 import type { Frame, Round } from "./types";
-export function interpolate(frames: Frame[], t: number) {
+function frameIndex(frames: Frame[], t: number) {
   let lo = 0,
     hi = frames.length;
   while (lo + 1 < hi) {
@@ -7,8 +7,43 @@ export function interpolate(frames: Frame[], t: number) {
     if (frames[mid].t <= t) lo = mid;
     else hi = mid;
   }
+  return lo;
+}
+
+// Ownership is discrete. Interpolate only between consecutive loose samples,
+// never towards the player who will pick the item up.
+export function c4At(round: Round, t: number) {
+  if ((round.plant && t >= round.plant.at) || !round.frames.length) return;
+  const i = frameIndex(round.frames, t);
+  const frame = round.frames[i];
+  if (t < frame.t) return;
+  const carrier = frame.players.findIndex((p) => p?.c4);
+  if (carrier >= 0) return { carrier };
+  const a = frame.droppedC4;
+  if (!a) return;
+  const next = round.frames[i + 1],
+    b = next?.droppedC4;
+  if (
+    !b ||
+    next.t <= frame.t ||
+    next.t - frame.t > 0.25 ||
+    Math.hypot(a.x - b.x, a.y - b.y) > 100
+  )
+    return { dropped: a };
+  const k = (t - frame.t) / (next.t - frame.t);
+  return {
+    dropped: {
+      x: a.x + (b.x - a.x) * k,
+      y: a.y + (b.y - a.y) * k,
+      z: a.z != null && b.z != null ? a.z + (b.z - a.z) * k : a.z,
+    },
+  };
+}
+
+export function interpolate(frames: Frame[], t: number) {
+  const lo = frameIndex(frames, t);
   const a = frames[lo],
-    b = frames[hi];
+    b = frames[lo + 1];
   if (!b) return a.players;
   const k = Math.max(0, Math.min(1, (t - a.t) / (b.t - a.t)));
   return a.players.map((p, i) => {

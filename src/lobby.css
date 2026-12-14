@@ -1,0 +1,563 @@
+.lobby {
+  --one: #72d6ff;
+  --two: #ffc265;
+  margin: 36px auto 70px;
+  max-width: 1120px;
+  display: grid;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lobby h1 {
+  font:
+    800 clamp(26px, 4vw, 38px)/1.1 "Inter Variable",
+    sans-serif;
+  letter-spacing: -0.045em;
+  text-transform: none;
+  margin: 10px 0 0;
+}
+.lobby p,
+.cohort span,
+.formRecord,
+.memberHead span,
+.memberHead small,
+.lobby summary,
+.roomTitle a,
+.roomTitle button,
+.clubs small {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.55;
+}
+.roomTitle,
+.roomTitle a,
+.roomTitle button,
+.clubs,
+.lineups h2,
+.memberHead,
+.formRecord {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.roomTitle,
+.clubs,
+.formRecord {
+  justify-content: space-between;
+}
+.roomTitle a {
+  min-height: 32px;
+  width: max-content;
+  font-weight: 700;
+}
+@media (min-width: 541px) {
+  .roomTitle button.link {
+    width: auto;
+    flex-wrap: nowrap;
+  }
+}
+.lobby a:hover,
+.lobby button:hover,
+.lobby summary:hover {
+  color: var(--text);
+}
+.lobby .forecastCard,
+.lobby .meetings,
+.lobby .teamMean,
+.lineups section {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: clamp(14px, 2.6vw, 30px);
+}
+.lobby .club {
+  font-weight: 750;
+  overflow-wrap: anywhere;
+  color: var(--one);
+  line-height: 1.3;
+  display: block;
+}
+.lobby .c1 {
+  color: var(--two);
+}
+.clubs > * {
+  max-width: 48%;
+  font-size: clamp(15px, 1.8vw, 21px);
+  text-align: left;
+}
+.clubs > *:last-child {
+  text-align: right;
+}
+.clubs button[aria-pressed="true"] small {
+  color: var(--text);
+}
+.clubs button small {
+  font-size: 12px;
+}
+.odds {
+  margin: 20px 0;
+}
+.odds > div:first-child,
+.pairLine {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 8px;
+}
+.odds strong {
+  font-size: clamp(22px, 3vw, 32px);
+  letter-spacing: -0.04em;
+}
+.odds strong:last-child,
+.pairLine b:last-child {
+  text-align: right;
+}
+.odds p,
+.teamMean p {
+  text-align: center;
+  font-size: 12px;
+}
+.splitBar {
+  display: flex;
+  background: var(--two);
+  border-radius: 5px;
+  height: 9px;
+  overflow: hidden;
+  margin: 7px 0;
+}
+.splitBar i {
+  background: var(--one);
+  box-shadow: 2px 0 var(--surface);
+}
+.lobby details,
+.pairLine,
+.lineups article,
+.cohort {
+  border-top: 1px solid var(--border);
+  padding: 14px 0;
+}
+.lobby details {
+  padding-bottom: 0;
+}
+.lobby summary {
+  font-weight: 650;
+}
+.lobby details p,
+.teamMean p,
+.formRecord {
+  margin-top: 10px;
+}
+.lobbyTabs {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.lobbyTabs button {
+  padding: 11px 10px;
+  min-height: 44px;
+  border-radius: 7px;
+  font-weight: 650;
+  color: var(--sub);
+  font-size: 14px;
+}
+.lobbyTabs button[aria-pressed="true"] {
+  background: var(--selection);
+  color: var(--text);
+}
+.teamMean .clubs,
+.lineups h2 {
+  margin-bottom: 14px;
+}
+.pairLine {
+  padding: 10px 0;
+  font-size: 15px;
+  grid-template-columns: 1fr minmax(32%, auto) 1fr;
+}
+.pairLine span {
+  color: var(--sub);
+  font-size: 14px;
+  text-align: center;
+}
+.lineups {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.lineups h2 {
+  font-size: 18px;
+}
+.lineups dl {
+  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(56px, 1fr));
+  gap: 10px 5px;
+}
+.lineups dt {
+  font-size: 12px;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.lineups dd {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 5px 0 0;
+}
+.memberHead .levelBadge {
+  width: 36px;
+  height: 36px;
+}
+.memberHead span {
+  margin-left: auto;
+}
+.memberHead strong,
+.cohort {
+  overflow-wrap: anywhere;
+}
+.cohort span {
+  display: block;
+  margin-top: 5px;
+}
+.meetings .positive,
+.formRecord .positive {
+  color: var(--win);
+}
+.meetings .negative,
+.formRecord .negative {
+  color: var(--loss);
+}
+@media (max-width: 820px) {
+  .lineups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobbyTabs button {
+    font-size: 12px;
+  }
+  .pairLine span {
+    font-size: 12px;
+    max-width: 105px;
+  }
+  .pairLine b {
+    font-size: 13px;
+  }
+  .lobby .clubs button {
+    max-width: 46%;
+  }
+  .lobby .lobbyTabs {
+    gap: 4px;
+  }
+  .lobbyTabs {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 420px) {
+  .lobbyTabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .formRecord,
+  .memberHead span {
+    font-size: 12px;
+  }
+  .lineups dl {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+.lobby .weights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.lobby .weights div {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 10px;
+}
+.lobby .weights dt {
+  color: var(--sub);
+  font-size: 13px;
+}
+.lobby .weights dd {
+  margin: 5px 0 0;
+  font-weight: 700;
+}
+.lineups .utilityList dt {
+  min-height: 2.6em;
+}
+.lineups .utilityList {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.lobby .roomTitle button {
+  flex-wrap: nowrap;
+}
+@media (max-width: 1000px) and (min-width: 821px), (max-width: 530px) {
+  .lineups .utilityList {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .lobby .weights {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .lobby .weights div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .lobby .weights dd {
+    margin: 0;
+  }
+  .lobby .lineups .utilityList {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lobby .lineups .utilityList dt {
+    min-height: 0;
+  }
+}
+.lobby .adrBreakdown {
+  padding: 10px 0 14px;
+}
+.lobby .adrBreakdown summary {
+  color: var(--text);
+}
+.teamProfiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: clamp(14px, 4vw, 60px);
+}
+.teamProfiles ol {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.teamProfiles li {
+  margin: 10px 0;
+}
+.teamProfiles li div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 13px;
+}
+.teamProfiles li div span {
+  color: var(--text);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.teamProfiles li i,
+.teamProfiles li i span {
+  display: block;
+  border-radius: 4px;
+  height: 5px;
+  background: var(--border);
+}
+.teamProfiles li i {
+  margin-top: 4px;
+}
+.teamProfiles li i span {
+  background: var(--one);
+}
+.teamProfiles ol + ol li i span {
+  background: var(--two);
+  margin-left: auto;
+}
+.teamProfiles ol + ol li div {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+@media (max-width: 520px) {
+  .teamProfiles li div {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .teamProfiles li div span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lobby .adrBreakdown p {
+    font-size: 11px;
+  }
+}
+
+.teamProfiles li small {
+  font-size: 11px;
+  font-weight: 600;
+  display: block;
+  margin-top: 4px;
+  color: var(--sub);
+}
+.teamProfiles ol + ol li small {
+  text-align: right;
+}
+.teamProfiles li[data-short="true"] i span {
+  background: var(--sub);
+}
+
+@media (max-width: 540px) {
+  .roomTitle button.link {
+    font-size: 0;
+    gap: 0;
+    width: 32px;
+    justify-content: center;
+  }
+  .lobby .roomTitle h1 {
+    font-size: 24px;
+  }
+}
+
+.meetingHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+.meetingHead h2 {
+  font-size: 18px;
+}
+.meetingHead .dropdown {
+  min-width: 0;
+  max-width: 100%;
+}
+.meetingHead select {
+  max-width: 100%;
+  min-height: 40px;
+  font-size: 14px;
+}
+.meetings ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 300px;
+  overflow: auto;
+  scroll-padding-block: 6px;
+}
+.meetings a {
+  display: grid;
+  grid-template-columns: 110px 96px 110px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  outline-offset: -2px;
+}
+.meetings a:hover {
+  background: #1c2230;
+}
+.meetings a b {
+  text-transform: capitalize;
+}
+.meetings time,
+.meetings a span {
+  color: #c2cbd7;
+}
+.meetings .meetingRecord {
+  margin: 14px 0 8px;
+  overflow-wrap: anywhere;
+  color: var(--text);
+  font-size: 14px;
+}
+.meetingRecord strong {
+  margin-inline-start: 4px;
+}
+@media (max-width: 720px) {
+  .meetings a {
+    grid-template-columns: auto auto minmax(0, 1fr) 16px;
+    font-size: 12px;
+  }
+  .meetings a svg {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .meetings a span {
+    grid-column: 1/-1;
+  }
+}
+
+.veto > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.veto h3 {
+  font-size: 16px;
+  margin: 0;
+}
+.veto label,
+.veto summary {
+  font-size: 13px;
+  color: #d3dce7;
+  min-height: 36px;
+  align-content: center;
+}
+.veto label {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  cursor: pointer;
+}
+.veto input {
+  accent-color: #da323a;
+  width: 17px;
+  height: 17px;
+}
+.veto .vetoRow {
+  grid-template-columns: 1fr minmax(30%, 1fr) 1fr;
+  border-top: 1px solid #323845;
+  line-height: 1.5;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+.vetoSide strong {
+  font-size: 19px;
+}
+.vetoRow small {
+  display: block;
+  color: #c6d1df;
+}
+.vetoRow .vetoSide:last-child {
+  text-align: right;
+}
+.vetoRow div:nth-child(2) {
+  text-align: center;
+}
+.vetoRow [data-signal="keep"] {
+  color: var(--win);
+}
+.vetoRow [data-signal="ban"] {
+  color: var(--loss);
+}
+.vetoRow [data-signal="thin"] {
+  color: #ffc581;
+}
+.vetoRow .vetoSide span {
+  white-space: nowrap;
+}
+@media (max-width: 610px) {
+  .vetoRow .vetoSide span {
+    display: block;
+    text-align: inherit;
+    max-width: none;
+  }
+  .vetoSide small {
+    font-size: 12px;
+  }
+  .vetoRow b {
+    font-size: 14px;
+  }
+  .vetoRow small {
+    line-height: 1.4;
+  }
+  .vetoSide strong {
+    font-size: 16px;
+  }
+}

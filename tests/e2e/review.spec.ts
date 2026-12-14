@@ -55,18 +55,24 @@ test("animated boot, pending transition, reduced motion and network failure", as
   await page.goto("/");
   await page.locator("input").fill("Testing");
   await page.locator("input").press("Enter");
-  const spinner = page.locator(".flight img");
-  await expect(spinner).toHaveCSS("animation-name", "flight");
-  await expect(page.locator(".loader .shimmer").first()).toBeVisible();
-  const a = await spinner.evaluate((el) => getComputedStyle(el).transform);
-  await expect
-    .poll(() => spinner.evaluate((el) => getComputedStyle(el).transform))
-    .not.toBe(a);
+  const logo = page.locator(".flight img");
+  const sweep = page.locator(".flight .brandMotion span");
+  const light = () =>
+    sweep.evaluate((el) => getComputedStyle(el, "::before").transform);
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveCSS("transform", "none");
+  await expect(page.locator(".shimmer")).toHaveCount(0);
+  const a = await light();
+  await expect.poll(light).not.toBe(a);
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await expect(spinner).toHaveCSS("animation-name", "none");
+  await expect
+    .poll(() =>
+      sweep.evaluate((el) => getComputedStyle(el, "::before").animationName),
+    )
+    .toBe("none");
   unblock();
   await expect(page.getByRole("alert")).toContainText("Too many");
-  await expect(spinner).toHaveCount(0);
+  await expect(logo).toHaveCount(0);
 });
 test("private opt-in check against real FACEIT history", async ({
   page,
@@ -93,11 +99,13 @@ test("private opt-in check against real FACEIT history", async ({
     expect(await page.locator(".game .won").count()).toBe(0);
     await page.locator(".segmented button").first().click();
   }
-  await games.first().click();
+  await games.first().locator(".openMatch").click();
   await expect(page.locator("dialog .roster")).toHaveCount(2);
   await expect(page.locator("dialog .me")).toHaveCount(1);
   for (const w of [320, 390, 800, 1440]) await fit(page, w);
-  await page.keyboard.press("Escape");
+  await page.goBack();
+  await expect(page.locator("dialog")).toHaveCount(0);
+  await expect(games.first()).toBeVisible();
   await page.locator(".tabs button").nth(1).click();
   await expect(page.locator(".mapgrid article").first()).toBeVisible();
   await page.locator(".mapgrid article button").first().click();
@@ -116,10 +124,12 @@ test("private opt-in check against real FACEIT history", async ({
     await expect(gamesToCompare.last()).toHaveValue(before);
     for (const w of widths) await fit(page, w);
     await page.locator(".compareArea > button.subBtn").click();
-    await expect(page.locator(".statLine")).toHaveCount(14);
     await expect(
-      page.locator(".statLine").filter({ hasText: /Round Swing|K−D/ }),
+      page.locator(".statLine").filter({ hasText: "Flashes thrown" }),
     ).toHaveCount(1);
+    await expect(
+      page.locator(".statLine").filter({ hasText: "K−D" }),
+    ).toHaveCount(0);
     await expect(
       page.locator(".statLine").filter({ hasText: "Team opening win rate" }),
     ).toHaveCount(1);
@@ -201,7 +211,7 @@ test("API scores fit the phone and follow the selected match", async ({
   const roster = Array.from({ length: 10 }, (_, i) => ({
     id: "p" + i,
     name: "Member" + i,
-    rating: i % 2 ? 1.9 : 0.75,
+    rating: [0.75, 1.9, 1.1, 1.4][i % 4],
     swing: i % 2 ? 12.77 : -12.77,
     kills: 11,
     deaths: 18,
@@ -212,6 +222,7 @@ test("API scores fit the phone and follow the selected match", async ({
     attempts: 2,
     utility: 5,
     flashed: 3,
+    flashes: 2,
     won1v1: 1,
     played1v1: 2,
     won1v2: 0,
@@ -232,9 +243,14 @@ test("API scores fit the phone and follow the selected match", async ({
     { score: 13, players: roster.slice(5) },
   ];
   let requests = 0;
+  let showBoard!: () => void;
+  const boardReady = new Promise<void>((resolve) => {
+    showBoard = resolve;
+  });
   await page.route("**/api/faceit", async (r) => {
     requests++;
     const body = r.request().postDataJSON();
+    if (body.type === "board") await boardReady;
     await r.fulfill({
       json:
         body.type === "history"
@@ -251,6 +267,9 @@ test("API scores fit the phone and follow the selected match", async ({
                 {
                   ...match,
                   id: "test2",
+                  kills: 16,
+                  deaths: 9,
+                  assists: 4,
                   rating: null,
                   swing: null,
                   win: true,
@@ -260,20 +279,99 @@ test("API scores fit the phone and follow the selected match", async ({
               next: null,
               partial: false,
             }
-          : { boards: [{ map: "Arena", teams }] },
+          : {
+              boards: [
+                {
+                  map: "Arena",
+                  teams:
+                    body.match === "test2"
+                      ? teams.map((side, i) => ({
+                          score: i ? 10 : 13,
+                          players: side.players.map((p) =>
+                            p.id === "p0"
+                              ? {
+                                  ...p,
+                                  kills: 16,
+                                  deaths: 9,
+                                  assists: 4,
+                                  rating: 1.4,
+                                  swing: 0,
+                                }
+                              : p,
+                          ),
+                        }))
+                      : teams,
+                },
+              ],
+            },
     });
   });
   await page.goto("/");
   await page.locator("input").fill("Member0");
   await page.locator("input").press("Enter");
-  await expect(page.locator(".profileRank svg")).toHaveAccessibleName(
+  await expect(page.locator(".profileRank .levelBadge")).toHaveAccessibleName(
     "Level 7",
   );
-  await page.locator(".game").first().click();
+  for (const state of ["win", "loss"]) {
+    const row = page.locator('.game[data-result="' + state + '"]').first();
+    const fg = await row
+      .locator(".outcome")
+      .evaluate((el) => getComputedStyle(el).color);
+    const tile = page
+      .locator(state === "win" ? ".streak .won" : ".streak .lost")
+      .first();
+    await expect(tile).toHaveCSS("color", fg);
+    await expect(tile).toHaveCSS(
+      "background-color",
+      await row
+        .locator(".outcome")
+        .evaluate((el) => getComputedStyle(el).backgroundColor),
+    );
+    await expect(tile).toHaveCSS("box-shadow", "none");
+    await expect(tile.locator("svg")).toBeVisible();
+    await row.hover();
+    expect(
+      await row.evaluate((el) => getComputedStyle(el).boxShadow),
+    ).toContain(fg);
+    expect(
+      await row
+        .locator(".matchScore")
+        .evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+    ).toBeGreaterThanOrEqual(18);
+  }
+  const hint = page.locator(".game .kdaInfo").first();
+  await hint.hover();
+  await expect(page.getByRole("tooltip")).toContainText("11 − 18 = −7");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
+  await hint.focus();
+  await expect(page.getByRole("tooltip")).toContainText("Assists");
+  await page.keyboard.press("Escape");
+  await page.locator(".openMatch").first().click();
+  await expect(page.locator("dialog .pendingRows .shimmer")).toHaveCount(3);
+  await expect(page.locator(".loader")).toHaveCount(0);
+  showBoard();
+  await page.locator(".me .kdaInfo").click();
+  await expect(page.locator(".pendingRows")).toHaveCount(0);
+  await expect(page.getByRole("tooltip")).toContainText("Kills minus deaths");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog")).toBeVisible();
+  await expect(page.getByRole("tooltip")).toHaveCount(0);
   await expect(page.locator(".gameTable .swing")).toHaveCount(10);
+  await expect(page.locator(".gameTable .grade")).toHaveCount(10);
+  for (const band of ["red", "white", "green", "gold"])
+    await expect(
+      page.locator(".gameTable .grade." + band).first(),
+    ).toBeVisible();
+  await expect(page.locator(".ratingSummary .grade")).toHaveText("0.75");
+  await expect(page.locator(".game .boardLink")).toHaveAttribute(
+    "href",
+    /test2\/scoreboard$/,
+  );
+  await expect(page.locator(".me .grade")).toHaveText("0.75");
   await expect(page.locator(".me .swing")).toHaveText("−12.77%");
   await expect(page.locator(".game .swing").first()).toHaveText("−12.77%");
-  await expect(page.locator(".game .swing").last()).toHaveText("—");
+  await expect(page.locator(".game .swing").last()).toHaveText("N/A");
   expect(requests).toBe(2);
   for (const width of [320, 390, 670, 671, 768, 1280]) {
     await fit(page, width);
@@ -293,12 +391,125 @@ test("API scores fit the phone and follow the selected match", async ({
   await expect(page.locator(".detailTable tfoot").first()).toContainText(
     "5 / 10",
   );
+  const team = page.locator(".detailTable tfoot").first();
+  await expect(team.locator("td").nth(0)).toContainText("50%");
+  await expect(team.locator("td").nth(2)).toHaveText("No attempts");
+  await expect(team.locator("td").nth(3)).toHaveText("10");
+  await expect(team.locator("td").nth(4)).toHaveText("15");
+  await expect(team.locator("td").nth(5)).toHaveText("25");
+  for (const lang of ["ru", "uk", "en"]) {
+    await page.keyboard.press("Escape");
+    await page.locator("nav select").selectOption(lang);
+    await page.locator(".openMatch").first().click();
+    await page.locator(".statsTools .segmented button").last().click();
+    for (const width of [320, 390, 670, 671, 800, 1440]) {
+      await fit(page, width);
+      const layout = await page.locator(".scoreScroll").evaluate((e) => {
+        const dialog = e.closest("dialog")!;
+        return {
+          extra: dialog.scrollHeight - dialog.clientHeight,
+          gap:
+            e.getBoundingClientRect().right -
+            e.querySelector("table")!.getBoundingClientRect().right,
+          size: parseFloat(
+            getComputedStyle(e.querySelector("tbody td")!).fontSize,
+          ),
+        };
+      });
+      const decoration = await page
+        .locator('.statsTools button[aria-pressed="true"]')
+        .evaluate((el) => getComputedStyle(el).boxShadow);
+      expect(decoration).toBe("none");
+      expect(layout.extra).toBeLessThanOrEqual(1);
+      expect(layout.gap).toBeGreaterThanOrEqual(16);
+      expect(layout.size).toBeGreaterThanOrEqual(width >= 1000 ? 16 : 14);
+      const badCells = await page
+        .locator(
+          ".detailTable td, .detailTable tbody th, .detailTable tfoot th",
+        )
+        .evaluateAll((els) =>
+          els
+            .filter((el) => el.scrollWidth > el.clientWidth + 1)
+            .map((el) => el.getAttribute("data-label") ?? el.tagName),
+        );
+      expect(badCells, "duels " + lang + " " + width).toEqual([]);
+    }
+  }
+  if (browserName === "chromium") await accessibility(page);
   await expect(page.locator("a.scoreAction")).toHaveAttribute(
     "href",
     /test\/scoreboard$/,
   );
+  await page.keyboard.press("Escape");
+  const win = page.locator(".game").last();
+  await win.locator(".kdaInfo").click();
+  await expect(page.getByRole("tooltip")).toContainText("16 − 9 = +7");
+  await page.keyboard.press("Escape");
+  await win.locator(".openMatch").click();
+  await expect(page.locator(".me .grade")).toHaveText("1.40");
+  await page.keyboard.press("Escape");
+  await expect(win.locator(".grade")).toHaveText("1.40");
+  await expect(win.locator(".swing")).toHaveText("0.00%");
+  await expect(page.locator(".ratingSummary small")).toContainText("2 / 2");
 });
 
+test("refresh and pagination leave the existing results in place with one busy control", async ({
+  page,
+}) => {
+  let resume!: () => void;
+  let hold: Promise<void> | undefined;
+  await page.route("**/api/faceit", async (route) => {
+    const { name, offset } = route.request().postDataJSON();
+    await hold;
+    await route.fulfill({
+      json: {
+        player: { id: name, name, level: 4, elo: null, region: "EU" },
+        matches: [
+          {
+            id: offset ? "second" : "first",
+            map: "Arena",
+            time: offset ? 50 : 100,
+            win: true,
+            score: [13, 8],
+            series: false,
+            rounds: 21,
+            kills: 18,
+            deaths: 13,
+            assists: 6,
+            adr: 92,
+            hs: 24,
+          },
+        ],
+        partial: false,
+        next: offset ? null : { offset: 30, before: 100 },
+      },
+    });
+  });
+  await page.goto("/");
+  await page.locator("input").fill("Test");
+  await page.locator("input").press("Enter");
+  const more = page.locator(".more");
+  const refresh = page.locator(".profile button.icon");
+  await expect(more).toBeVisible();
+  for (const button of [refresh, more]) {
+    hold = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    await button.click();
+    await expect(button).toBeDisabled();
+    await expect(page.locator(".profile")).toBeVisible();
+    await expect(page.locator(".loader,.shimmer")).toHaveCount(0);
+    await expect(page.locator(".game")).toHaveCount(1);
+    await expect(more).toHaveAttribute(
+      "aria-busy",
+      button === more ? "true" : "false",
+    );
+    resume();
+    await expect(refresh).toBeEnabled();
+  }
+  await expect(more).toHaveCount(0);
+  await expect(page.locator(".game")).toHaveCount(2);
+});
 test("each profile renders its own CS2 skill badge on desktop and mobile", async ({
   page,
 }) => {
@@ -318,18 +529,18 @@ test("each profile renders its own CS2 skill badge on desktop and mobile", async
   for (let i = 1; i <= 10; i++) {
     await page.locator("input").fill("Test" + i);
     await page.locator("input").press("Enter");
-    const badge = page.locator(".profileRank svg");
+    const badge = page.locator(".profileRank .levelBadge");
     await expect(badge).toHaveAccessibleName("Level " + i);
-    await expect(badge.locator("text")).toHaveText("" + i);
+    await expect(badge).toHaveAttribute("src", "/icons/faceit/" + i + ".svg");
     for (const w of [320, 1280]) {
       await fit(page, w);
       await expect(badge).toBeVisible();
       expect(
-        await badge.evaluate((el) => {
-          const svg = el as SVGSVGElement;
-          const r = svg.querySelector("text")!.getBBox();
+        await badge.evaluate(async (el) => {
+          const img = el as HTMLImageElement;
+          await img.decode();
           return (
-            r.x >= 4 && r.x + r.width <= 32 && r.y > 1 && r.y + r.height < 35
+            img.naturalWidth > 0 && img.width === img.height && img.width >= 36
           );
         }),
       ).toBe(true);
@@ -378,4 +589,131 @@ test("hosted challenge retries the requested profile without saving its invitati
       ].join(" "),
     ),
   ).not.toContain("test-only");
+});
+
+test("narrow dialogs fit, keyboard returns to the trigger", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await fit(page, 320);
+  await page.setViewportSize({ width: 320, height: 1024 });
+  for (const lang of ["ru", "uk", "en"]) {
+    await page.locator("nav select").selectOption(lang);
+    for (const trigger of ["footer button", ".strategyRow button"]) {
+      const b = page.locator(trigger);
+      await b.focus();
+      await b.press("Enter");
+      await expect(page.locator("dialog[open]")).toBeVisible();
+      if (trigger.startsWith(".strategy")) {
+        await page.locator(".paperHead>.dropdown select").selectOption("nuke");
+        await expect(page.locator(".inkRoster button").last()).toBeInViewport({
+          ratio: 0.97,
+        });
+      }
+      expect(
+        await page
+          .locator("dialog")
+          .evaluate((d) => d.scrollWidth - d.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.keyboard.press("Escape");
+      await expect(b).toBeFocused();
+    }
+  }
+});
+
+test("the same match respects the profile URL, even for opponents and missing ratings", async ({
+  page,
+}) => {
+  const roster = Array.from({ length: 10 }, (_, i) => ({
+    id: crypto.randomUUID(),
+    name: "Test" + crypto.randomUUID().slice(0, 7),
+    kills: i + 3,
+    deaths: 8,
+    assists: 2,
+    adr: 60 + i,
+    hs: 25,
+    rating: i === 1 ? 1.72 : null,
+    swing: i === 1 ? 1.8 : null,
+    flashes: 2,
+    flashed: 1,
+    entries: 1,
+    attempts: 3,
+    utility: 20,
+    won1v1: 0,
+    won1v2: 0,
+    played1v1: 0,
+    played1v2: 0,
+  }));
+  const matchId = "1-" + crypto.randomUUID();
+  const teams = [
+    { score: 13, players: roster.slice(0, 5) },
+    { score: 6, players: roster.slice(5) },
+  ];
+  const identifiers: string[] = [];
+  await page.route("**/api/faceit", async (route) => {
+    const q = route.request().postDataJSON();
+    if (q.type === "history") {
+      const p = roster.find((x) => x.name === q.name)!;
+      const won = teams[0].players.includes(p);
+      await route.fulfill({
+        json: {
+          player: {
+            id: p.id,
+            name: p.name,
+            level: won ? 7 : null,
+            elo: null,
+            region: "",
+          },
+          matches: [
+            {
+              ...p,
+              id: matchId,
+              win: won,
+              map: "Mirage",
+              time: 600,
+              rounds: 19,
+              score: won ? [13, 6] : [6, 13],
+              rating: null,
+              swing: null,
+              series: false,
+            },
+          ],
+          partial: false,
+          next: null,
+        },
+      });
+    } else {
+      identifiers.push(q.playerId);
+      await route.fulfill({ json: { boards: [{ map: "Mirage", teams }] } });
+    }
+  });
+  await page.goto("/");
+  for (const i of [1, 9]) {
+    const player = roster[i];
+    await page
+      .locator(".search input")
+      .fill("https://www.faceit.com/en/players/" + player.name + "/stats/cs2");
+    await page.locator(".search button").click();
+    await expect(page.locator(".identity h1")).toHaveText(player.name);
+    await expect(page.locator(".game")).toHaveAttribute(
+      "data-result",
+      i === 1 ? "win" : "loss",
+    );
+    await page.locator(".openMatch").click();
+    await expect(page.locator(".homeSide .me th")).toHaveAttribute(
+      "title",
+      player.name,
+    );
+    await expect(page.locator(".homeSide h3 b")).toHaveText(
+      i === 1 ? "13" : "6",
+    );
+    await expect(page.locator(".homeSide .me .grade")).toHaveText(
+      i === 1 ? "1.72" : "N/A",
+    );
+    await page.keyboard.press("Escape");
+    if (i === 1) await expect(page.locator(".game .grade")).toHaveText("1.72");
+    else await expect(page.locator(".game")).not.toContainText("1.72");
+    await page.locator("button.brand").click();
+  }
+  expect(identifiers).toEqual([roster[1].id, roster[9].id]);
 });

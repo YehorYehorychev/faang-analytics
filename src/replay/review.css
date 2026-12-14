@@ -1,0 +1,437 @@
+.film[hidden],
+.reviewStudio[hidden] {
+  display: none;
+}
+.viewer .filmSlot:has(.reviewStudio:not([hidden])) {
+  height: auto;
+}
+.reviewStudio,
+.coachPairs {
+  color: #f6f8ff;
+  text-align: left;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.reviewStudio {
+  width: min(100%, 1176px);
+  margin-inline: auto;
+  padding: clamp(14px, 2vw, 28px) clamp(12px, 2vw, 24px) 44px;
+}
+.reviewStudio h3,
+.coachPairs h3 {
+  font-size: 20px;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+  margin: 0;
+}
+.reviewStudio p,
+.coachPairs p {
+  color: #c3ccdc;
+  line-height: 1.55;
+  font-size: 14px;
+  margin: 10px 0 16px;
+}
+.reviewStudio :is(button, input, select),
+.coachPairs button {
+  min-height: 40px;
+}
+.reviewStudio select {
+  width: 100%;
+  font-size: 14px;
+}
+.reviewStudio button,
+.coachPairs button {
+  line-height: 1.35;
+}
+.reviewLine,
+.reviewFilters,
+.coachPairs summary,
+.coachNotes form,
+.pathList > div,
+.savedMarks > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.reviewLine,
+.savedMarks > div,
+.pathList > div {
+  justify-content: space-between;
+}
+.reviewLine .reviewSide {
+  width: auto;
+  gap: 3px;
+  background: #080b10;
+}
+.reviewLine .reviewSide button {
+  flex: none;
+  min-width: 50px;
+  padding-inline: 10px;
+  white-space: nowrap;
+}
+.reviewSections.segmented {
+  width: fit-content;
+  background: #080b10;
+  margin: 20px 0 24px;
+}
+.reviewSections.segmented button {
+  min-height: 42px;
+}
+.coachNotes,
+.coachPairs,
+.reviewMoment,
+.impact dl,
+.pathList {
+  border-radius: 12px;
+  border: 1px solid #323c4b;
+  background: #151c27;
+}
+.coachNotes,
+.coachPairs {
+  padding: clamp(12px, 1.7vw, 20px);
+}
+.coachNotes .reviewLine > b,
+.coachNotes strong span {
+  color: #b8dafb;
+  font-size: 14px;
+}
+.coachNotes summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 40px;
+}
+.coachNotes summary::-webkit-details-marker,
+.coachPairs summary::-webkit-details-marker {
+  display: none;
+}
+.coachNotes summary strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+}
+.coachNotes summary b {
+  margin-left: auto;
+}
+.coachNotes[open] summary > svg {
+  transform: rotate(90deg);
+}
+.coachNotes:not([open]) {
+  padding-block: 10px;
+}
+.coachNotes form {
+  max-width: none;
+  margin-top: 14px;
+}
+.coachNotes p {
+  margin-bottom: 0;
+}
+.coachNotes form input {
+  min-width: 0;
+  flex: 1 1 260px;
+  min-height: 46px;
+  padding: 10px 13px;
+  background: #0a1019;
+  border: 1px solid #748399;
+  border-radius: 8px;
+  color: white;
+  font: inherit;
+  font-size: 16px;
+}
+.coachNotes form input::placeholder {
+  color: #b7c2d3;
+}
+.coachNotes form input:focus-visible {
+  outline: 2px solid #ff9a9a;
+  outline-offset: 2px;
+}
+.coachNotes .primary {
+  min-height: 46px;
+  font-size: 15px;
+}
+.savedMarks,
+.pathList {
+  overflow: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  padding-inline: 10px 17px;
+}
+.savedMarks {
+  max-height: 210px;
+  margin-top: 10px;
+  background: #0c1119;
+  border-radius: 8px;
+}
+.savedMarks > div,
+.pathList > div {
+  flex-wrap: nowrap;
+  gap: 4px;
+  padding: 5px 0;
+}
+.savedMarks > div + div,
+.pathList > div + div {
+  border-top: 1px solid #354253;
+}
+.openMark,
+.pathItem {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  font-size: 14px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: 7px;
+}
+.openMark b {
+  color: #abd8ff;
+}
+.openMark span span,
+.pathItem span {
+  display: block;
+  margin-top: 3px;
+}
+.viewer .deleteMark {
+  color: #ffadb2;
+}
+.undoMark {
+  margin-top: 10px;
+}
+.coachPairs {
+  margin: 12px auto 18px;
+}
+.coachPairs summary {
+  font-weight: 680;
+  cursor: pointer;
+  list-style: none;
+  min-height: 38px;
+}
+.coachPairs summary svg:last-child {
+  margin-left: auto;
+}
+.coachPairs[open] summary svg:last-child {
+  transform: rotate(90deg);
+}
+.coachPairs[open] summary {
+  margin-bottom: 14px;
+}
+.coachPairs .coachPair .reviewMoment {
+  background: #0f151f;
+}
+.coachPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 14px;
+}
+.coachPair > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.coachPair small {
+  font-size: 14px;
+  font-weight: 660;
+}
+.reviewMoment {
+  flex: 1;
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  text-align: left;
+  align-items: flex-start;
+  padding: 14px 38px 14px 16px;
+  gap: 6px;
+  font-size: 14px;
+  color: #cbd4e5;
+  min-width: 0;
+}
+.reviewMoment :is(b, strong) {
+  font-size: 16px;
+  color: white;
+}
+.reviewMoment svg {
+  position: absolute;
+  right: 14px;
+  top: calc(50% - 8px);
+  color: #bee0ff;
+}
+.coachPair .alignPair {
+  color: #f1f5ff;
+  background: #273446;
+  border-color: #627793;
+  grid-column: 1/-1;
+  justify-self: center;
+  margin: 0 0 5px;
+}
+.coachPair .reviewEmpty,
+.reviewStudio .reviewEmpty {
+  padding: 16px;
+  margin: 0;
+  border-radius: 10px;
+  border: 1px dashed #48576c;
+  flex: 1;
+  display: flex;
+  align-items: center;
+}
+.impact dl {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding: 4px 8px;
+}
+.impact dl > div {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.impact dt {
+  font-size: 14px;
+  color: #c1ccde;
+}
+.impact dd {
+  font-weight: 720;
+  font-size: 23px;
+  margin: 4px 0 0;
+}
+.impactList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.impactList strong {
+  font-size: 14px;
+  color: #a1dcff;
+}
+.reviewFilters {
+  margin-top: 14px;
+}
+.reviewFilters > .dropdown {
+  flex: 1 1 175px;
+}
+.pathGrid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  gap: 22px;
+}
+.pathGrid > div {
+  min-width: 0;
+}
+.pathGrid canvas {
+  display: block;
+  width: 100%;
+  background: #0c1119;
+  border-radius: 12px;
+}
+.pathGrid .reviewLine {
+  font-size: 14px;
+  font-weight: 640;
+  margin-top: 8px;
+}
+.pathList {
+  max-height: min(62dvh, 530px);
+  padding-inline-start: 6px;
+}
+.pathItem {
+  display: block;
+}
+.pathItem strong span {
+  display: inline;
+}
+.pathItem > span {
+  font-size: 13px;
+  color: #cbd5e6;
+}
+.pathItem[aria-pressed="true"] {
+  background: #324159;
+  outline: 1px solid #8dbdef;
+}
+.reviewMoment:hover,
+.coachPairs .reviewMoment:hover,
+.openMark:hover,
+.pathItem:hover {
+  border-color: #90a4c1;
+  background: #223045;
+}
+@media (max-width: 830px) {
+  .pathGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .impact dl {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 670px) {
+  .coachPair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .coachPair + .coachPair {
+    border-top: 1px solid #364051;
+    padding-top: 14px;
+  }
+  .reviewStudio h3,
+  .coachPairs h3 {
+    font-size: 18px;
+  }
+  .reviewStudio .reviewSections {
+    width: 100%;
+    margin-block: 14px 20px;
+  }
+  .reviewSections.segmented button {
+    font-size: 13px;
+    white-space: normal;
+    min-height: 52px;
+  }
+  .coachNotes summary b {
+    order: 3;
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .coachNotes form button,
+  .impact .reviewLine > .dropdown {
+    width: 100%;
+  }
+  .impact dl {
+    padding: 4px;
+  }
+  .impact dl > div {
+    padding: 10px;
+  }
+  .impact dd {
+    font-size: 20px;
+  }
+  .reviewFilters > .dropdown {
+    flex: 1 1 145px;
+  }
+}
+@media (min-width: 761px) and (max-width: 1180px) {
+  .viewHeader .segmented button {
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+  .viewHeader .segmented button svg {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 920px) {
+  .wide .panel:has(.viewer) > header h2 {
+    max-width: calc(50vw - 255px);
+  }
+}
+@media (max-width: 479px) {
+  .viewHeader .segmented button {
+    overflow-wrap: anywhere;
+    line-height: 1.1;
+  }
+}
+@media (forced-colors: active) {
+  .reviewStudio button[aria-pressed="true"] {
+    border: 2px solid Highlight;
+  }
+}

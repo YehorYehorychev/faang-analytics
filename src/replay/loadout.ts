@@ -3,51 +3,38 @@ export const effects = {
   SM: {
     color: "#93deff",
     key: "smokeLabel",
-    shape: "M8 1h8l4 4v6h-2V6l-3-2v2H9V4H7z M6 7h11l1 2v12l-2 2H7l-2-2V9z",
-    stripe: "M5 10h13v4H5z M6 19h11v2H6z",
+    icon: "smokegrenade",
   },
   FB: {
     color: "#ffe985",
     key: "flashLabel",
-    shape:
-      "M9 1h6l4 3v6h-2V5l-2-1v2H9z M5 7h12v3h-2v9h2v4H5v-4h2v-9H5z M10 11h2v3h-2z M10 15h2v3h-2z",
-    stripe: "M5 7h12v3H5z M5 19h12v3H5z",
+    icon: "flashbang",
   },
   HE: {
     color: "#ff7885",
     key: "heLabel",
-    shape: "M8 2h7l6 6v4l-7-6v2c5 1 7 4 7 8a9 8 0 1 1-18 0c0-4 2-7 7-8V6H7z",
-    stripe: "M4 11h16l1 4H3z",
+    icon: "hegrenade",
   },
   MO: {
     color: "#ff9d51",
     key: "mollyLabel",
-    shape:
-      "M8 1h6v3h-1v5l4 4v9l-2 1H6l-1-1v-9l4-4V4H8z M14 3q5-5 7 0l2 3-5-1-2 2z",
-    stripe: "M5 14h12v5H5z",
+    icon: "molotov",
   },
   IN: {
     color: "#ff9d51",
     key: "incLabel",
-    shape: "M8 2h7l5 4v6h-2V7l-4-2v2H8z M7 8h10l2 3v10l-2 2H7l-2-2V11z",
-    stripe: "M5 11h14v8H5z M10 12h4v5h-4z",
+    icon: "incgrenade",
   },
   DC: {
     color: "#d8abff",
     key: "decoyLabel",
-    shape: "M9 2h7l4 4v4h-2V7l-4-3v2H9z M5 7h12v3h-2v9h2v3H5v-3h2v-9H5z",
-    stripe: "M6 11h10v3H6z M6 15h10v3H6z",
+    icon: "decoy",
   },
 } as const;
 export type Utility = keyof typeof effects;
-export const utilities = new Map<string, Utility>([
-  ["smokegrenade", "SM"],
-  ["flashbang", "FB"],
-  ["hegrenade", "HE"],
-  ["molotov", "MO"],
-  ["incgrenade", "IN"],
-  ["decoy", "DC"],
-]);
+export const utilities = new Map<string, Utility>(
+  (Object.keys(effects) as Utility[]).map((key) => [effects[key].icon, key]),
+);
 export function utilityOf(id?: string) {
   return utilities.get((id ?? "").toLowerCase().replace(/^weapon_/, ""));
 }

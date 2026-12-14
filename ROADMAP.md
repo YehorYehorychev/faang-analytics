@@ -2,7 +2,7 @@
 
 [English overview](README.md) · [Русский](docs/ru/ROADMAP.md) · [Українська](docs/uk/ROADMAP.md)
 
-The invitation pilot supports history, on-device 2D playback, team heatmaps and paired comparisons. Verified sign-in for automatic retrieval, map calibration and wider device testing remain open.
+The invitation pilot includes lobby forecasts, map veto comparisons, tactics boards, player routes, utility impact, heatmaps, coach bookmarks and synced 2D replays. Verified sign-in for automatic retrieval, map calibration and wider device testing remain open.
 
 | Milestone | Ready when |
 | --- | --- |

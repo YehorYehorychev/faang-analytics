@@ -1,8 +1,12 @@
 import { expect, test } from "vitest";
-import { placeNumbers, type BadgeOffsets } from "../../src/replay/badges";
+import {
+  carrierBadge,
+  placeNumbers,
+  type BadgeOffsets,
+} from "../../src/replay/badges";
 import { trackLabel, conflict, type Box } from "../../src/replay/radar";
 import { silhouettes, iconType } from "../../src/replay/gear";
-import { aliveChange } from "../../src/replay/motion";
+import { aliveChange, c4At } from "../../src/replay/motion";
 import { heat, defaults, routes, openingLoss } from "../../src/replay/heat";
 import {
   effects,
@@ -11,7 +15,7 @@ import {
   utilitySlots,
   utilityOf,
 } from "../../src/replay/loadout";
-import { lossMoney } from "../../src/replay/parse";
+import { lossMoney, droppedPosition } from "../../src/replay/parse";
 import type { Replay, Round, Marker } from "../../src/replay/types";
 
 test("labels stay separate at a crossing and their offsets are speed limited", () => {
@@ -296,11 +300,20 @@ test("a stale plate returns to its moving player without a long leader", () => {
 });
 
 test("spectator glyphs are distinct and unknown items never borrow an icon", () => {
-  expect(new Set(Object.values(silhouettes).map(([, d]) => d)).size).toBe(40);
-  expect(new Set(Object.values(effects).map((e) => e.shape)).size).toBe(6);
-  for (const id of Object.keys(silhouettes))
+  expect(silhouettes.size).toBeGreaterThanOrEqual(46);
+  expect(
+    new Set(Object.values(effects).map((e) => silhouettes.get(e.icon))).size,
+  ).toBe(6);
+  for (const [id, url] of silhouettes) {
+    expect(url).toBeTruthy();
     expect(iconType("weapon_" + id)).toBe(id);
-  expect(iconType("weapon_knife_t")).toBe("knife");
+  }
+  for (const { icon } of Object.values(effects))
+    expect(silhouettes.has(icon)).toBe(true);
+  expect(iconType("weapon_knife_t")).toBe("knife_t");
+  expect(iconType("kit")).toBe("defuser");
+  expect(iconType("vest")).toBe("kevlar");
+  expect(iconType("../unknown")).toBeNull();
   expect(iconType("weapon_unknown")).toBeNull();
 });
 
@@ -328,4 +341,75 @@ test("overlapping numbers separate without moving the replay samples or drifting
   expect(placeNumbers(separated, 1, 0, 1.8, memory)).toEqual(
     separated.map((m) => m.point),
   );
+});
+
+test("loose C4 uses an unowned world entity, never the owner's position or a missing origin", () => {
+  const key = "CC4.CBodyComponentBaseAnimGraph.m_skeletonInstance.m_vecOrigin.";
+  const data = {
+    [key + "m_cellX"]: 32,
+    [key + "m_cellY"]: 31,
+    [key + "m_cellZ"]: 30,
+    [key + "m_vecY"]: 10.5,
+  };
+  const owner = "CC4.m_hOwnerEntity";
+  const free = 0xffffff;
+  expect(droppedPosition(data)).toBeUndefined();
+  expect(droppedPosition({ ...data, [owner]: 7815628 })).toBeUndefined();
+  expect(droppedPosition({ [owner]: free })).toBeUndefined();
+  expect(droppedPosition({ ...data, [owner]: free })).toEqual({
+    x: 0,
+    y: -501.5,
+    z: -1024,
+  });
+});
+
+test("C4 handoffs, floor height and plant are reversible without a ghost item", () => {
+  const p = { x: 1, y: 1, z: 0, yaw: 0, hp: 100, c4: true };
+  const rd: Round = {
+    side: 2,
+    winner: 3,
+    duration: 3,
+    events: [],
+    plant: { at: 2, attempts: [] },
+    frames: [
+      { t: 0, players: [p, null] },
+      { t: 1, players: [null, null], droppedC4: { x: 20, y: 75, z: -480 } },
+      {
+        t: 1.0625,
+        players: [null, null],
+        droppedC4: { x: 60, y: 65, z: -520 },
+      },
+      { t: 1.125, players: [null, p] },
+    ],
+  };
+  expect(c4At(rd, 0.99)).toEqual({ carrier: 0 });
+  expect(c4At(rd, 1.03125)).toEqual({ dropped: { x: 40, y: 70, z: -500 } });
+  expect(c4At(rd, 1.12)).toEqual({ dropped: rd.frames[2].droppedC4 });
+  expect(c4At(rd, 1.125)).toEqual({ carrier: 1 });
+  expect(c4At(rd, 2)).toBeUndefined();
+  expect(c4At(rd, 1)).toEqual({ dropped: rd.frames[1].droppedC4 });
+  expect(c4At({ ...rd, frames: [{ t: 0, players: [] }] }, 0)).toBeUndefined();
+});
+
+test("a C4 badge reserves room for numbers in a crowd, including immediately after a drop", () => {
+  const point = { x: 450, y: 420 };
+  const markers = Array.from({ length: 5 }, (_, i) => ({ point, i }));
+  for (const size of [1, 2.2, 3.4]) {
+    const offsets: BadgeOffsets = new Map();
+    const players = placeNumbers(markers, size, 0, 0, offsets, undefined, 1);
+    const badge = carrierBadge(players[1], players, size, offsets.get(1));
+    for (const [i, pos] of players.entries()) {
+      const d = Math.hypot(badge.x - pos.x, badge.y - pos.y) / size;
+      if (i === 1) {
+        expect(d).toBeGreaterThan(18);
+        expect(d).toBeLessThanOrEqual(20.01);
+      } else expect(d).toBeGreaterThanOrEqual(19.99);
+    }
+    const after = placeNumbers(markers, size, 0, 1 / 64, offsets, point);
+    for (const p of after)
+      expect(
+        Math.hypot(p.x - point.x, p.y - point.y) / size,
+      ).toBeGreaterThanOrEqual(22.99);
+    expect(point).toEqual({ x: 450, y: 420 });
+  }
 });
