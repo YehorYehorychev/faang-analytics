@@ -308,3 +308,35 @@ test("past opponents require two histories on opposing sides with consistent res
   expect(againstCurrentOpponents(mixed, 6)[0].rivals).toEqual([1]);
   expect(againstCurrentOpponents(mixed, 3)).toEqual([]);
 });
+
+test("an old history can explain zero coverage without counting later or older games", async () => {
+  const old = when - 92 * 86400000;
+  const data = await lobby(
+    id,
+    async (path) => {
+      if (path === "/matches/" + id) return room();
+      const i = Number(path.split("/")[2].slice(-2));
+      if (!path.includes("games/cs2/stats")) return {};
+      return {
+        items: [
+          old,
+          when,
+          old - 100000,
+          when + 20000,
+          ...(i ? [when - 10000] : []),
+        ].map((at, k) => ({
+          stats: { ...sample(i, k), "Match Finished At": at },
+        })),
+      };
+    },
+    new AbortController().signal,
+    when + 1000,
+  );
+  expect(data!.teams[0].players[0]).toMatchObject({
+    previousAt: old,
+    failed: false,
+    form: { games: 0 },
+  });
+  expect(data!.teams[0].players[1].previousAt).toBeUndefined();
+  expect(data!.teams[0].players[1].form.games).toBe(1);
+});

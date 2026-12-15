@@ -4,7 +4,7 @@ import { Pause, Play, Eye, EyeOff } from "lucide-react";
 import { Dropdown, useUI } from "../ui";
 import type { Replay } from "./types";
 import { useField } from "./Field";
-import { openingLoss } from "./heat";
+import { situations } from "./conversion";
 import { W, H } from "./map";
 import { draw, type Box } from "./radar";
 import type { BadgeOffsets } from "./badges";
@@ -90,18 +90,11 @@ function Panel({
     control.view,
   ]);
   const counts = useMemo(() => {
-    const totals = [
-      [0, 0],
-      [0, 0],
-    ];
-    for (const r of game.rounds) {
-      const event = openingLoss(r);
-      if (!event) continue;
-      const group = totals[Number(event.first.target < 5)];
-      group[0] += Number(r.side === r.winner);
-      group[1]++;
-    }
-    return totals;
+    const { lead, behind } = situations([game]).results;
+    return [lead[0], behind[0]].map((rounds) => [
+      rounds.filter((round) => round.won).length,
+      rounds.length,
+    ]);
   }, [game]);
   return (
     <section className="syncPanel">

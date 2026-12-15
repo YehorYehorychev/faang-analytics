@@ -5,7 +5,7 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
-  <img alt="v0.3.0" src="https://img.shields.io/badge/prototype-v0.3.0-e42b30?style=flat-square&amp;labelColor=181b22">
+  <img alt="v0.3.1" src="https://img.shields.io/badge/prototype-v0.3.1-e42b30?style=flat-square&amp;labelColor=181b22">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
@@ -21,7 +21,7 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **v0.3.0** · Scout a lobby before the veto, compare two replays and save key moments for team review. Import demo files manually in your browser.
+> **v0.3.1** · Scout a lobby before the veto, compare two replays and save key moments for team review. Import demo files manually in your browser.
 
 | Question                               | Where to look                                                                                         |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -31,7 +31,7 @@
 
 ## Reading comparisons
 
-In **Match forecast**, select a stat to rank each roster separately. The first row compares the two leaders. Green ▲ marks the higher value and red ▼ the lower one. Ties at the displayed precision, missing pairs and throw counts stay neutral. A form row with fewer than five matches for either player stays neutral too. The team mean requires five values and form highlights require four players with five or more matches on each side.
+In **Match forecast**, select a stat to rank each roster separately. The first row compares the two leaders. Green ▲ marks the higher value and red ▼ the lower one. Ties at the displayed precision, missing pairs and throw counts stay neutral. A form row with fewer than five matches for either player stays neutral too. Form averages and median ADR use at least four available player values. Partial comparisons show coverage and stay neutral, as do comparisons with short histories. AVG counts kills per match. KDA divides total kills plus assists by total deaths. Open **Why these odds?** to see how each factor shifts the forecast from 50% for the selected side.
 
 In a match, switch between **Teams** and **Players**. Each player’s stats cover the whole match. Opening duels and clutches show wins, attempts and win rate. Enemy blinds per flash can exceed one. Under **Utility impact**, compare each team’s recorded events for the selected side and check the round counts before drawing conclusions.
 
@@ -57,7 +57,7 @@ npm run test:e2e
 2. In the match, choose **Demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
 3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. Feed and zone links start two seconds before the event. Select a single player on the heatmap to see the total number of affected rounds and jump back five seconds before each event.
 4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by team, side, player, event and time window. Select a zone to jump to the first matching moment in any round.
-5. Choose **Watch both replays** to sync two rounds from the same map. Select rounds and players independently. The shorter round holds its final frame while the other continues. The 5v4 and 4v5 counts show how many rounds your team won after the opening elimination.
+5. Choose **Watch both replays** to sync two rounds from the same map. Select rounds and players independently. The shorter round holds its final frame while the other continues. The 5v4 and 4v5 counts use the same team sizes and timing as **Round conversion**. They include a numerical advantage caused by a team kill.
 6. Press **D** to pause and draw. Move player markers, add arrows and mark utility. Undo with **Ctrl/Cmd + Z**. The clock follows the recording, including the planted C4 and defuse attempts when reported.
 7. Open **Tactics board** from the home page to plan without a replay. Named plans are stored in this browser for this site and map. Clearing site data removes them.
 

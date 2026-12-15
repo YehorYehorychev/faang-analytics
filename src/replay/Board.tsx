@@ -37,6 +37,9 @@ import {
 } from "./strategies";
 import "./board.css";
 
+const playerRadius = 19,
+  playerStroke = 4;
+
 const tools = {
   drawPen: PenLine,
   drawArrow: ArrowUpRight,
@@ -280,10 +283,10 @@ function Mark({
       >
         <circle r={29} fill="transparent" />
         <circle
-          r={19}
+          r={playerRadius}
           fill={sideColor(playerSide(side, slot))}
           stroke="#07111c"
-          strokeWidth={4}
+          strokeWidth={playerStroke}
         />
         <text
           fill="#07111c"
@@ -350,6 +353,20 @@ export function DrawingLayer({
     const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(m);
     return { x: Math.round(p.x), y: Math.round(p.y) };
   };
+  function boundPlayer(p: XY) {
+    // Reserve a complete marker both in the current viewport and after a zoom reset.
+    const radius = playerRadius + playerStroke / 2 + 1;
+    const inset = radius * Math.sqrt(zoom);
+    function limit(position: number, size: number, offset: number) {
+      const min = Math.max(radius, Math.ceil((inset - offset) / zoom));
+      const max = Math.min(
+        size - radius,
+        Math.floor((size - offset - inset) / zoom),
+      );
+      return Math.min(max, Math.max(min, position));
+    }
+    return { x: limit(p.x, W, dx), y: limit(p.y, H, dy) };
+  }
   function down(e: Pointer<SVGSVGElement>) {
     if (!e.isPrimary || e.button !== 0 || stroke) return;
     const p = point(e);
@@ -377,7 +394,7 @@ export function DrawingLayer({
       ? hit
       : {
           kind: tool,
-          points: [p],
+          points: [tool === "drawPlayer" ? boundPlayer(p) : p],
           ...(tool === "drawPlayer" ? { slot: board.slot } : {}),
           ...(tool === "drawSmoke" ? { smokeSide: board.smokeSide } : {}),
         };
@@ -387,7 +404,7 @@ export function DrawingLayer({
   function move(e: Pointer<SVGSVGElement>, end = false) {
     if (!stroke || stroke.id !== e.pointerId) return;
     const { shape, replace } = stroke,
-      p = point(e);
+      p = shape.kind === "drawPlayer" ? boundPlayer(point(e)) : point(e);
     p.x = Math.max(0, Math.min(W, p.x));
     p.y = Math.max(0, Math.min(H, p.y));
     const line = shape.kind === "drawPen",

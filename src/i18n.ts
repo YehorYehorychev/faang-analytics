@@ -29,9 +29,9 @@ export const copy = {
   edgePlayers: ["Players", "Игроки", "Гравці"],
   edgePick: ["Player comparison", "Сравнение игроков", "Порівняння гравців"],
   edgeThin: [
-    "Means include all five players. A player with fewer than 5 games is excluded from the prediction and their row stays neutral",
-    "Средние включают всех пятерых. Если у игрока меньше 5 игр, его строка без цвета, а прогноз не учитывает его форму",
-    "Середні враховують усіх п’ятьох. Якщо у гравця менше 5 ігор, його рядок без кольору, а прогноз не враховує його форму",
+    "The forecast needs at least 5 qualifying matches per player. Players below that threshold appear without a comparison color. A team value marked 4/5 uses four players",
+    "Для прогноза нужно минимум 5 подходящих матчей на игрока. При меньшей выборке строка остаётся без цвета. Отметка 4/5 у команды означает, что учтены четыре игрока",
+    "Для прогнозу потрібно щонайменше 5 відповідних матчів на гравця. За меншої вибірки рядок лишається без кольору. Позначка 4/5 у команди означає, що враховано чотирьох гравців",
   ],
   edgeOrder: [
     "Players are paired by rank for this stat. Both sides use the same scale",

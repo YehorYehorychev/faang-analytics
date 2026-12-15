@@ -1,41 +1,41 @@
 import { test, expect } from "@playwright/test";
 import { accessibility } from "./accessibility";
-import type { Squad } from "../../src/lobby";
+import { estimate, type Squad } from "../../src/lobby";
+const team = (name: string): Squad => ({
+  name,
+  rating: null,
+  cores: [{ members: [1, 2], games: 3, wins: 2 }],
+  players: Array.from({ length: 5 }, (_, i) => ({
+    name: "test" + i,
+    level: i ? 5 : null,
+    elo: null,
+    failed: false,
+    total: 170,
+    streak: -3,
+    utility: {
+      usage: 0.8,
+      success: 0.49,
+      flash: 0.45,
+      blind: 0.32,
+      damage: 3.5,
+    },
+    form: {
+      kills: 160,
+      deaths: 110,
+      assists: 44,
+      games: 10,
+      wins: 7,
+      rounds: 200,
+      rating: null,
+      damage: 15400,
+    },
+  })),
+});
 test("veto link, two independent predictions, unranked, utility and unavailable data", async ({
   page,
   browserName,
 }) => {
   const id = "1-11111111-1111-1111-1111-111111111111";
-  const team = (name: string): Squad => ({
-    name,
-    rating: null,
-    cores: [{ members: [1, 2], games: 3, wins: 2 }],
-    players: Array.from({ length: 5 }, (_, i) => ({
-      name: "test" + i,
-      level: i ? 5 : null,
-      elo: null,
-      failed: false,
-      total: 170,
-      streak: -3,
-      utility: {
-        usage: 0.8,
-        success: 0.49,
-        flash: 0.45,
-        blind: 0.32,
-        damage: 3.5,
-      },
-      form: {
-        kills: 160,
-        deaths: 110,
-        assists: 44,
-        games: 10,
-        wins: 7,
-        rounds: 200,
-        rating: null,
-        damage: 15400,
-      },
-    })),
-  });
   const teams = [team("One"), team("Two")];
   teams[1].players[4].form.damage = 18000;
   teams[0].players[2].form.kills = 220;
@@ -246,4 +246,78 @@ test("map zoom and panning preserve tactical coordinates on every map", async ({
   expect(mb.x + mb.width / 2).toBeGreaterThan(x + 20);
   await rail.locator(".magnify").click();
   await expect(rail.locator("input")).toHaveValue("1");
+});
+
+test("partial form reports four real values and explains the forecast from either side", async ({
+  page,
+  browserName,
+}) => {
+  const id = "1-33333333-3333-3333-3333-333333333333";
+  const teams: [Squad, Squad] = [team("Blue"), team("Gold")];
+  const cutoff = Date.UTC(2026, 4, 10);
+  teams[1].players.forEach(({ form }, i) => {
+    form.wins = 3;
+    form.damage = [20000, 18000, 14000, 12000, 0][i];
+  });
+  const missing = teams[1].players[4];
+  missing.form = {
+    games: 0,
+    wins: 0,
+    rounds: 0,
+    damage: 0,
+    kills: 0,
+    deaths: 0,
+    assists: 0,
+    rating: null,
+  };
+  missing.previousAt = cutoff - 95 * 86400000;
+  await page.route("**/api/faceit", (route) =>
+    route.fulfill({
+      json: {
+        id,
+        archive: true,
+        teams,
+        cutoff,
+        maps: [],
+        meetings: [],
+        official: 0.5,
+        estimate: estimate(teams, true),
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto("/");
+  await page
+    .locator(".search input")
+    .fill("https://www.faceit.com/en/cs2/room/" + id + "/scoreboard");
+  await page.locator(".search button").click();
+  await page.locator(".forecastCard summary").click();
+  const wr = page.locator('[data-driver="wr"] dd');
+  await expect(wr).toHaveText(/^\+/);
+  await expect(page.locator(".drivers div")).toHaveCount(4);
+  await expect(page.locator(".missingHistory")).toContainText("Previous game");
+  await page.locator(".clubs button").last().click();
+  await expect(wr).toHaveText(/^−/);
+  await expect(page.locator(".driverHead b")).toHaveText("Gold");
+  for (const row of ["Median ADR", "Mean ADR"]) {
+    const line = page.locator(".teamMean .pairLine").filter({ hasText: row });
+    await expect(line.locator("b")).toHaveText(["77.0", "80.0"]);
+    await expect(line.locator("small")).toHaveText(["5/5", "4/5"]);
+    await expect(line.locator("[data-edge]")).toHaveCount(0);
+  }
+  for (const label of ["AVG", "KDA"]) {
+    await page.locator(".edgeToolbar select").selectOption({ label });
+    const help = page.locator(".edgeNote[role=status]");
+    await expect(help).toContainText("Average kills per match");
+    await expect(help).toContainText("(kills + assists) / deaths");
+    await expect(
+      page.locator(".teamProfiles ol").first().locator("li b").first(),
+    ).toHaveText(label === "AVG" ? "16.0" : "1.85");
+  }
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBe(true);
+  if (browserName === "chromium") await accessibility(page);
 });

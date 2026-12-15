@@ -49,6 +49,7 @@ export type MemberForm = {
   total: number | null;
   form: Form;
   failed: boolean;
+  previousAt?: number;
 };
 export type Core = { members: number[]; games: number; wins: number };
 export type Squad = {
@@ -61,6 +62,15 @@ export type Forecast = {
   p: number | null;
   ranked: boolean;
   coverage: number;
+  // Signed contributions to team 0's probability, measured from 0.5.
+  drivers?: {
+    wr: number;
+    kd: number;
+    adr: number;
+    assists: number;
+    shared: number | null;
+    strength: number | null;
+  };
   shifts?: { form: number; shared: number | null; strength: number | null };
   reason: "sample" | "format" | null;
 };
@@ -178,35 +188,55 @@ export function estimate(teams: [Squad, Squad], bo1: boolean): Forecast {
     key: "kills" | "deaths" | "assists" | "damage" | "rounds",
   ) => f[key] + (prior * total(key)) / games + 1;
   const teamForm = (t: Squad) =>
-    mean(
-      t.players
-        .filter((p) => p.form.games >= 5)
-        .map(({ form: f }) => {
-          const win = Math.log(
-            (f.wins + prior / 2) / (f.games - f.wins + prior / 2),
-          );
-          const perRound = (key: "damage" | "assists") =>
-            Math.log(smoothed(f, key) / smoothed(f, "rounds"));
-          const kd = Math.log(smoothed(f, "kills") / smoothed(f, "deaths"));
-          return (
-            0.5 * win +
-            (0.5 * (kd + perRound("damage") + perRound("assists"))) / 3
-          );
-        }),
-    );
+    t.players
+      .filter((p) => p.form.games >= 5)
+      .map(({ form: f }) => {
+        const win = Math.log(
+          (f.wins + prior / 2) / (f.games - f.wins + prior / 2),
+        );
+        const perRound = (key: "damage" | "assists") =>
+          Math.log(smoothed(f, key) / smoothed(f, "rounds"));
+        const kd = Math.log(smoothed(f, "kills") / smoothed(f, "deaths"));
+        const adr = perRound("damage");
+        const assists = perRound("assists");
+        return {
+          win,
+          kd,
+          adr,
+          assists,
+          score: 0.5 * win + (0.5 * (kd + adr + assists)) / 3,
+        };
+      });
   const [a, b] = teams;
   const strength =
     ranked && coverage === 10 ? (Math.LN10 * (a.rating! - b.rating!)) / 800 : 0;
   // When one player on a side has insufficient history, reduce both sides equally.
-  const form = (teamForm(a) - teamForm(b)) * (coverage / 10);
+  const left = teamForm(a),
+    right = teamForm(b);
+  const delta = (key: keyof (typeof left)[number]) =>
+    (mean(left.map((v) => v[key])) - mean(right.map((v) => v[key]))) *
+    (coverage / 10);
+  const form = delta("score");
   const shared = coverage === 10 ? 0.2 * (familiarity(a) - familiarity(b)) : 0;
   const score = strength + form + shared;
   const cap = (x: number) => Math.max(-2, Math.min(2, x));
   const z = cap(score);
+  const p = 1 / (1 + Math.exp(-z));
   const shift = (component: number) =>
-    1 / (1 + Math.exp(-z)) - 1 / (1 + Math.exp(-cap(score - component)));
+    p - 1 / (1 + Math.exp(-cap(score - component)));
+  // Integrate the capped sigmoid along the straight path from neutral.
+  // Use the derivative at zero when the components cancel.
+  const scale = Math.abs(score) < 1e-8 ? 0.25 : (p - 0.5) / score;
   return {
-    p: 1 / (1 + Math.exp(-z)),
+    p,
+    drivers: {
+      wr: (delta("win") / 2) * scale,
+      kd: (delta("kd") / 6) * scale,
+      adr: (delta("adr") / 6) * scale,
+      assists: (delta("assists") / 6) * scale,
+      shared: coverage === 10 ? shared * scale : null,
+      strength: ranked && coverage === 10 ? strength * scale : null,
+    },
     // Individual counterfactuals, not a decomposition that can be summed.
     shifts: {
       form: shift(form),

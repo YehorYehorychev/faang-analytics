@@ -161,6 +161,9 @@ test("independent 17 and 28 round menus, 7s vs 115s, side switches and per-playe
     canvases.evaluateAll((arr) =>
       arr.map((el) => Number(el.getAttribute("data-time"))),
     );
+  await expect(
+    page.locator(".syncSummary").first().locator("span > b"),
+  ).toHaveText(["0 / 1", "1 / 1"]);
   await expect(menu.first().locator("option")).toHaveCount(17);
   await expect(menu.last().locator("option")).toHaveCount(28);
   await menu.first().selectOption("1");
@@ -228,6 +231,38 @@ test("independent 17 and 28 round menus, 7s vs 115s, side switches and per-playe
   await expect(per.last().locator("select").last()).toHaveValue("-1");
   await page.locator(".choices select").nth(1).selectOption("10");
   await expect.poll(counts).toEqual(["Rounds · 12", "Rounds · 12"]);
+});
+
+test("dragging beyond the tactics board keeps the player marker visible at each zoom", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator(".strategyRow button").click();
+  const svg = page.locator(".inkCanvas");
+  const circle = svg.locator('[data-kind="drawPlayer"] circle[stroke]').first();
+  await svg.click();
+  for (const zoom of ["1", "3"]) {
+    await page.locator(".zoomRail input").fill(zoom);
+    await page.locator(".inkRoster button").first().click();
+    await svg.click();
+    const center = await svg.evaluate((svg) => {
+      const rect = svg.getBoundingClientRect();
+      return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    });
+    await page.mouse.move(center.x, center.y);
+    await page.mouse.down();
+    await page.mouse.move(1, 1, { steps: 8 });
+    await page.mouse.up();
+    const edge = await circle.evaluate((el) => {
+      const visible = el.closest("svg")!.getBoundingClientRect();
+      const marker = el.getBoundingClientRect();
+      return [marker.left - visible.left, marker.top - visible.top];
+    });
+    for (const margin of edge) {
+      expect(margin).toBeGreaterThan(0);
+      expect(margin).toBeLessThan(12);
+    }
+  }
 });
 
 test("both sides have round markers and smoke keeps its own tint after moving and reopening a plan", async ({

@@ -24,6 +24,7 @@ export function prior(
   player: string,
   match: string,
   cutoff: number,
+  older?: (at: number) => void,
 ) {
   const seen = new Set<string>();
   return rows(obj(raw).items)
@@ -48,7 +49,6 @@ export function prior(
         count(s["Best Of"]) !== 1 ||
         !at ||
         at >= cutoff ||
-        at < cutoff - 90 * 86400000 ||
         !rounds ||
         kills === null ||
         deaths === null ||
@@ -58,6 +58,11 @@ export function prior(
         wins > 1
       )
         return [];
+      if (at < cutoff - 90 * 86400000) {
+        // Only the timestamp can explain a gap. Never include the old result in form.
+        older?.(at);
+        return [];
+      }
       seen.add(key);
       return [
         {
@@ -234,6 +239,7 @@ export async function lobby(
   const utility = ids.map((): Utility | null => null),
     elos = ids.map((): number | null => null);
   const histories = ids.map(() => [] as ReturnType<typeof prior>),
+    previous = ids.map(() => 0),
     failed = ids.map(() => true),
     totals = ids.map((): number | null => null);
   // Bounded fanout, history before optional lifetime totals. Never fetch a client-provided player URL.
@@ -249,7 +255,9 @@ export async function lobby(
           const data = await call(
             path + "/games/cs2/stats?limit=30&to=" + (cutoff - 1),
           );
-          histories[i] = prior(data, player, match, cutoff);
+          histories[i] = prior(data, player, match, cutoff, (at) => {
+            previous[i] = Math.max(previous[i], at);
+          });
           failed[i] = !Array.isArray(data.items);
         } else if (item < 20) {
           const lifetime = obj((await call(path + "/stats/cs2")).lifetime);
@@ -312,6 +320,9 @@ export async function lobby(
           total: totals[i],
           form: sum(histories[i]),
           failed: failed[i],
+          ...(!history.length && previous[i] && !failed[i]
+            ? { previousAt: previous[i] }
+            : {}),
         };
       }),
     };

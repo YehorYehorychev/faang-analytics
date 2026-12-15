@@ -43,6 +43,20 @@ const a = make(17, 0),
   b = make(28, 3);
 const props = { a, b, titles: ["Win", "Loss"] };
 export function show(which: string) {
+  if (which === "dual") {
+    // A team kill creates an actual 5v4. A same-tick exchange creates neither state.
+    const death = (target: number, by: number) => ({
+      kind: "death" as const,
+      t: 2,
+      target,
+      by,
+      x: 0,
+      y: 0,
+    });
+    a.rounds[0].events = [death(7, 8)];
+    a.rounds[2].events = [death(2, 7), death(7, 2)];
+    a.rounds[12].events = [death(1, 1)];
+  }
   const host = document.createElement("div");
   document.body.append(host);
   createRoot(host).render(

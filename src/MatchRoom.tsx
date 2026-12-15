@@ -3,7 +3,6 @@ import { RefreshCw, ArrowUpRight, UsersRound } from "lucide-react";
 import { Dropdown, useUI } from "./ui";
 import {
   vetoSignal,
-  hasFormSample,
   type MapSample,
   metrics,
   againstCurrentOpponents,
@@ -16,6 +15,7 @@ import { LevelBadge } from "./LevelBadge";
 import { levelInfo } from "./performance";
 import { ComparisonRow, EdgeLegend, EdgeValue } from "./Comparison";
 import { comparePair, reading, type Precision } from "./compare";
+import { ForecastReason } from "./ForecastReason";
 import "./lobby.css";
 
 type Val = number | null;
@@ -38,6 +38,50 @@ type Measure = [
   volume?: boolean,
 ];
 
+function formReadings(teams: Squad[], get: Measure[1], median = false) {
+  const samples = teams.map((s) =>
+    s.players
+      .filter((m) => !m.failed && m.form.games > 0)
+      .map(get)
+      .filter((v): v is number => v !== null && Number.isFinite(v)),
+  );
+  const partial = samples.some((vs) => vs.length !== 5);
+  const thin = teams.some((s) => s.players.some((m) => m.form.games < 5));
+  return {
+    values: samples.map((vs) => {
+      if (vs.length < 4) return null;
+      if (!median) return mean(vs);
+      vs.sort((a, b) => a - b);
+      const middle = Math.floor(vs.length / 2);
+      return vs.length % 2 ? vs[middle] : (vs[middle - 1] + vs[middle]) / 2;
+    }),
+    notes: partial
+      ? samples.map((vs) => (vs.length >= 4 ? vs.length + "/5" : undefined))
+      : undefined,
+    direction: partial || thin ? ("neutral" as const) : ("higher" as const),
+  };
+}
+
+function sampleNote(failed: boolean, games: number, lang: string) {
+  if (failed)
+    return lang === "ru"
+      ? "Не удалось загрузить историю"
+      : lang === "uk"
+        ? "Не вдалося завантажити історію"
+        : "History request failed";
+  if (!games)
+    return lang === "ru"
+      ? "Нет подходящих матчей за 90 дней"
+      : lang === "uk"
+        ? "Немає відповідних матчів за 90 днів"
+        : "No qualifying matches in 90 days";
+  return lang === "ru"
+    ? games + " из 5 нужных матчей"
+    : lang === "uk"
+      ? games + " з 5 потрібних матчів"
+      : games + " of 5 required games";
+}
+
 function RankComparison({
   teams,
   items,
@@ -47,7 +91,7 @@ function RankComparison({
   items: Measure[];
   history: (label: string) => boolean;
 }) {
-  const { t } = useUI();
+  const { t, lang } = useUI();
   const [index, choose] = useState(0);
   const metrics = items.filter(([, , , volume]) => !volume);
   const [label, get, precision] = metrics[index] ?? metrics[0];
@@ -57,7 +101,8 @@ function RankComparison({
         name: m.name,
         value: get(m),
         games: m.form.games,
-        short: history(label) && m.form.games < 5,
+        failed: m.failed,
+        short: history(label) && (m.failed || m.form.games < 5),
       }))
       .sort((a, b) => (b.value ?? -1) - (a.value ?? -1)),
   );
@@ -91,6 +136,16 @@ function RankComparison({
         </label>
         <EdgeLegend />
       </div>
+      {(label === "AVG" || label === "KDA") && (
+        <p className="edgeNote" role="status">
+          AVG · {t("avgInfo")}.{" "}
+          {lang === "ru"
+            ? "KDA = (убийства + ассисты) / смерти. K/D/A показывает отдельные суммы убийств, смертей и ассистов"
+            : lang === "uk"
+              ? "KDA = (убивства + асисти) / смерті. K/D/A показує окремі суми вбивств, смертей і асистів"
+              : "KDA = (kills + assists) / deaths. K/D/A shows separate totals for kills, deaths and assists"}
+        </p>
+      )}
       <div className="teamProfiles" aria-label={label} role="group">
         {ordered.map((rows, i) => (
           <ol key={i} aria-label={teams[i].name}>
@@ -110,9 +165,7 @@ function RankComparison({
                     />
                   </i>
                   {r.short && (
-                    <small>
-                      {t("sampleSmall")} · {r.games}/5
-                    </small>
+                    <small>{sampleNote(r.failed, r.games, lang)}</small>
                   )}
                 </li>
               );
@@ -276,12 +329,6 @@ export default function Lobby({
   const [chosen, choose] = useState<number | null>(null);
   const [tab, setTab] = useState(0);
   const { teams, official, estimate, archive } = data;
-  const shifts = estimate.shifts;
-  const strengthLabels = [
-    l("Form", "Форма", "Форма"),
-    l("Shared games", "Совместные игры", "Спільні ігри"),
-    l("Room ratings", "Рейтинг команд", "Рейтинг команд"),
-  ];
   const selected = own ?? 0;
   const roster = teams.flatMap((s) => s.players);
   const games = data.meetings ?? [];
@@ -291,13 +338,6 @@ export default function Lobby({
   );
   const slot = chosen ?? (firstMeeting < 0 ? selected * 5 : firstMeeting);
   const past = byPlayer[slot];
-  const effect = (value: Val) => {
-    if (value === null || estimate.p === null)
-      return l("Excluded", "Без учёта", "Не враховано");
-    const chance = (n: number) =>
-      +(100 * (selected ? 1 - n : n)).toFixed(1) + "%";
-    return chance(estimate.p - value) + " → " + chance(estimate.p);
-  };
   const missing = teams.some((t) => t.players.some((p) => p.failed));
   const hasRating = teams.some((t) =>
     t.players.some((p) => p.form.rating !== null),
@@ -384,7 +424,6 @@ export default function Lobby({
     ],
   ];
   const items = tab === 1 ? utilities : teamRows;
-  const smallSample = !teams.every(hasFormSample);
   const history = (label: string) => tab === 0 && label !== "Elo";
   const pair = (label: string, get: (team: Squad) => string) => (
     <div key={label} className="pairLine">
@@ -520,46 +559,7 @@ export default function Lobby({
           estimate.p,
           model + " · " + estimate.coverage + "/10",
         )}
-        <details>
-          <summary>
-            {l(
-              "How FAANG estimates odds",
-              "Как FAANG считает шансы",
-              "Як FAANG оцінює шанси",
-            )}
-          </summary>
-          <p>{formNote} · CS2 5v5 BO1</p>
-          {shifts && (
-            <>
-              <p>
-                {l("Effect on", "Влияние на шансы", "Вплив на шанси")}{" "}
-                <b>{teams[selected].name}</b>
-              </p>
-              <dl className="weights">
-                {[shifts.form, shifts.shared, shifts.strength].map((n, i) => (
-                  <div key={i}>
-                    <dt>{strengthLabels[i]}</dt>
-                    <dd>{effect(n)}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p>
-                {l(
-                  "Win chance without each factor → with all factors included",
-                  "Шанс победы без этого фактора → с учётом всех факторов",
-                  "Шанс перемоги без цього чинника → з урахуванням усіх чинників",
-                )}
-              </p>
-            </>
-          )}
-          <p>
-            {l(
-              "Experimental, not calibrated. We smooth win rate, K/D, ADR and assists per round. With full coverage, repeated teammate pairs add a small adjustment. With incomplete coverage only players with 5+ games count and differences shrink. Neither the FACEIT odds nor the match result is an input",
-              "Экспериментальная оценка без калибровки. Сглаживаем долю побед, K/D, ADR и ассисты за раунд. При полной выборке слегка учитываем совместные игры пар. При неполной учитываем только игроков с 5 играми и более, уменьшаем разницу. Шансы FACEIT и результат матча в расчёт не входят",
-              "Експериментальна оцінка без калібрування. Згладжуємо частку перемог, K/D, ADR та асисти за раунд. За повної вибірки трохи враховуємо спільні ігри пар. За неповної враховуємо лише гравців із 5 іграми та більше, зменшуємо різницю. Шанси FACEIT та результат матчу в розрахунок не входять",
-            )}
-          </p>
-        </details>
+        <ForecastReason data={data} own={own} />
       </div>
       <div className="lobbyTabs">
         {tabs.map((label, i) => (
@@ -600,15 +600,8 @@ export default function Lobby({
                 <ComparisonRow
                   className="pairLine"
                   label={l("Median ADR", "Медиана ADR", "Медіана ADR")}
-                  values={teams.map((s) => {
-                    const list = s.players
-                      .map((m) => form(m).adr)
-                      .filter((n): n is number => n != null)
-                      .sort((a, b) => a - b);
-                    return list.length === 5 ? list[2] : null;
-                  })}
+                  {...formReadings(teams, (m) => form(m).adr, true)}
                   precision={1}
-                  direction={smallSample ? "neutral" : "higher"}
                 />
               )}
             </>
@@ -632,13 +625,13 @@ export default function Lobby({
                           )
                         : label
                   }
-                  values={teams.map((s) => avg(s, get))}
+                  {...(history(label)
+                    ? formReadings(teams, get)
+                    : {
+                        values: teams.map((s) => avg(s, get)),
+                        direction: neutral ? "neutral" : "higher",
+                      })}
                   precision={precision}
-                  direction={
-                    neutral || (history(label) && smallSample)
-                      ? "neutral"
-                      : "higher"
-                  }
                 />
               ))}
               {tab === 0 && estimate.ranked && (
@@ -845,15 +838,8 @@ export default function Lobby({
                       {tab === 0 && (
                         <div className="formRecord">
                           {wins} {record(m.form.games, m.form.wins)}
-                          {m.form.games < 5 && (
-                            <b>
-                              {l(
-                                "Outside forecast",
-                                "Вне прогноза",
-                                "Поза прогнозом",
-                              )}{" "}
-                              · {m.form.games}/5
-                            </b>
+                          {(m.failed || m.form.games < 5) && (
+                            <b>{sampleNote(m.failed, m.form.games, lang)}</b>
                           )}
                           {m.streak !== 0 && (
                             <b
@@ -885,9 +871,9 @@ export default function Lobby({
       )}
       <p>
         {l(
-          "Team averages require all five values. Record and career totals count player games. N/A means missing or undefined. A hidden level may indicate placements",
-          "Для средних нужны все пять значений. Итоги и карьерные игры суммируются по игрокам. N/A означает отсутствие данных или неопределённый показатель. Ранг может быть скрыт на калибровке",
-          "Для середніх потрібні всі п’ять значень. Підсумки й кар’єрні ігри підсумовано за гравцями. N/A означає відсутність даних або невизначений показник. Ранг може бути приховано під час калібрування",
+          "Form averages and medians require data from at least four players. 4/5 means four players contributed. Missing values are excluded. Records and career totals count player games. N/A means unavailable. A hidden level may indicate placements",
+          "Для средних и медиан формы нужны данные хотя бы четырёх игроков. 4/5 означает, что учтены четыре игрока. Пропуски исключаем. Матчи и карьерные итоги суммируем по игрокам. N/A означает отсутствие данных. Ранг может быть скрыт на калибровке",
+          "Для середніх і медіан форми потрібні дані щонайменше чотирьох гравців. 4/5 означає, що враховано чотирьох гравців. Пропуски виключаємо. Матчі й кар’єрні підсумки рахуємо за гравцями. N/A означає відсутність даних. Ранг може бути приховано під час калібрування",
         )}
       </p>
     </section>
