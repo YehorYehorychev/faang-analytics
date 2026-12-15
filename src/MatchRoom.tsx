@@ -3,6 +3,7 @@ import { RefreshCw, ArrowUpRight, UsersRound } from "lucide-react";
 import { Dropdown, useUI } from "./ui";
 import {
   vetoSignal,
+  hasFormSample,
   type MapSample,
   metrics,
   againstCurrentOpponents,
@@ -13,11 +14,12 @@ import {
 } from "./lobby";
 import { LevelBadge } from "./LevelBadge";
 import { levelInfo } from "./performance";
+import { ComparisonRow, EdgeLegend, EdgeValue } from "./Comparison";
+import { comparePair, reading, type Precision } from "./compare";
 import "./lobby.css";
 
 type Val = number | null;
 const num = (n: Val, d = 2) => (n === null ? "N/A" : n.toFixed(d));
-const pct = (n: Val) => (n === null ? "N/A" : Math.round(n * 100) + "%");
 const avg = (t: Squad, get: (m: MemberForm) => Val) => {
   const vs = t.players.map(get).filter((n): n is number => n !== null);
   return vs.length === 5 ? mean(vs) : null;
@@ -28,6 +30,110 @@ const total = (t: Squad, get: (m: MemberForm) => Val) => {
 };
 const form = (m: MemberForm) => metrics(m.form);
 const ratio = (p: Val) => (p === null ? null : Math.round(p * 1000) / 10);
+
+type Measure = [
+  label: string,
+  get: (m: MemberForm) => Val,
+  precision: Precision,
+  volume?: boolean,
+];
+
+function RankComparison({
+  teams,
+  items,
+  history,
+}: {
+  teams: Squad[];
+  items: Measure[];
+  history: (label: string) => boolean;
+}) {
+  const { t } = useUI();
+  const [index, choose] = useState(0);
+  const metrics = items.filter(([, , , volume]) => !volume);
+  const [label, get, precision] = metrics[index] ?? metrics[0];
+  const ordered = teams.map((s) =>
+    s.players
+      .map((m) => ({
+        name: m.name,
+        value: get(m),
+        games: m.form.games,
+        short: history(label) && m.form.games < 5,
+      }))
+      .sort((a, b) => (b.value ?? -1) - (a.value ?? -1)),
+  );
+  const pairs = ordered[0].map((_, rank) => {
+    const rows = ordered.map((group) => group[rank]);
+    return comparePair(
+      rows.map((r) => r?.value),
+      precision,
+      rows.some((r) => r?.short) ? "neutral" : "higher",
+    );
+  });
+  const peak = Math.max(
+    precision === "%" ? 100 : 0,
+    ...pairs.flat().map((r) => r.value ?? 0),
+  );
+  return (
+    <>
+      <div className="edgeToolbar">
+        <label>
+          {t("edgePick")}
+          <Dropdown
+            value={metrics[index] ? index : 0}
+            onChange={(e) => choose(Number(e.target.value))}
+          >
+            {metrics.map(([name], i) => (
+              <option value={i} key={name}>
+                {name}
+              </option>
+            ))}
+          </Dropdown>
+        </label>
+        <EdgeLegend />
+      </div>
+      <div className="teamProfiles" aria-label={label} role="group">
+        {ordered.map((rows, i) => (
+          <ol key={i} aria-label={teams[i].name}>
+            {rows.map((r, k) => {
+              const { value, edge, text } = pairs[k][i];
+              return (
+                <li key={k} data-short={r.short} data-edge={edge}>
+                  <div>
+                    <span title={r.name}>{r.name}</span>
+                    <EdgeValue edge={edge}>{text}</EdgeValue>
+                  </div>
+                  <i aria-hidden="true">
+                    <span
+                      style={{
+                        width: peak ? ((value ?? 0) / peak) * 100 + "%" : "0%",
+                      }}
+                    />
+                  </i>
+                  {r.short && (
+                    <small>
+                      {t("sampleSmall")} · {r.games}/5
+                    </small>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        ))}
+        <div className="rankPositions" aria-hidden="true">
+          {pairs.map((_, i) => (
+            <span key={i}>{i + 1}</span>
+          ))}
+        </div>
+      </div>
+      <p className="edgeNote">
+        {t("edgeOrder")}
+        {ordered.some((rows) => rows.some((r) => r.short)) && (
+          <> · {t("edgeThin")}</>
+        )}
+      </p>
+    </>
+  );
+}
 
 function Veto({ data, own }: { data: LobbyData; own: number | null }) {
   const { lang } = useUI(),
@@ -45,16 +151,31 @@ function Veto({ data, own }: { data: LobbyData; own: number | null }) {
     signal: vetoSignal(row, own ?? 0),
   }));
   const listed = rows.filter((r) => !strongOnly || r.signal !== "thin");
-  const side = (f: MapSample) => (
-    <div className="vetoSide">
-      <strong>{pct(metrics(f).wr)}</strong>{" "}
-      <span>{f.medianAdr == null ? "N/A" : +f.medianAdr.toFixed(1)} ADR</span>
-      <small>
-        {l("Players", "Игроки", "Гравці")} {f.players ?? "?"}/5 ·{" "}
-        {l("Games", "Матчи", "Матчі")} {f.unique ?? "?"}
-      </small>
-    </div>
-  );
+  const side = (samples: MapSample[], i: number, thin: boolean) => {
+    const f = samples[i];
+    const wr = comparePair(
+      samples.map((s) => metrics(s).wr),
+      "%",
+      thin ? "neutral" : "higher",
+    )[i];
+    const adr = comparePair(
+      samples.map((s) => s.medianAdr),
+      1,
+      thin ? "neutral" : "higher",
+    )[i];
+    return (
+      <div className="vetoSide">
+        <EdgeValue edge={wr.edge}>{wr.text}</EdgeValue>{" "}
+        <span>
+          <EdgeValue edge={adr.edge}>{adr.text}</EdgeValue> ADR
+        </span>
+        <small>
+          {l("Players", "Игроки", "Гравці")} {f.players ?? "?"}/5 ·{" "}
+          {l("Games", "Матчи", "Матчі")} {f.unique ?? "?"}
+        </small>
+      </div>
+    );
+  };
   return (
     <section className="veto">
       <div>
@@ -116,14 +237,14 @@ function Veto({ data, own }: { data: LobbyData; own: number | null }) {
       {listed.length ? (
         listed.map((r) => (
           <div className="pairLine vetoRow" key={r.map}>
-            {side(r.samples[0])}
+            {side(r.samples, 0, r.signal === "thin")}
             <div>
               <b>{r.map}</b>
               {(own !== null || r.signal === "thin") && (
                 <small data-signal={r.signal}>{names[r.signal]}</small>
               )}
             </div>
-            {side(r.samples[1])}
+            {side(r.samples, 1, r.signal === "thin")}
           </div>
         ))
       ) : (
@@ -177,12 +298,6 @@ export default function Lobby({
       +(100 * (selected ? 1 - n : n)).toFixed(1) + "%";
     return chance(estimate.p - value) + " → " + chance(estimate.p);
   };
-  const ordered = teams.map((s) =>
-    s.players
-      .map((m) => ({ name: m.name, adr: form(m).adr, games: m.form.games }))
-      .sort((a, b) => (b.adr ?? -1) - (a.adr ?? -1)),
-  );
-  const maxAdr = Math.max(1, ...ordered.flat().map((row) => row.adr ?? 0));
   const missing = teams.some((t) => t.players.some((p) => p.failed));
   const hasRating = teams.some((t) =>
     t.players.some((p) => p.form.rating !== null),
@@ -230,38 +345,47 @@ export default function Lobby({
   );
   const wr = l("Win rate", "Доля побед", "Частка перемог");
   const wins = l("Wins / losses", "Победы / поражения", "Перемоги / поразки");
-  const teamRows: [string, (m: MemberForm) => Val, ((n: Val) => string)?][] = [
-    ["ADR", (m) => form(m).adr, (n) => num(n, 1)],
-    ["AVG", (m) => form(m).avg, (n) => num(n, 1)],
-    ["K/D", (m) => form(m).kd],
-    ["KDA", (m) => form(m).kda],
-    [wr, (m) => form(m).wr, pct],
+  const teamRows: Measure[] = [
+    ["ADR", (m) => form(m).adr, 1],
+    ["AVG", (m) => form(m).avg, 1],
+    ["K/D", (m) => form(m).kd, 2],
+    ["KDA", (m) => form(m).kda, 2],
+    [wr, (m) => form(m).wr, "%"],
   ];
-  if (!archive) teamRows.push(["Elo", (m) => m.elo, (n) => num(n, 0)]);
-  if (hasRating) teamRows.push(["FACEIT Rating", (m) => form(m).rating]);
-  const utilities: typeof teamRows = [
+  if (!archive) teamRows.push(["Elo", (m) => m.elo, 0]);
+  if (hasRating) teamRows.push(["FACEIT Rating", (m) => form(m).rating, 2]);
+  const utilities: Measure[] = [
     [
       l("Utility damage", "Урон гранатами", "Шкода гранатами"),
       (m) => m.utility?.damage ?? null,
+      2,
     ],
-    [l("Utility used", "Гранат", "Гранат"), (m) => m.utility?.usage ?? null],
-    [l("Flashes", "Флешек", "Флешок"), (m) => m.utility?.flash ?? null],
+    [
+      l("Utility used", "Гранат", "Гранат"),
+      (m) => m.utility?.usage ?? null,
+      2,
+      true,
+    ],
+    [
+      l("Flashes", "Флешек", "Флешок"),
+      (m) => m.utility?.flash ?? null,
+      2,
+      true,
+    ],
     [
       l("Enemies flashed", "Ослеплено", "Засліплено"),
       (m) => m.utility?.blind ?? null,
+      2,
     ],
     [
       l("Flash success", "Успех флешек", "Успіх флешок"),
       (m) => m.utility?.success ?? null,
-      pct,
+      "%",
     ],
   ];
   const items = tab === 1 ? utilities : teamRows;
-  const combined = (
-    sq: Squad,
-    get: (p: MemberForm) => Val,
-    fmt: (n: Val) => string = num,
-  ) => fmt(avg(sq, get));
+  const smallSample = !teams.every(hasFormSample);
+  const history = (label: string) => tab === 0 && label !== "Elo";
   const pair = (label: string, get: (team: Squad) => string) => (
     <div key={label} className="pairLine">
       <b>{get(teams[0])}</b>
@@ -464,79 +588,70 @@ export default function Lobby({
             {teamName(0)}
             {teamName(1)}
           </div>
-          {tab === 0 && (
+          {tab < 2 && (
             <>
-              <details className="adrBreakdown" open>
-                <summary>
-                  {l("ADR by player", "ADR по игрокам", "ADR за гравцями")}
-                </summary>
-                <div className="teamProfiles">
-                  {ordered.map((rows, i) => (
-                    <ol key={i} aria-label={teams[i].name}>
-                      {rows.map((r, k) => (
-                        <li key={k} data-short={r.games < 5}>
-                          <div>
-                            <span title={r.name}>{r.name}</span>
-                            <b>{num(r.adr, 1)}</b>
-                          </div>
-                          <i aria-hidden="true">
-                            <span
-                              style={{
-                                width: ((r.adr ?? 0) / maxAdr) * 100 + "%",
-                              }}
-                            />
-                          </i>
-                          {r.games < 5 && (
-                            <small>
-                              {l("Excluded", "Вне прогноза", "Поза прогнозом")}{" "}
-                              · {r.games}/5
-                            </small>
-                          )}
-                        </li>
-                      ))}
-                    </ol>
-                  ))}
-                </div>
-                <p>
-                  {l(
-                    "Sorted by ADR within each team · Same scale on both sides",
-                    "В каждой команде игроки отсортированы по ADR · Шкала общая",
-                    "У кожній команді гравців відсортовано за ADR · Шкала спільна",
-                  )}
-                </p>
-              </details>
-              {pair(l("Median ADR", "Медиана ADR", "Медіана ADR"), (team) => {
-                const list = ordered[teams.indexOf(team)];
-                return list.every((p) => p.adr !== null)
-                  ? num(list[2].adr, 1)
-                  : "N/A";
-              })}
+              <RankComparison
+                key={tab}
+                teams={teams}
+                items={items}
+                history={history}
+              />
+              {tab === 0 && (
+                <ComparisonRow
+                  className="pairLine"
+                  label={l("Median ADR", "Медиана ADR", "Медіана ADR")}
+                  values={teams.map((s) => {
+                    const list = s.players
+                      .map((m) => form(m).adr)
+                      .filter((n): n is number => n != null)
+                      .sort((a, b) => a - b);
+                    return list.length === 5 ? list[2] : null;
+                  })}
+                  precision={1}
+                  direction={smallSample ? "neutral" : "higher"}
+                />
+              )}
             </>
           )}
           {tab === 3 ? (
             <Veto own={own} data={data} />
           ) : (
             <>
-              {items.map(([label, get, fmt]) =>
-                pair(
-                  label === "ADR"
-                    ? l("Mean ADR", "Средний ADR", "Середній ADR")
-                    : label === wr
-                      ? l(
-                          "Avg. player win rate",
-                          "Средняя доля побед игроков",
-                          "Середня частка перемог гравців",
-                        )
-                      : label,
-                  (s) => combined(s, get, fmt),
-                ),
+              {items.map(([label, get, precision, neutral]) => (
+                <ComparisonRow
+                  key={label}
+                  className="pairLine"
+                  label={
+                    label === "ADR"
+                      ? l("Mean ADR", "Средний ADR", "Середній ADR")
+                      : label === wr
+                        ? l(
+                            "Avg. player win rate",
+                            "Средняя доля побед игроков",
+                            "Середня частка перемог гравців",
+                          )
+                        : label
+                  }
+                  values={teams.map((s) => avg(s, get))}
+                  precision={precision}
+                  direction={
+                    neutral || (history(label) && smallSample)
+                      ? "neutral"
+                      : "higher"
+                  }
+                />
+              ))}
+              {tab === 0 && estimate.ranked && (
+                <ComparisonRow
+                  className="pairLine"
+                  label={l(
+                    "Room rating",
+                    "Рейтинг в комнате",
+                    "Рейтинг у кімнаті",
+                  )}
+                  values={teams.map((s) => s.rating)}
+                />
               )}
-              {tab === 0 &&
-                estimate.ranked &&
-                pair(
-                  l("Room rating", "Рейтинг в комнате", "Рейтинг у кімнаті"),
-                  (s) => num(s.rating, 0),
-                )}
               {tab === 0 &&
                 pair(
                   l("Games in sample", "Игр в выборке", "Ігор у вибірці"),
@@ -720,10 +835,10 @@ export default function Lobby({
                         </span>
                       </div>
                       <dl className={tab === 1 ? "utilityList" : undefined}>
-                        {items.map(([label, get, fmt]) => (
+                        {items.map(([label, get, precision]) => (
                           <div key={label}>
                             <dt>{label}</dt>
-                            <dd>{(fmt ?? num)(get(m))}</dd>
+                            <dd>{reading(get(m), precision).text}</dd>
                           </div>
                         ))}
                       </dl>

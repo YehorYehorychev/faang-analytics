@@ -108,6 +108,20 @@ test("private opt-in check against real FACEIT history", async ({
   await expect(games.first()).toBeVisible();
   await page.locator(".tabs button").nth(1).click();
   await expect(page.locator(".mapgrid article").first()).toBeVisible();
+  await page.locator(".openMapReport").first().click();
+  const report = page.locator(".mapReportBody");
+  await expect(report).toBeVisible();
+  await expect(report.locator(".roundReport")).toHaveCount(0);
+  await expect(report.locator(".recentMap button").first()).toBeVisible();
+  for (const w of [320, 820, 1440]) {
+    await fit(page, w);
+    expect(
+      await report.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+  }
+  if (browserName === "chromium") await accessibility(page);
+  await page.keyboard.press("Escape");
+  await expect(report).toHaveCount(0);
   await page.locator(".mapgrid article button").first().click();
   expect(
     new Set(
@@ -228,6 +242,8 @@ test("API scores fit the phone and follow the selected match", async ({
     won1v2: 0,
     played1v2: 0,
   }));
+  roster[9].utility = 35;
+  roster[9].adr = 99;
   const match = {
     ...roster[0],
     id: "test",
@@ -391,6 +407,22 @@ test("API scores fit the phone and follow the selected match", async ({
   await expect(page.locator(".detailTable tfoot").first()).toContainText(
     "5 / 10",
   );
+  const comparison = page.locator(".matchComparison");
+  await expect(
+    comparison.locator(".metricPair").last().locator("b"),
+  ).toHaveText(["25", "55"]);
+  await comparison.locator(".segmented button").last().click();
+  await expect(
+    comparison.locator(".metricPair").last().locator("b"),
+  ).toHaveText(["5", "35"]);
+  await expect(
+    comparison.locator(".metricPair").last().locator("b").last(),
+  ).toHaveAttribute("data-edge", "ahead");
+  await comparison.locator("select").last().selectOption("p6");
+  await expect(
+    comparison.locator(".metricPair").last().locator("b[data-edge]"),
+  ).toHaveCount(0);
+  await comparison.locator(".segmented button").first().click();
   const team = page.locator(".detailTable tfoot").first();
   await expect(team.locator("td").nth(0)).toContainText("50%");
   await expect(team.locator("td").nth(2)).toHaveText("No attempts");

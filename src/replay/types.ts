@@ -82,6 +82,7 @@ export type Attempt = {
   stopped?: number;
 };
 export type Plant = {
+  site?: "A" | "B";
   at: number;
   length?: number;
   attempts: Attempt[];

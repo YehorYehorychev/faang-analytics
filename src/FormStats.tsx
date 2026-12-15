@@ -1,4 +1,6 @@
 import { ChevronDown } from "lucide-react";
+import { EdgeValue } from "./Comparison";
+import { comparePair } from "./compare";
 import { useUI } from "./ui";
 import { StatHint } from "./StatHint";
 import {
@@ -191,14 +193,14 @@ export function InContext({ me, players }: { me: Member; players: Member[] }) {
     <div className="peerStats">
       <StatHint text={t("lobbyMedianHelp")}>{t("lobbyMedian")}</StatHint>
       {stats.map(({ label, v, median }) => {
-        const d = label === "ADR" ? 1 : 2,
-          a = v.toFixed(d),
-          b = median.toFixed(d);
+        const [self, reference] = comparePair(
+          [v, median],
+          label === "ADR" ? 1 : 2,
+        );
         return (
           <span key={label}>
-            {label}{" "}
-            <b className={+a > +b ? "rising" : +a < +b ? "falling" : ""}>{a}</b>{" "}
-            / {b}
+            {label} <EdgeValue edge={self.edge}>{self.text}</EdgeValue> /{" "}
+            {reference.text}
           </span>
         );
       })}

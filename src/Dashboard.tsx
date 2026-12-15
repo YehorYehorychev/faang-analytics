@@ -38,6 +38,9 @@ import type { View } from "./main";
 import { Level, Rating, Swing, Teams, DuelNumber } from "./MatchStats";
 import { teamPerformance, type DuelStats, duelResult } from "./performance";
 import "./dashboard.css";
+import { MapCardReport } from "./RoundReport";
+import { ComparisonRow, EdgeLegend } from "./Comparison";
+import { duel } from "./compare";
 import { FormMetrics, FormTrend, InContext } from "./FormStats";
 import { KdaLine, StatHint } from "./StatHint";
 import type { Replay, Update, Verification } from "./replay/types";
@@ -521,7 +524,7 @@ function Scoreboard({
           </div>
         )}
         {me && <InContext me={me} players={teams.flatMap((t) => t.players)} />}
-        {b && <Teams teams={teams} id={id} room={url(row)} />}
+        {b && <Teams key={index} teams={teams} id={id} room={url(row)} />}
         {b && expected?.playerId !== id && (
           <p className="notice">
             <Info size={15} />
@@ -577,26 +580,36 @@ function Deeper({
         values={pick(entry)}
         label={t("entry") + " · " + t("wonAttempts")}
       />
-      <StatLine
-        values={pick((p) => duelResult(p.entries, p.attempts)?.rate ?? "N/A")}
+      <ComparisonRow
+        className="statLine"
+        precision="%"
+        values={players.map((p) => duel(p?.entries, p?.attempts).rate)}
         label={t("openingShort") + " · " + t("rate")}
       />
       <StatLine values={totals.map((p) => entry(p))} label={t("teamOpening")} />
-      <StatLine
-        values={totals.map((p) => {
-          return duelResult(p.entries, p.attempts)?.rate ?? "N/A";
-        })}
+      <ComparisonRow
+        className="statLine"
+        precision="%"
+        values={totals.map((p) => duel(p.entries, p.attempts).rate)}
         label={t("teamOpeningRate")}
       />
       <StatLine values={pick((p) => fmt(p.utility))} label={t("utility")} />
-      <StatLine
+      <ComparisonRow
+        className="statLine"
+        precision={1}
         values={players.map((p, i) =>
-          fmt(ratio(p?.utility ?? null, rows[i].rounds), 1),
+          ratio(p?.utility ?? null, rows[i].rounds),
         )}
         label={t("utility") + " · " + t("perRound")}
       />
       <StatLine values={pick((p) => fmt(p.flashes))} label={t("flashes")} />
       <StatLine values={pick((p) => fmt(p.flashed))} label={t("flashed")} />
+      <ComparisonRow
+        className="statLine"
+        precision={2}
+        values={players.map((p) => (p ? ratio(p.flashed, p.flashes) : null))}
+        label={t("perFlash")}
+      />
     </>
   );
 }
@@ -681,14 +694,6 @@ function Compare({
   const win = a.win ? a : b,
     loss = a.win ? b : a;
   const delta = loss.adr != null && win.adr != null ? loss.adr - win.adr : 0;
-  const metrics: [string, (m: Match) => string][] = [
-    [t("rounds"), (m) => fmt(m.rounds)],
-    ["K / D / A", kdaLine],
-    ["K/D", (m) => fmt(kd(m), 2)],
-    ["KDA", (m) => fmt(kda(m), 2)],
-    ["ADR", (m) => fmt(m.adr, 1)],
-    ["HS", (m) => pct(m.hs)],
-  ];
   return (
     <section className="compare">
       <div className="toolbar">
@@ -830,6 +835,15 @@ function Compare({
             ))
           )}
         </section>
+        <div className="edgeToolbar compareHead">
+          <strong>
+            {result(a, t)} · {score(a)}
+          </strong>
+          <EdgeLegend />
+          <strong>
+            {result(b, t)} · {score(b)}
+          </strong>
+        </div>
         {rows.some((m) => m.swing != null) && (
           <StatLine
             label="Round Swing"
@@ -846,9 +860,27 @@ function Compare({
             ))}
           />
         )}
-        {metrics.map(([label, func]) => (
-          <StatLine key={label} label={label} values={rows.map(func)} />
-        ))}
+        <StatLine label={t("rounds")} values={rows.map((m) => fmt(m.rounds))} />
+        <StatLine label="K / D / A" values={rows.map(kdaLine)} />
+        <ComparisonRow
+          className="statLine"
+          label="K/D"
+          values={rows.map(kd)}
+          precision={2}
+        />
+        <ComparisonRow
+          className="statLine"
+          label="KDA"
+          values={rows.map(kda)}
+          precision={2}
+        />
+        <ComparisonRow
+          className="statLine"
+          label="ADR"
+          values={rows.map((m) => m.adr)}
+          precision={1}
+        />
+        <StatLine label="HS" values={rows.map((m) => pct(m.hs))} />
         {deep || import.meta.env.PROD ? (
           boards.length === 2 ? (
             <Deeper rows={rows} id={id} boards={boards} />
@@ -1274,6 +1306,12 @@ export default function Dashboard({
                     </button>
                   )}
                 </div>
+                <MapCardReport
+                  name={g.name}
+                  list={g.list}
+                  cache={cache}
+                  open={open}
+                />
               </article>
             ))}
           </div>

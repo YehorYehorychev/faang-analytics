@@ -58,6 +58,7 @@ import "./viewer.css";
 import ReviewPanel from "./ReviewPanel";
 import { clockAt } from "./clock";
 import { AttemptBar, GameTimer } from "./GameTimer";
+import { squadStyle } from "./sides";
 import { useBoard, DrawingLayer, Roster, Toolbar, SaveSheet } from "./Board";
 import type { Shape } from "./strategies";
 import { slug } from "./map";
@@ -958,7 +959,7 @@ function Film({
   const [editing, edit] = useState(false);
   const [saving, save] = useState(false);
   const drawing = editing && !hidden && !playing;
-  const board = useBoard(index + "/" + field.level, drawing);
+  const board = useBoard(index + "/" + field.level, drawing, rd.side);
   const control = useMapZoom(
     !drawing && focus >= 0,
     drawing ? board.tool : undefined,
@@ -1334,7 +1335,7 @@ function Film({
           }}
         />
       )}
-      <div className="film" hidden={review}>
+      <div className="film" hidden={review} style={squadStyle(rd.side)}>
         <aside className="people">
           {[0, 1].map((team) => (
             <section key={team} className={"squad" + team}>
@@ -1511,6 +1512,7 @@ function Film({
                 {saving ? (
                   <SaveSheet
                     items={tactical.items}
+                    side={rd.side}
                     map={slug(game.map)}
                     level={field.level}
                     onSaved={() => {}}
@@ -1518,8 +1520,9 @@ function Film({
                   />
                 ) : (
                   <>
-                    {board.tool === "drawPlayer" && (
-                      <Roster board={board} side={rd.side} names={game.names} />
+                    {(board.tool === "drawPlayer" ||
+                      board.tool === "drawSmoke") && (
+                      <Roster board={board} names={game.names} />
                     )}
                     <div className="inkLine">
                       <Toolbar board={board}>
@@ -1596,6 +1599,7 @@ function Film({
               <Kill
                 key={i}
                 event={e}
+                side={game.rounds[e.num].side}
                 names={game.names}
                 me={game.me}
                 current={i === active}

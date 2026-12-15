@@ -417,12 +417,13 @@
   padding: 4px;
 }
 .inkRoster div {
-  color: #63caff;
+  --hue: var(--first-squad);
+  color: var(--hue);
   font-size: 12px;
   gap: 5px;
 }
 .inkRoster div + div {
-  color: #ffb954;
+  --hue: var(--second-squad);
 }
 .inkRoster button {
   width: 29px;
@@ -431,16 +432,43 @@
   border: 1px solid currentColor;
   font-weight: 750;
 }
-.inkRoster div + div button {
-  border-radius: 6px;
-}
 .inkRoster button:is(:hover, [aria-pressed="true"]) {
-  background: #63caff;
+  background: var(--hue);
   color: #09101a;
 }
-.inkRoster div + div button:is(:hover, [aria-pressed="true"]) {
-  background: #ffb954;
-  color: #09101a;
+.smokePicker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 37px;
+  color: #dae4f1;
+  font-size: 13px;
+  font-weight: 650;
+}
+.smokePicker > span {
+  margin-inline-end: 4px;
+}
+.smokePicker button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 8px;
+  width: 80px;
+  height: 34px;
+  font-weight: 800;
+  background: #101926;
+  border: 1px solid #60758b;
+}
+.smokePicker button:hover,
+.smokePicker button[aria-pressed="true"] {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 14%, #101926);
+}
+.smokePicker button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 2px;
 }
 .inkRoster button[aria-pressed="true"] {
   outline: 2px solid white;
@@ -494,8 +522,7 @@
     min-width: 0;
   }
   .inkRoster button {
-    flex: 1;
-    max-width: 28px;
+    flex: 0 0 24px;
   }
   .inkDock + .magnify {
     display: none;
@@ -679,9 +706,10 @@ dialog.wide .panel:has(.playbook) > header h2 {
     gap: 4px;
   }
   .paperTools .inkRoster button {
-    flex: 1;
-    max-width: 34px;
+    flex: 0 1 29px;
     min-width: 24px;
+    aspect-ratio: 1;
+    height: auto;
   }
   .library {
     overflow: visible;

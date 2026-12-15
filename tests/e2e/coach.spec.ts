@@ -229,3 +229,59 @@ test("independent 17 and 28 round menus, 7s vs 115s, side switches and per-playe
   await page.locator(".choices select").nth(1).selectOption("10");
   await expect.poll(counts).toEqual(["Rounds · 12", "Rounds · 12"]);
 });
+
+test("both sides have round markers and smoke keeps its own tint after moving and reopening a plan", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/");
+  await page.locator(".strategyRow button").click();
+  const surface = page.locator(".inkCanvas");
+  const mark = surface.locator('[data-kind="drawPlayer"] circle[stroke]');
+  const { width, height, x, y } = (await surface.boundingBox())!;
+  const place = (fx: number, fy: number) =>
+    page.mouse.click(x + width * fx, y + height * fy);
+  await place(0.3, 0.32);
+  await page.locator(".inkRoster button").nth(5).click();
+  await place(0.7, 0.32);
+  await expect(mark).toHaveCount(2);
+  await expect(mark.nth(0)).toHaveAttribute("fill", "#63caff");
+  await expect(mark.nth(1)).toHaveAttribute("fill", "#ffca54");
+  await page.locator("[data-tool=drawSmoke]").click();
+  const sides = page.locator(".smokePicker");
+  await expect(sides.getByRole("button", { name: "CT" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await place(0.38, 0.52);
+  await sides.getByRole("button", { name: "T", exact: true }).click();
+  await place(0.62, 0.52);
+  const clouds = surface.locator('[data-kind="drawSmoke"] image');
+  const colors = () =>
+    clouds.evaluateAll(async (images) =>
+      Promise.all(
+        images.map(async (node) => {
+          const img = new Image();
+          img.src = node.getAttribute("href")!;
+          await img.decode();
+          const c = document.createElement("canvas").getContext("2d")!;
+          c.drawImage(img, 0, 0, 100, 100);
+          const [r, , b] = c.getImageData(50, 50, 1, 1).data;
+          return r > b ? "T" : "CT";
+        }),
+      ),
+    );
+  expect(await colors()).toEqual(["CT", "T"]);
+  await page.mouse.move(x + width * 0.38, y + height * 0.52);
+  await page.mouse.down();
+  await page.mouse.move(x + width * 0.4, y + height * 0.63, { steps: 5 });
+  await page.mouse.up();
+  expect(await colors()).toEqual(["T", "CT"]);
+  await page.locator(".saveScheme input").fill("Two sides");
+  await page.locator(".saveBtn").click();
+  if (browserName === "chromium") await accessibility(page);
+  await page.reload();
+  await page.locator(".strategyRow button").click();
+  await page.locator(".openPlan").click();
+  expect(await colors()).toEqual(["T", "CT"]);
+});

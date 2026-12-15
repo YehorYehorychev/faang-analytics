@@ -292,6 +292,8 @@ export async function parse(
     const entity = r.entities[plantedId];
     if (entity?.className !== "CPlantedC4") return;
     const props = entity.properties as Record<string, unknown>;
+    const site = props["CPlantedC4.m_nBombSite"];
+    if (site === 0 || site === 1) plant.site = site === 0 ? "A" : "B";
     plant.length ??= seconds(props["CPlantedC4.m_flTimerLength"]);
     const last = plant.attempts.at(-1);
     if (!last || last.stopped != null) return;

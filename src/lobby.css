@@ -316,34 +316,56 @@
     min-height: 0;
   }
 }
-.lobby .adrBreakdown {
-  padding: 10px 0 14px;
-}
-.lobby .adrBreakdown summary {
-  color: var(--text);
+.teamMean .edgeToolbar {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
 }
 .teamProfiles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: clamp(14px, 4vw, 60px);
+  grid-template-columns: minmax(0, 1fr) 32px minmax(0, 1fr);
+  grid-template-rows: repeat(5, auto);
+  margin-top: 10px;
+  column-gap: 10px;
 }
-.teamProfiles ol {
-  list-style: none;
-  padding: 0;
+.teamProfiles ol,
+.rankPositions {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: 1 / -1;
   margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+.teamProfiles ol:first-child {
+  grid-column: 1;
+}
+.teamProfiles ol + ol {
+  grid-column: 3;
+}
+.rankPositions {
+  grid-column: 2;
+  justify-items: center;
+  color: var(--sub);
+  font-size: 13px;
+  font-weight: 670;
+}
+.rankPositions span {
+  padding-top: 9px;
 }
 .teamProfiles li {
-  margin: 10px 0;
+  padding: 7px 0;
+  min-width: 0;
 }
 .teamProfiles li div {
   display: flex;
-  align-items: baseline;
+  align-items: center;
+  gap: 8px;
   justify-content: space-between;
-  gap: 6px;
-  font-size: 13px;
+  font-size: 15px;
 }
 .teamProfiles li div span {
-  color: var(--text);
+  font-weight: 560;
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -352,40 +374,26 @@
   display: block;
   border-radius: 4px;
   height: 5px;
-  background: var(--border);
+  background: #2e333d;
 }
 .teamProfiles li i {
   margin-top: 4px;
 }
 .teamProfiles li i span {
-  background: var(--one);
+  background: var(--edge, #8c96a7);
 }
-.teamProfiles ol + ol li i span {
-  background: var(--two);
+.teamProfiles ol:first-child li i span {
   margin-left: auto;
 }
 .teamProfiles ol + ol li div {
   flex-direction: row-reverse;
   text-align: right;
 }
-@media (max-width: 520px) {
-  .teamProfiles li div {
-    font-size: 12px;
-    gap: 4px;
-  }
-  .teamProfiles li div span {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .lobby .adrBreakdown p {
-    font-size: 11px;
-  }
+.teamProfiles ol:first-child .edgeValue {
+  flex-direction: row-reverse;
 }
-
 .teamProfiles li small {
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
   display: block;
   margin-top: 4px;
   color: var(--sub);
@@ -393,10 +401,38 @@
 .teamProfiles ol + ol li small {
   text-align: right;
 }
-.teamProfiles li[data-short="true"] i span {
-  background: var(--sub);
+.lobby .teamMean p.edgeNote {
+  font-size: 13px;
+  margin: 8px 0 16px;
 }
-
+@container (max-width:580px) {
+  .teamProfiles {
+    column-gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr);
+  }
+  .teamProfiles li div,
+  .teamProfiles ol + ol li div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    font-size: 14px;
+  }
+  .teamProfiles li div span {
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .teamProfiles .edgeValue {
+    justify-self: end;
+  }
+  .teamProfiles ol + ol .edgeValue {
+    justify-self: start;
+  }
+  .rankPositions span {
+    padding-top: 27px;
+  }
+}
 @media (max-width: 540px) {
   .roomTitle button.link {
     font-size: 0;
@@ -517,7 +553,7 @@
   gap: 4px;
   overflow-wrap: anywhere;
 }
-.vetoSide strong {
+.vetoSide > .edgeValue {
   font-size: 19px;
 }
 .vetoRow small {
@@ -557,7 +593,7 @@
   .vetoRow small {
     line-height: 1.4;
   }
-  .vetoSide strong {
+  .vetoSide > .edgeValue {
     font-size: 16px;
   }
 }

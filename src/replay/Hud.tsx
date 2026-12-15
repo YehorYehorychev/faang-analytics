@@ -1,3 +1,4 @@
+import { squadStyle } from "./sides";
 import headshot from "../icons/cs2/icon_headshot.svg";
 import { Skull, ChevronRight } from "lucide-react";
 import { useUI } from "../ui";
@@ -176,6 +177,7 @@ export function PlayerCard({
 }
 export function Kill({
   event: e,
+  side,
   names,
   me,
   current,
@@ -184,6 +186,7 @@ export function Kill({
   go,
 }: {
   event: Marker;
+  side: number;
   names: string[];
   me: number;
   current: boolean;
@@ -232,6 +235,7 @@ export function Kill({
         " squad" +
         Number(e.by >= 5)
       }
+      style={squadStyle(side)}
       data-self={role || undefined}
       onClick={go}
     >

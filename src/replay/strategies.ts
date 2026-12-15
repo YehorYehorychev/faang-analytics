@@ -1,4 +1,5 @@
 import { maps, floorCut, W, H, type Level } from "./map";
+import type { Side } from "./sides";
 export type XY = { x: number; y: number };
 export const drawingTools = [
   "drawPlayer",
@@ -10,8 +11,14 @@ export const drawingTools = [
   "drawHe",
 ] as const;
 export type Drawing = (typeof drawingTools)[number];
-export type Shape = { kind: Drawing; points: XY[]; slot?: number };
+export type Shape = {
+  kind: Drawing;
+  points: XY[];
+  slot?: number;
+  smokeSide?: Side;
+};
 export type Sheet = {
+  side?: number;
   map: string;
   level: Level;
   title: string;
@@ -31,6 +38,9 @@ export function validShape(item: Shape) {
   return (
     item &&
     drawingTools.includes(item.kind) &&
+    (item.smokeSide === undefined ||
+      (item.kind === "drawSmoke" &&
+        (item.smokeSide === 2 || item.smokeSide === 3))) &&
     (item.kind !== "drawPlayer" ||
       (Number.isInteger(item.slot) && item.slot! >= 0 && item.slot! < 10)) &&
     Array.isArray(item.points) &&
@@ -42,6 +52,7 @@ export function validShape(item: Shape) {
 function validSheet(sheet: Sheet) {
   return (
     sheet &&
+    (sheet.side === undefined || sheet.side === 2 || sheet.side === 3) &&
     typeof sheet.map === "string" &&
     Object.hasOwn(maps, sheet.map) &&
     (floorCut(sheet.map) == null

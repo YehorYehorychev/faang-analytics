@@ -218,14 +218,27 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   await expect(
     page.locator(".people .squad1 button").first(),
   ).toHaveAccessibleDescription(/Opponents/);
-  const markerShape = async (group: string) =>
-    page
-      .locator(".people " + group + " button > b")
-      .first()
-      .evaluate((e) => getComputedStyle(e).borderRadius);
-  expect(await markerShape(".squad0")).not.toEqual(
-    await markerShape(".squad1"),
-  );
+  const marker = (group: string) =>
+    page.locator(".people " + group + " button > b").first();
+  const checkSides = async () => {
+    for (const group of [".squad0", ".squad1"]) {
+      const side = await page
+        .locator(".people " + group + " .sideEmblem")
+        .getAttribute("data-side");
+      await expect(marker(group)).toHaveCSS("border-radius", "50%");
+      await expect(marker(group)).toHaveCSS(
+        "background-color",
+        side === "ct" ? "rgb(99, 202, 255)" : "rgb(255, 202, 84)",
+      );
+    }
+  };
+  await start.selectOption("0");
+  await checkSides();
+  if (rounds > 12) {
+    await start.selectOption("12");
+    await checkSides();
+    await start.selectOption("0");
+  }
   await expect(page.locator(".roundsRail button").first()).toHaveAccessibleName(
     /Round 1.+(Win|Loss)/i,
   );
@@ -459,6 +472,31 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   await page.locator(".undoMark").click();
   await expect(page.locator(".openMark")).toContainText("First position");
   await page.locator(".coachNotes summary").click();
+  const report = page.locator(".reviewStudio .roundReport");
+  const conversion = report.locator('[data-report="conversion"]');
+  await conversion.click();
+  await expect(conversion).toHaveAttribute("aria-expanded", "true");
+  await report.locator(".caseToggle:enabled").first().click();
+  await expect(conversion).toContainText("5v4");
+  await expect(conversion).toContainText("4v5");
+  const arrows = report.locator(
+    '.caseToggle[aria-expanded="true"] .edgeValue svg',
+  );
+  for (const arrow of await arrows.all())
+    await expect(arrow).toHaveCSS("transform", "none");
+  if (browserName === "chromium") await accessibility(page);
+  const opportunity = report.locator(".caseRounds button").last();
+  const round = Number((await opportunity.innerText()).trim().slice(1));
+  await opportunity.click();
+  await expect(page.locator(".film canvas")).toBeVisible();
+  await expect(page.locator(".roundMenu select")).toHaveValue(
+    String(round - 1),
+  );
+  await review.click();
+  await report.locator('[data-report="map"]').click();
+  await expect(conversion).toHaveAttribute("aria-expanded", "false");
+  await report.locator('[data-case="ct"]').click();
+  await expect(report.locator(".caseRounds button")).toHaveCount(rounds);
   const sections = page.locator(".reviewSections button");
   for (const i of [0, 1, 2]) {
     await sections.nth(i).click();
@@ -488,6 +526,20 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
       await expect(page.locator(".film")).toBeVisible();
       await review.click();
     }
+  }
+  await page.locator(".teamImpact summary").click();
+  await expect(page.locator(".teamImpact .metricPair")).toHaveCount(6);
+  for (const side of [1, 2, 0]) {
+    await page.locator(".impact .reviewSide button").nth(side).click();
+    const counts = await page
+      .locator(".teamImpact .metricPair")
+      .first()
+      .locator("b")
+      .allTextContents();
+    expect(counts.map(Number).every((n) => Number.isFinite(n) && n >= 0)).toBe(
+      true,
+    );
+    if (side === 0) expect(counts[0]).toEqual(counts[1]);
   }
   await page.locator(".impact select").first().selectOption("-2");
   const episode = page.locator(".impactList button").first();
@@ -549,6 +601,36 @@ test("a win and a loss open together, with a jump to the marked round", async ({
     await page.keyboard.press("Escape");
     await expect(page.locator("dialog")).toHaveCount(0);
   }
+  await page.locator(".tabs button").nth(1).click();
+  const { map } = data.matches.find((m: { id: string }) =>
+    basename(loss!).startsWith(m.id),
+  );
+  await page
+    .locator(".mapgrid article")
+    .filter({ has: page.locator("h3", { hasText: map }) })
+    .locator(".openMapReport")
+    .click();
+  const report = page.locator(".mapReportBody");
+  await expect(report.locator(".mapSources button")).toHaveCount(2);
+  await report.locator('[data-case="ct"]').click();
+  for (const source of ["#1", "#2"]) {
+    await expect(
+      report.locator(".caseRounds button").filter({ hasText: source }).first(),
+    ).toBeVisible();
+  }
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 390, height: 844 });
+  await report
+    .locator(".caseToggle")
+    .last()
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  expect(await page.locator("dialog").evaluate((el) => el.scrollTop)).toBe(0);
+  await expect(page.locator("dialog header button").first()).toBeInViewport({
+    ratio: 1,
+  });
+  await page.keyboard.press("Escape");
+  await expect(report).toHaveCount(0);
+  await page.setViewportSize(viewport);
   await page.locator(".tabs button").last().click();
   const pair = page.locator(".paired");
   await expect(pair.locator("canvas")).toHaveCount(2);

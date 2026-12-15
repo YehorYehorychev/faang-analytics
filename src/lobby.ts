@@ -147,6 +147,9 @@ export function familiarity(t: Squad) {
           counts.set(i * 5 + j, (counts.get(i * 5 + j) || 0) + group.games);
   return [...counts.values()].reduce((a, n) => a + n / (n + 5), 0) / 10;
 }
+export const hasFormSample = (s: Squad) =>
+  s.players.filter((p) => p.form.games >= 5).length >= 4;
+
 // Experimental v0.3. Only pre-room observations. No live account totals, match outcome,
 // veto outcome or FACEIT probabilities are inputs. Both sides share the prior.
 export function estimate(teams: [Squad, Squad], bo1: boolean): Forecast {
@@ -160,7 +163,7 @@ export function estimate(teams: [Squad, Squad], bo1: boolean): Forecast {
   );
   if (!bo1 || teams.some((t) => t.players.length !== 5))
     return { p: null, ranked, coverage, reason: "format" };
-  if (teams.some((t) => t.players.filter((p) => p.form.games >= 5).length < 4))
+  if (!teams.every(hasFormSample))
     return { p: null, ranked, coverage, reason: "sample" };
   const pool = players.map((p) => p.form).filter((f) => f.games >= 5);
   const total = (

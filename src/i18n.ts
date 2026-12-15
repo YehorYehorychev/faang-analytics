@@ -12,6 +12,55 @@ export function initialLang(): Locale {
   return "en";
 }
 export const copy = {
+  mapReport: ["Map intelligence", "Анализ карты", "Аналіз мапи"],
+  conversionReport: [
+    "Round conversion",
+    "Реализация раундов",
+    "Реалізація раундів",
+  ],
+  edgeAhead: ["Higher", "Выше", "Вище"],
+  edgeBehind: ["Lower", "Ниже", "Нижче"],
+  edgeGuide: [
+    "Compare the two values in each row. Ties, missing data and volume alone stay neutral",
+    "Сравниваем числа в одной строке. Равные значения, неполные данные и количество бросков оставляем без цвета",
+    "Порівнюємо числа в одному рядку. Рівні значення, неповні дані та кількість кидків залишаємо без кольору",
+  ],
+  edgeTeams: ["Teams", "Команды", "Команди"],
+  edgePlayers: ["Players", "Игроки", "Гравці"],
+  edgePick: ["Player comparison", "Сравнение игроков", "Порівняння гравців"],
+  edgeThin: [
+    "Means include all five players. A player with fewer than 5 games is excluded from the prediction and their row stays neutral",
+    "Средние включают всех пятерых. Если у игрока меньше 5 игр, его строка без цвета, а прогноз не учитывает его форму",
+    "Середні враховують усіх п’ятьох. Якщо у гравця менше 5 ігор, його рядок без кольору, а прогноз не враховує його форму",
+  ],
+  edgeOrder: [
+    "Players are paired by rank for this stat. Both sides use the same scale",
+    "Сравниваем первое место с первым, второе со вторым и так далее. Шкала общая",
+    "Порівнюємо перше місце з першим, друге з другим і так далі. Шкала спільна",
+  ],
+  sampleSmall: ["Small sample", "Мало игр", "Мало ігор"],
+  edgeScope: [
+    "Same match, all rounds. Team ADR is the mean of five players. K/D and KDA use team totals",
+    "Все раунды матча. ADR команды считаем в среднем по пяти игрокам, K/D и KDA по командным суммам",
+    "Усі раунди матчу. ADR команди рахуємо в середньому за п’ятьма гравцями, K/D та KDA за командними сумами",
+  ],
+  edgeIndividual: [
+    "Full match stats for each player, including rounds against other opponents",
+    "Статистика каждого за весь матч, включая раунды против других соперников",
+    "Статистика кожного за весь матч, включно з раундами проти інших суперників",
+  ],
+  edgeAssists: ["Assists", "Ассисты", "Асисти"],
+  perFlash: [
+    "Enemy blinds per flash",
+    "Ослеплений на флешку",
+    "Засліплень на флешку",
+  ],
+  edgeVersus: ["Head-to-head", "Сравнение", "Порівняння"],
+  edgeShare: [
+    "Flashes that blinded an enemy",
+    "Доля флешек, задевших врага",
+    "Частка флешок, що зачепили ворога",
+  ],
   joinServer: [
     "Join FAANG on Discord",
     "Присоединяйся к FAANG в Discord",
@@ -223,6 +272,12 @@ export const copy = {
   drawDone: ["Done", "Готово", "Готово"],
   drawPen: ["Pen", "Карандаш", "Олівець"],
   drawArrow: ["Arrow", "Стрелка", "Стрілка"],
+  smokeTeam: ["Smoke side", "Чей смок", "Чий смок"],
+  smokeTip: [
+    "Choose CT or T, then tap the map. Drag a cloud to move it without changing its side",
+    "Выбери CT или T и нажми на карту. При перетаскивании цвет дыма сохранится",
+    "Вибери CT або T і натисни на мапу. Під час перетягування колір диму збережеться",
+  ],
   drawSmoke: ["Mark smoke", "Отметить дым", "Позначити дим"],
   drawFire: ["Mark fire", "Отметить огонь", "Позначити вогонь"],
   drawErase: ["Erase an item", "Стереть элемент", "Стерти елемент"],
@@ -388,9 +443,9 @@ export const copy = {
   ],
   yourself: ["You", "Ты", "Ти"],
   markerKey: [
-    "Circles are your team, squares are opponents. A white ring marks you. The score on the left is yours.",
-    "Круги обозначают твою команду, квадраты обозначают соперников. Белое кольцо отмечает тебя. Твой счёт слева.",
-    "Кола позначають твою команду, квадрати позначають суперників. Біле кільце позначає тебе. Твій рахунок ліворуч.",
+    "Players 1–5 are your team, 6–10 are opponents. A white ring marks you. Your score is on the left. CT players are blue with cool white smoke and a solid rim. T players are yellow with warm smoke and a dashed rim. The dashed trail matches the thrower’s side. Gray means the side is unknown",
+    "Твоя команда под номерами 1–5, соперники под номерами 6–10. Ты отмечен белым кольцом, твой счёт слева. У CT голубые маркеры и бело-голубой дым со сплошным контуром. У T жёлтые маркеры и желтоватый дым с пунктирным контуром. Цвет пунктирного следа показывает сторону бросившего. Серый означает, что сторона неизвестна",
+    "Твоя команда має номери 1–5, суперники мають номери 6–10. Тебе позначено білим кільцем, твій рахунок ліворуч. У CT блакитні маркери й біло-блакитний дим із суцільним контуром. У T жовті маркери й жовтуватий дим із пунктирним контуром. Колір пунктирного сліду показує сторону гравця, який кинув гранату. Сірий означає, що сторона невідома",
   ],
   c4Key: [
     "A small red ring shows who carries C4. A red C4 icon shows where it was dropped.",

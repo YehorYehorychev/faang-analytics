@@ -5,8 +5,10 @@ import {
   empty,
   place,
   changeHistory,
+  validShape,
   type Shape,
 } from "../../src/replay/strategies";
+import { playerSide, sideColor, smokePaint } from "../../src/replay/sides";
 import type { Round } from "../../src/replay/types";
 const round: Round = {
   events: [],
@@ -131,4 +133,35 @@ it("uses EN UA RU menu order independently of translation indices and follows pr
     "tacticIntro",
   ] as const)
     for (const value of copy[key]) expect(value).not.toMatch(/\.$/);
+});
+
+describe("Round side cues", () => {
+  it("changes both teams at half time and handles missing throwers", () => {
+    for (const slot of [0, 4, 5, 9]) {
+      expect(playerSide(3, slot)).toBe(slot < 5 ? 3 : 2);
+      expect(playerSide(2, slot)).toBe(slot < 5 ? 2 : 3);
+    }
+    expect(playerSide(2, -1)).toBeUndefined();
+    expect(playerSide(3, 10)).toBeUndefined();
+    expect(playerSide(0, 1)).toBeUndefined();
+    expect(new Set([sideColor(), sideColor(2), sideColor(3)]).size).toBe(3);
+    expect(smokePaint(2).base).not.toBe(smokePaint(3).base);
+    expect(smokePaint().base).not.toBe(smokePaint(2).base);
+  });
+  it("accepts unassigned smoke on older sheets but rejects invalid assignments", () => {
+    const smoke: Shape = { kind: "drawSmoke", points: [{ x: 13, y: 32 }] };
+    expect(validShape(smoke)).toBe(true);
+    expect(validShape({ ...smoke, smokeSide: 2 })).toBe(true);
+    expect(validShape({ ...smoke, smokeSide: 3 })).toBe(true);
+    expect(
+      validShape(
+        JSON.parse(
+          '{"kind":"drawSmoke","points":[{"x":13,"y":32}],"smokeSide":4}',
+        ),
+      ),
+    ).toBe(false);
+    expect(validShape({ ...smoke, kind: "drawFire", smokeSide: 3 })).toBe(
+      false,
+    );
+  });
 });

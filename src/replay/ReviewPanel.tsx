@@ -7,6 +7,8 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
+import { ComparisonRow, EdgeLegend } from "../Comparison";
+import { ratio } from "../model";
 import { Dropdown, useUI } from "../ui";
 import type { Replay } from "./types";
 import { W, H, nameOf, visible } from "./map";
@@ -22,6 +24,7 @@ import {
   type Bookmark,
 } from "./review";
 import "./review.css";
+import { RoundReport } from "../RoundReport";
 
 type Field = ReturnType<typeof useField>;
 type Jump = (v: Visit, items?: Bookmark["items"]) => void;
@@ -612,6 +615,80 @@ function Patterns({ game, field, jump }: { field: Field } & ReviewProps) {
   );
 }
 
+function TeamImpact({
+  game,
+  side,
+  rows,
+}: {
+  game: Replay;
+  side: number;
+  rows: ReturnType<typeof utilityRows>;
+}) {
+  const { l, t } = useCopy();
+  const squads = [0, 1].map((i) => {
+    const sample = rows.filter((r) => Number(r.player >= 5) === i);
+    const rounds = game.rounds.filter(
+      (r) => !side || (i ? 5 - r.side : r.side) === side,
+    ).length;
+    const stats = totals(sample);
+    return {
+      rounds,
+      count: stats.flashes,
+      success: ratio(stats.effective, stats.flashes),
+      perFlash: ratio(stats.enemy, stats.flashes),
+      contact: ratio(stats.contacts, stats.flashes),
+      damage: sample.length ? ratio(stats.he + stats.burn, rounds) : null,
+    };
+  });
+  return (
+    <details className="teamImpact">
+      <summary>
+        {l("Compare teams", "Сравнить команды", "Порівняти команди")} ·{" "}
+        {side ? sideName(side) : t("all")}
+      </summary>
+      <div className="impactSides">
+        <strong>{t("mine")}</strong>
+        <EdgeLegend />
+        <strong>{t("enemy")}</strong>
+      </div>
+      <ComparisonRow
+        label={t("rounds")}
+        values={squads.map((s) => s.rounds)}
+        direction="neutral"
+      />
+      <ComparisonRow
+        label={l("Flash detonations", "Сработало флешек", "Спрацювало флешок")}
+        values={squads.map((s) => (s.rounds ? s.count : null))}
+        direction="neutral"
+      />
+      <ComparisonRow
+        label={t("edgeShare")}
+        values={squads.map((s) => s.success)}
+        precision="%"
+      />
+      <ComparisonRow
+        label={t("perFlash")}
+        values={squads.map((s) => s.perFlash)}
+        precision={2}
+      />
+      <ComparisonRow
+        label={l(
+          "Flashes followed by contact",
+          "Доля флешек с контактом",
+          "Частка флешок із контактом",
+        )}
+        values={squads.map((s) => s.contact)}
+        precision="%"
+      />
+      <ComparisonRow
+        label={t("utility") + " · " + t("perRound")}
+        values={squads.map((s) => s.damage)}
+        precision={1}
+      />
+    </details>
+  );
+}
+
 function Impact({ game, jump }: ReviewProps) {
   const { l, t } = useCopy();
   const [player, choose] = useState(-1),
@@ -679,6 +756,9 @@ function Impact({ game, jump }: ReviewProps) {
           "Рахуємо події демки за обраний бік. Контакт означає шкоду чи фраг по засліпленому супернику. Якщо флешки збіглися, враховуємо останню. Збіг у часі не доводить асист",
         )}
       </p>
+      {player < 0 && data.length > 0 && (
+        <TeamImpact game={game} side={side} rows={data} />
+      )}
       {rows.length ? (
         <dl>
           {labels.map(([label, n]) => (
@@ -785,7 +865,10 @@ export default function ReviewPanel({
         ))}
       </div>
       {tab === 0 ? (
-        <Coach game={game} jump={(_, v) => jump(v)} />
+        <>
+          <RoundReport games={[game]} jump={(_, v) => jump(v)} />
+          <Coach game={game} jump={(_, v) => jump(v)} />
+        </>
       ) : tab === 1 ? (
         <Patterns game={game} field={field} jump={jump} />
       ) : (

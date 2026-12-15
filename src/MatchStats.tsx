@@ -11,6 +11,7 @@ import {
 } from "./performance";
 import { useUI } from "./ui";
 import { LevelBadge } from "./LevelBadge";
+import { MatchComparison } from "./MatchComparison";
 import { KdaLine } from "./StatHint";
 
 export function Level({ player }: { player: Profile }) {
@@ -149,6 +150,11 @@ export function Teams({
   const ratings = players.some((p) => p.rating != null);
   const swings = players.some((p) => p.swing != null);
   const hasPlayer = players.some((p) => p.id === id);
+  const names = teams.map((team, i) =>
+    hasPlayer
+      ? t(team.players.some((p) => p.id === id) ? "mine" : "enemy")
+      : t("team") + " " + (i + 1),
+  );
   return (
     <>
       <div className="statsTools">
@@ -174,11 +180,10 @@ export function Teams({
       ) : (
         !ratings && <p className="duelHint">{t("noRating")}</p>
       )}
+      <MatchComparison teams={teams} id={id} detail={detail} names={names} />
       {teams.map((team, i) => {
         const own = team.players.some((p) => p.id === id);
-        const name = hasPlayer
-          ? t(own ? "mine" : "enemy")
-          : t("team") + " " + (i + 1);
+        const name = names[i];
         return (
           <section
             className={"roster " + (own ? "homeSide" : "awaySide")}

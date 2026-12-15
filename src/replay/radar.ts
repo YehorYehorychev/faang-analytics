@@ -1,6 +1,7 @@
 import type { Replay, Point, Round, Marker } from "./types";
 import { W, H, visible, type Level, type Project } from "./map";
 import { c4At, interpolate } from "./motion";
+import { playerSide, sideColor, smokePaint, type Side } from "./sides";
 import { drawC4 } from "./c4";
 import { carrierBadge, placeNumbers, type BadgeOffsets } from "./badges";
 import { effects, utilityOf } from "./loadout";
@@ -9,20 +10,12 @@ export { interpolate } from "./motion";
 export { transform } from "./map";
 export { defaults, heat } from "./heat";
 const tau = Math.PI * 2;
-const ink = ["#63caff", "#ffb954"];
+
 type Pen = CanvasRenderingContext2D;
 function dot(c: Pen, p: Point, r: number, color: string) {
   c.fillStyle = color;
   c.beginPath();
   c.arc(p.x, p.y, r, 0, tau);
-  c.fill();
-}
-// A stable silhouette still conveys the team on a monochrome display.
-function token(c: Pen, p: Point, r: number, color: string, opponent: boolean) {
-  if (!opponent) return dot(c, p, r, color);
-  c.fillStyle = color;
-  c.beginPath();
-  c.roundRect(p.x - r, p.y - r, 2 * r, 2 * r, r * 0.26);
   c.fill();
 }
 function line(c: Pen, a: Point, b: Point, w: number, color: string) {
@@ -246,6 +239,7 @@ function effect(
   timers: Timer[],
   me: number,
   scale: number,
+  side?: Side,
 ) {
   const age = t - e.t;
   if (age < 0) return;
@@ -261,11 +255,17 @@ function effect(
     const k = cap((t - from) / Math.max(0.001, (path[i]?.t ?? t) - from), 0, 1);
     const now = { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
     const utility = utilityOf(e.item);
-    const color = utility ? effects[utility].color : "#e2e7ec";
+    const color =
+      utility === "SM"
+        ? smokePaint(side).edge
+        : utility
+          ? effects[utility].color
+          : "#e2e7ec";
     c.save();
-    c.strokeStyle = color;
-    c.setLineDash([5, 4]);
-    c.lineWidth = 2.5;
+    // The trail belongs to the thrower. Only the leading dot identifies the item.
+    const trailScale = cap(scale, 0.38, 2.25);
+    c.setLineDash([6 * trailScale, 5 * trailScale]);
+    c.lineCap = "round";
     c.beginPath();
     for (let j = Math.max(0, i - 10); j < i; j++) {
       if (!visible(level, path[j], map)) continue;
@@ -273,10 +273,15 @@ function effect(
       c.lineTo(q.x, q.y);
     }
     c.lineTo(now.x, now.y);
+    c.strokeStyle = "#07101d99";
+    c.lineWidth = 5 * trailScale;
+    c.stroke();
+    c.strokeStyle = sideColor(side);
+    c.lineWidth = 2.8 * trailScale;
     c.stroke();
     c.restore();
-    dot(c, now, 7, "#0c111d");
-    dot(c, now, 5, color);
+    dot(c, now, 7 * trailScale, "#0c111d");
+    dot(c, now, 5 * trailScale, color);
   } else if (e.kind === "fire" && age < 0.16) {
     const angle = (-(e.angle ?? 0) * Math.PI) / 180;
     const along = (n: number) => ({
@@ -342,7 +347,7 @@ function effect(
       dot(c, p, 18, "#08111b");
       dot(c, p, 16, "white");
     }
-    token(c, p, 13, "#08111b", e.target >= 5);
+    dot(c, p, 13, "#08111b");
     c.lineCap = "round";
     for (const dir of [-1, 1])
       line(
@@ -350,7 +355,7 @@ function effect(
         { x: p.x - 7, y: p.y - 7 * dir },
         { x: p.x + 7, y: p.y + 7 * dir },
         4,
-        ink[Number(e.target >= 5)],
+        sideColor(side),
       );
     c.restore();
   } else if (
@@ -426,8 +431,8 @@ function effect(
     const grow = cap(0.3 + age * 1.6, 0.2, 1);
     const unit = Math.abs(project({ x: e.x + 20, y: e.y }).x - p.x);
     const radius = (smoke ? 8 : 6.5) * unit * grow;
-    const utility = smoke ? "SM" : "MO";
-    const color = effects[utility].color;
+    const cloud = smokePaint(side);
+    const color = smoke ? cloud.edge : effects.MO.color;
     c.save();
     c.globalAlpha = Math.min(1, remaining) * 0.77;
     if (smoke && e.smokeCells?.length) {
@@ -440,12 +445,12 @@ function effect(
         c.moveTo(x + unit * grow, y);
         c.arc(x, y, unit * grow, 0, tau);
       }
-      c.fillStyle = "#acbfd1ba";
+      c.fillStyle = cloud.base + "c9";
       c.fill();
       c.clip();
-      glow(c, p, radius * 1.25, "#cedce9");
+      glow(c, p, radius * 1.25, cloud.light);
       c.restore();
-    } else
+    } else {
       for (let j = 0; j < 9; j++) {
         const a = (tau * j) / 9 + Math.sin(t * 0.7) * 0.12;
         glow(
@@ -455,9 +460,13 @@ function effect(
             y: p.y + radius * 0.53 * Math.sin(a),
           },
           radius * (0.77 + 0.14 * Math.sin(j * 7 + t * (smoke ? 2 : 7))),
-          smoke ? "#afbecd" : j % 2 ? "#ffcd52" : "#ff5d28",
+          smoke ? cloud.base : j % 2 ? "#ffcd52" : "#ff5d28",
         );
       }
+      if (smoke) glow(c, p, radius * 0.9, cloud.light);
+    }
+    // A broken rim also identifies T smoke without relying on the tint.
+    if (smoke && side === 2) c.setLineDash([7, 4]);
     c.strokeStyle = color;
     c.lineWidth = 2;
     c.beginPath();
@@ -482,6 +491,7 @@ function effect(
 export function previewEffect(
   kind: "smoke" | "burn" | "flash" | "he",
   units: number,
+  side?: Side,
 ) {
   const output = document.createElement("canvas");
   output.width = output.height = 400;
@@ -497,6 +507,7 @@ export function previewEffect(
     [],
     -1,
     1,
+    side,
   );
   return output.toDataURL();
 }
@@ -606,7 +617,18 @@ export function draw(
       e.kind === "smoke" ||
       e.kind === "burn"
     )
-      effect(c, e, t, project, level, game.map, timers, game.me, scale);
+      effect(
+        c,
+        e,
+        t,
+        project,
+        level,
+        game.map,
+        timers,
+        game.me,
+        scale,
+        playerSide(round.side, e.kind === "death" ? e.target : e.by),
+      );
   }
   c.restore();
   c.save();
@@ -628,7 +650,7 @@ export function draw(
     if (pt.x < 0 || pt.x > W || pt.y < 0 || pt.y > H) continue;
     const d = 2 * r + (i === game.me ? 10 : 4) * size;
     const spot = { ...pt, w: d, h: d };
-    const hue = ink[Number(i >= 5)];
+    const hue = sideColor(playerSide(round.side, i));
     markers.push({ i, p: spot, point: pt, hue });
 
     c.save();
@@ -752,10 +774,10 @@ export function draw(
       dot(c, p, radius + 4.6 * size, "white");
     }
     if (i !== game.me && (follow === i || rival === i)) {
-      token(c, p, radius + 4 * size, "#fff", i >= 5);
+      dot(c, p, radius + 4 * size, "#fff");
     }
-    token(c, p, radius + 1.9 * size, "#08111b", i >= 5);
-    token(c, p, radius, blinded.has(i) ? "#fffde0" : hue, i >= 5);
+    dot(c, p, radius + 1.9 * size, "#08111b");
+    dot(c, p, radius, blinded.has(i) ? "#fffde0" : hue);
     c.font = "800 " + 1.18 * radius + "px Arial";
     c.fillStyle = "#071522";
     c.fillText(String(i + 1), p.x, p.y + 1);

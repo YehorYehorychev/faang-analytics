@@ -145,12 +145,10 @@ dialog.guidePanel {
   height: 21px;
 }
 .squad0 {
-  --shape: 50%;
-  --hue: #63caff;
+  --hue: var(--first-squad);
 }
 .squad1 {
-  --shape: 20%;
-  --hue: #ffb954;
+  --hue: var(--second-squad);
 }
 .filmSlot {
   height: calc(100dvh - var(--top));
@@ -1373,7 +1371,7 @@ dialog.guidePanel {
   grid-row: 1;
   line-height: 18px;
   width: 18px;
-  border-radius: var(--shape);
+  border-radius: 50%;
 }
 .people button > strong {
   display: flex;
@@ -2341,7 +2339,7 @@ dialog.guidePanel {
   flex: none;
   width: 9px;
   height: 9px;
-  border-radius: var(--shape);
+  border-radius: 50%;
   background: var(--hue);
   vertical-align: middle;
 }

@@ -24,7 +24,8 @@ export default function Tactics() {
     useMemo(() => ({ map, rounds: [], me: -1, names: [] }), [map]),
   );
   const key = map + "/" + field.level;
-  const board = useBoard(key, true, "drawPlayer");
+  const [sides, setSides] = useState<Record<string, number>>({});
+  const board = useBoard(key, true, sides[key] ?? 3, "drawPlayer");
   const control = useMapZoom(false, board.tool);
   const { x, y, zoom } = control.view;
   const dx = W / 2 - x * zoom,
@@ -100,20 +101,22 @@ export default function Tactics() {
         </div>
         <div className="paperTools">
           <Toolbar board={board} />
-          <Roster board={board} side={3} />
+          <Roster board={board} />
         </div>
       </div>
       <aside className="library">
         <h3>{t(board.tool)}</h3>
         <p>
           {t(
-            board.tool === "drawPlayer"
-              ? "playerTip"
-              : board.tool === "drawErase"
-                ? "eraseTip"
-                : board.tool === "drawPen" || board.tool === "drawArrow"
-                  ? "penTip"
-                  : "markerTip",
+            board.tool === "drawSmoke"
+              ? "smokeTip"
+              : board.tool === "drawPlayer"
+                ? "playerTip"
+                : board.tool === "drawErase"
+                  ? "eraseTip"
+                  : board.tool === "drawPen" || board.tool === "drawArrow"
+                    ? "penTip"
+                    : "markerTip",
           )}
         </p>
         <SaveSheet
@@ -126,6 +129,7 @@ export default function Tactics() {
           map={map}
           level={field.level}
           items={board.items}
+          side={board.side}
           onSaved={() => {
             refresh(readSheets());
             confirm(undefined);
@@ -143,7 +147,9 @@ export default function Tactics() {
               className="openPlan"
               onClick={() => {
                 field.setFloor(sheet.level);
-                board.load(map + "/" + sheet.level, sheet.items);
+                const scope = map + "/" + sheet.level;
+                setSides((prev) => ({ ...prev, [scope]: sheet.side ?? 3 }));
+                board.load(scope, sheet.items);
                 control.reset();
                 open(sheet);
                 update((n) => n + 1);

@@ -24,7 +24,7 @@ export function Portrait({ suspended = false }: { suspended?: boolean }) {
       pending = false;
     function tick(ms: number) {
       if (!renderer) return;
-      if (ms - last >= 1000 / (canvas.width <= 1100 ? 24 : 60) - 1) {
+      if (ms - last >= 1000 / (canvas.width <= 1100 ? 30 : 60) - 1) {
         if (last) elapsed += Math.min(ms - last, 80);
         last = ms;
         renderer.draw(elapsed / 1000);

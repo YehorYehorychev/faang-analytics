@@ -435,3 +435,41 @@
     border: 2px solid Highlight;
   }
 }
+
+.teamImpact {
+  margin: 14px 0;
+  padding: 0 16px;
+  border: 1px solid #334253;
+  background: #0e151f;
+  border-radius: 12px;
+  container-type: inline-size;
+}
+.teamImpact summary {
+  padding: 14px 0;
+  font-size: 15px;
+  font-weight: 720;
+  cursor: pointer;
+}
+.impactSides {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.impactSides strong:first-child {
+  color: #8ddaff;
+}
+.impactSides strong:last-child {
+  color: #ffd083;
+}
+@container (max-width:520px) {
+  .impactSides .edgeKey {
+    order: 1;
+    width: 100%;
+  }
+  .impactSides {
+    font-size: 14px;
+  }
+}

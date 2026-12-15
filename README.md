@@ -5,7 +5,7 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
-  <img alt="v0.2.0" src="https://img.shields.io/badge/prototype-v0.2.0-e42b30?style=flat-square&amp;labelColor=181b22">
+  <img alt="v0.3.0" src="https://img.shields.io/badge/prototype-v0.3.0-e42b30?style=flat-square&amp;labelColor=181b22">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
@@ -21,13 +21,19 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **v0.2.0** · Scout a lobby before the veto, compare two replays and save key moments for team review. Import demo files manually in your browser.
+> **v0.3.0** · Scout a lobby before the veto, compare two replays and save key moments for team review. Import demo files manually in your browser.
 
 | Question                               | Where to look                                                                                         |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | Who won the opening duels?             | **Match → Duels & utility** shows attempts, wins and team totals, including 1v1 and 1v2 clutches.     |
 | Where did the first fight happen?      | **Heatmap → First contact** links a map location to the original round.                               |
 | What changed between a win and a loss? | **Compare** the same map, side and time window. Switch between both teams and check the round counts. |
+
+## Reading comparisons
+
+In **Match forecast**, select a stat to rank each roster separately. The first row compares the two leaders. Green ▲ marks the higher value and red ▼ the lower one. Ties at the displayed precision, missing pairs and throw counts stay neutral. A form row with fewer than five matches for either player stays neutral too. The team mean requires five values and form highlights require four players with five or more matches on each side.
+
+In a match, switch between **Teams** and **Players**. Each player’s stats cover the whole match. Opening duels and clutches show wins, attempts and win rate. Enemy blinds per flash can exceed one. Under **Utility impact**, compare each team’s recorded events for the selected side and check the round counts before drawing conclusions.
 
 ## Run locally
 
@@ -78,13 +84,21 @@ Positions are sampled up to 16 times per second with interpolation. Streaks show
 
 **+** selects an uncropped square PNG or WebP for this tab. For a batch, include the current map and floor. Reset removes the override. A reload clears tab imports.
 
-**Reading the replay.** Your team uses circles and opponents use squares throughout both halves. A white ring and the “You” label identify your player. A check marks a win and a cross marks a loss. With no player selected, zoom in and focus the radar with Tab or Shift+Tab to pan with the arrow keys. **High contrast** under the heatmap makes more frequent areas brighter on both maps. It starts enabled if the browser reports increased contrast or forced colors.
+**Reading the replay.** Players 1–5 are your team, 6–10 are opponents. CT circles are blue with cool white smoke and a solid rim. T circles are yellow with warm smoke and a dashed rim. Colors follow side swaps. A dashed flight path shows the thrower's side. Gray marks an unknown side. Select CT or T when placing smoke on a plan. A white ring and the “You” label identify your player. A check marks a win and a cross marks a loss. With no player selected, zoom in and focus the radar with Tab or Shift+Tab to pan with the arrow keys. **High contrast** under the heatmap makes more frequent areas brighter on both maps. It starts enabled if the browser reports increased contrast or forced colors.
 
 In the kill feed, the latest row has a time marker. Your kills and deaths have text badges. Player cards show the primary or sidearm, current selection, remaining utility, armor, kit and C4 from the replay. A short colored trail follows each throw. Smoke and fire show the remaining seconds when the demo includes an end time.
 
 The **Heatmap → Deaths → Opening deaths** shows the first recorded death in a round, excluding ambiguous ties, unknown participants and deaths outside opposing teams. Open the row below the map to see how quickly a teammate eliminated the same opponent (up to 5 s) and whether the team that lost a player first won the round. The time range applies to the death. The response can fall outside that range. Pick an episode to start 5 s earlier. The kill feed shows the players alive on both teams before and after the latest event where the replay has enough data. Your team is on the left.
 
 </details>
+
+## Map intelligence and round conversion
+
+Open **Maps → Map intelligence** to see the latest ten results on one map. From six completed single-map games, compare two equal groups of three to five games by win rate, ADR and K/D. Choose a score to open that match.
+
+Load a demo to see **Review → Coach review → Round conversion**. Compare each team’s wins and attempts at 5v4, 4v5 and 5v3, plus T and CT results after a plant. A round counts once in each situation it reaches. Simultaneous deaths count together. Select a row and a round to replay the moment with up to three seconds of context.
+
+**Map intelligence** splits demo rounds by side, confirmed site, pistols and opening equipment. The map page combines up to two demos for that map in the current profile session. Each team’s column follows side swaps. Pistols are separate. Eco means starting equipment worth at most $5,000 per team, full buy at least $20,000. Missing samples show N/A. The round totals cover only the listed demos.
 
 ## Coach review
 

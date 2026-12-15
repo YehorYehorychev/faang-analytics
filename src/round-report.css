@@ -1,0 +1,309 @@
+.openMapReport {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 42px;
+  margin-top: 10px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  color: #cbd9ee;
+  font-size: 14px;
+  font-weight: 680;
+}
+.openMapReport svg:last-child {
+  margin-left: auto;
+}
+.openMapReport:hover {
+  color: white;
+}
+dialog.wide:has(.mapReportBody) {
+  max-width: min(96%, 840px);
+  overflow: clip;
+}
+.wide .panel:has(> .mapReportBody) {
+  display: flex;
+  flex-direction: column;
+  max-height: 88svh;
+  padding: 14px 0 0;
+}
+.wide .panel:has(> .mapReportBody) > header {
+  position: static;
+  padding: 0 clamp(16px, 3vw, 26px);
+  margin-bottom: 10px;
+  flex: none;
+}
+.mapReportBody {
+  position: relative;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: 2px clamp(14px, 3vw, 26px) 20px;
+  outline-offset: -3px;
+  overscroll-behavior: contain;
+}
+.mapgrid .mapReportBody h3 {
+  margin: 8px 0 10px;
+  font-weight: 720;
+  font-size: 17px;
+}
+.mapTrend {
+  container-type: inline-size;
+  margin-block: 16px 22px;
+}
+.recentMap,
+.mapSources,
+.caseRounds > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.recentMap button,
+.mapSources button,
+.roundReport .caseRounds button {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid transparent;
+  background: #20262f;
+  color: #edf4ff;
+  border-radius: 7px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 720;
+}
+.mapSources {
+  margin: 10px 0 14px;
+}
+.mapSources button {
+  flex-wrap: wrap;
+}
+.recentMap button[data-won="true"],
+.roundReport .caseRounds [data-won="true"] {
+  color: var(--win);
+  background: #10352d;
+}
+.recentMap button[data-won="false"],
+.roundReport .caseRounds [data-won="false"] {
+  color: var(--loss);
+  background: #3a1c24;
+}
+.recentMap button:hover,
+.mapSources button:hover,
+.roundReport .caseRounds button:hover {
+  border-color: currentColor;
+}
+.roundReport {
+  container-type: inline-size;
+  margin: 0 0 22px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.roundGroup {
+  background: #10151d;
+  border: 1px solid #323c4b;
+  border-radius: 12px;
+  margin-block: 10px;
+}
+.roundReport .groupToggle,
+.roundReport .caseToggle {
+  display: grid;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 50px;
+  padding: 10px 16px;
+  white-space: normal;
+  line-height: 1.35;
+  font-size: 15px;
+  color: var(--text);
+  border-radius: 9px;
+}
+.roundReport .groupToggle {
+  grid-template-columns: 1fr auto auto;
+  text-align: left;
+  background: #19212d;
+}
+.groupToggle strong {
+  font-size: 16px;
+  font-weight: 750;
+}
+.groupToggle > span {
+  display: flex;
+  gap: 16px;
+  color: #c3ccda;
+  font-size: 13px;
+}
+.groupToggle b {
+  font-size: 15px;
+  color: white;
+  margin-left: 3px;
+}
+.roundReport .groupToggle:hover,
+.roundReport .caseToggle:not(:disabled):hover,
+.roundReport .caseToggle[aria-expanded="true"] {
+  background: #242f3d;
+}
+.roundReport .groupToggle[aria-expanded="true"] > svg,
+.roundReport .caseToggle[aria-expanded="true"] .caseName > svg {
+  transform: rotate(180deg);
+}
+.roundBody {
+  --case-inset: 10px;
+  padding: 0 14px;
+}
+.roundBody > p,
+.mapReportBody .roundBody > p {
+  font-size: 13px;
+  margin: 12px 0;
+  color: #bbc7d7;
+}
+.roundTeams {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  margin: 10px 0;
+  color: #d3dae5;
+}
+.roundBody .roundTeams {
+  padding-inline: var(--case-inset);
+}
+.roundBody .roundTeams b:first-child {
+  color: #8ddaff;
+}
+.roundBody .roundTeams b:last-child {
+  color: #ffd083;
+}
+.roundCase {
+  padding-block: 4px;
+  border-top: 1px solid #2e3744;
+}
+.roundReport .caseToggle {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) minmax(34%, auto) minmax(0, 1fr);
+  padding: 6px var(--case-inset);
+  gap: 8px;
+  min-height: 44px;
+}
+.caseName,
+.roundRate {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.caseName {
+  justify-content: center;
+  color: #e2eaf5;
+  font-size: 14px;
+  font-weight: 600;
+}
+.caseName svg {
+  color: #b8c5d8;
+  flex: none;
+}
+.roundRate {
+  font-size: 16px;
+}
+.roundRate:last-child,
+.roundRate:last-child .edgeValue {
+  flex-direction: row-reverse;
+}
+.roundRate small,
+.mapgrid .roundRate small,
+.roundRate .noSample {
+  color: #bbc7d7;
+  font-size: 13px;
+  margin: 0;
+}
+.roundReport .caseToggle:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.caseToggle:disabled .caseName {
+  color: var(--sub);
+}
+.caseRounds {
+  padding: 10px var(--case-inset) 6px;
+}
+.caseRounds > div + div {
+  margin-top: 8px;
+}
+.caseRounds strong {
+  font-size: 13px;
+  min-width: 110px;
+}
+.roundMethod {
+  border-color: #2e3744;
+  color: #c4d0df;
+  font-size: 13px;
+}
+.roundMethod summary {
+  font-weight: 680;
+  padding: 6px 0;
+}
+.roundReport .roundMethod p {
+  margin: 6px 0;
+  font-size: 13px;
+}
+.srRound {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@container (max-width:560px) {
+  .roundReport .groupToggle {
+    grid-template-columns: 1fr auto;
+    gap: 5px;
+    padding: 12px 14px;
+  }
+  .groupToggle > svg {
+    grid-area: 1/2/3/3;
+  }
+  .groupToggle > span {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .roundBody {
+    padding: 0 10px;
+  }
+  .roundReport .caseToggle {
+    grid-template-columns: minmax(0, 1fr) 44% minmax(0, 1fr);
+    gap: 3px;
+  }
+  .roundRate,
+  .roundRate:last-child {
+    flex-direction: column;
+    align-items: start;
+    font-size: 14px;
+    gap: 2px;
+  }
+  .roundRate:last-child {
+    align-items: end;
+  }
+  .caseName {
+    gap: 1px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .caseRounds strong {
+    width: 100%;
+  }
+  .roundTeams {
+    font-size: 13px;
+  }
+}
+@media (forced-colors: active) {
+  .roundGroup,
+  .roundReport button,
+  .recentMap button,
+  .mapSources button {
+    border: 1px solid ButtonText;
+  }
+}

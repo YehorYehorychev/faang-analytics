@@ -17,14 +17,31 @@ const outline = [
   [900, 214],
   [889, 229],
   [847, 262],
+  // Follow the fabric all the way into the collar. A straight segment
+  // between the chin and visor used to pick up a triangle of the backdrop.
   [767, 319],
-  [721, 326],
-  [700, 301],
-  [667, 231],
-  [653, 224],
-  [632, 186],
-  [639, 175],
-  [614, 168],
+  [739, 321],
+  [720, 318],
+  [711, 312],
+  [705, 304],
+  [698.8, 292],
+  [690, 278],
+  [684, 267],
+  [677, 252],
+  [672, 242],
+  [669, 236],
+  [668, 231],
+  [661, 228],
+  [655, 222],
+  [648, 212],
+  [640, 198],
+  [635, 187],
+  [631.8, 183],
+  [633, 181],
+  [641, 178],
+  [637, 174],
+  [620, 172],
+  [615, 169],
   [615, 123],
   [609, 107],
   [623, 71],
@@ -94,6 +111,7 @@ attribute vec3 p;
 uniform float time;
 varying vec2 uv;
 varying float head;
+varying float motion;
 varying vec3 normal;
 
 void main(){
@@ -103,6 +121,11 @@ void main(){
  normal=vec3(0.,0.,1.);
  float breath=sin(time*1.31+.25*sin(time*.48))+.12*sin(time*2.62);
  float push=.014*(.5-.5*cos(.61*time))+.004*sin(time*.86);
+ // Use the same piecewise affine projection as the two background
+ // triangles. Shared pixels at the collar must agree even during a zoom.
+ vec2 torso=p.xy;
+ torso.y-=.004*breath*458.*max(0.,uv.x+uv.y-1.);
+ float turnWeight=0.;
  if(head>0.){
   // Asymmetric holds and a delayed return around the neck pivot.
   float beat=mod(time,17.8);
@@ -129,13 +152,14 @@ void main(){
   // Reproject from the rest camera. The source texture remains fixed on
   // the mesh and the near surface moves farther than the silhouette.
   point.xy=origin+(point.xy-origin)*1.024*(1650.-p.z)/(1650.-point.z);
- }else{
-  // Breathing lifts the near shoulder, anchored at the lower edge.
-  vec2 v=p.xy/vec2(1100.,458.);
-  uv.y+=.004*breath*v.y*v.x;
+  // Blend out before the bright stitch meets the chin. Keep both
+  // perspective and breathing locked to the coat across that junction.
+  float seam=311.-41.*(1.-smoothstep(712.,754.,p.x))-54.*smoothstep(771.,857.,p.x);
+  turnWeight=1.-smoothstep(seam-45.,seam,p.y);
  }
- // A restrained camera move, with a different depth for the back plate.
- point.xy=vec2(770.,182.)+(point.xy-vec2(770.,182.))*(1.008+push*(.76+.24*head));
+ motion=turnWeight;
+ point.xy=mix(torso,point.xy,turnWeight);
+ point.xy=vec2(770.,182.)+(point.xy-vec2(770.,182.))*(1.008+push*(.76+.24*turnWeight));
  gl_Position=vec4(point.xy/vec2(550.,-229.)+vec2(-1.,1.),0.,1.);
 }`;
 const fragmentShader = `
@@ -145,6 +169,7 @@ uniform sampler2D photo;
 uniform sampler2D visor;
 varying vec2 uv;
 varying float head;
+varying float motion;
 varying vec3 normal;
 
 float hash(vec2 p) {
@@ -162,6 +187,9 @@ void main(){
  vec3 col=texture2D(photo,uv).rgb;
  vec2 p=uv*vec2(1100.,458.);
  if(head>.5){
+  // The collar is already rendered on the lower layer. Shade the
+  // turning shell only, leaving the contact point in a single pass.
+  if(motion<=0.) discard;
   vec3 n=normalize(normal);
   vec2 lens=uv*vec2(1942.,809.)-vec2(1110.,240.);
   float glass=texture2D(visor,lens/vec2(256.,160.)).a;
@@ -176,10 +204,20 @@ void main(){
   float rim=pow(max(0.,dot(n,normalize(vec3(.92,-.39,.15)))),7.);
   float roll=dot(n,normalize(vec3(-.53+.19*sin(time*.79),-.65,.52)));
   float metal=smoothstep(.015,.36,col.g);
-  col+=vec3(.165,.025,.012)*rim*(1.+sin(time*1.44))+
-       vec3(.18,.21,.24)*pow(max(0.,roll),19.)*metal*(.72+.28*cos(time*1.3));
+  // A broad, slow reflection on the curved shell and the visor edge.
+  vec3 softbox=normalize(vec3(-.60+.19*sin(time*.45),-.57,.67));
+  float highlight=pow(max(0.,dot(reflected,softbox)),28.);
+  col+=motion*(vec3(.12,.155,.19)*highlight*max(metal*.72,glass)+
+       vec3(.165,.025,.012)*rim*(.86+.44*sin(time*.71))+
+       vec3(.18,.21,.24)*pow(max(0.,roll),19.)*metal*(.72+.28*cos(time*1.3)));
 
  }else if(uv.x>.32){
+  // Behind the bridge, the plate still contains the original bright rim.
+  // Extend the adjacent backdrop into this small disocclusion zone.
+  if(abs(p.x-634.)<19. && abs(p.y-182.)<10.){
+   float bridge=1.-smoothstep(8.,15.,length((p-vec2(634.,182.))*vec2(.82,1.6)));
+   col=mix(col,texture2D(photo,uv-vec2(16./1100.,0.)).rgb,bridge);
+  }
   float mask=(1.-smoothstep(218.,350.,p.y))*smoothstep(936.,1024.,p.x);
   mask+=smoothstep(351.,500.,p.x)*(1.-smoothstep(552.,713.,p.x));
   vec2 q=p*.012+time*vec2(-.118,.234);

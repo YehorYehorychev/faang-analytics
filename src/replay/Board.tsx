@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useUI } from "../ui";
 import { Token, SideEmblem } from "./Hud";
+import { playerSide, sideColor, squadStyle, type Side } from "./sides";
 import { previewEffect } from "./radar";
 import { H, W, rect, calibration, type Level } from "./map";
 import {
@@ -53,11 +54,14 @@ type Tool = keyof typeof tools | keyof typeof utility;
 export function useBoard(
   scope: string,
   enabled: boolean,
+  side: number,
   initial: Tool = "drawPen",
 ) {
   const [sheets, setSheets] = useState<Record<string, History>>({});
   const [tool, setTool] = useState<Tool>(initial);
   const [slot, select] = useState(0);
+  const [owner, choose] = useState<{ scope: string; side: Side }>();
+  const smokeSide = owner?.scope === scope ? owner.side : playerSide(side, 0);
   const { list, at } = sheets[scope] ?? empty;
   const change = useCallback(
     (op: Shape[] | 1 | -1) =>
@@ -99,6 +103,9 @@ export function useBoard(
     setTool,
     slot,
     select,
+    side,
+    smokeSide,
+    chooseSmoke: (side: Side) => choose({ scope, side }),
     scope,
   };
 }
@@ -159,18 +166,32 @@ export function Toolbar({
     </div>
   );
 }
-export function Roster({
-  board,
-  names,
-  side,
-}: {
-  board: Board;
-  names?: string[];
-  side: number;
-}) {
+export function Roster({ board, names }: { board: Board; names?: string[] }) {
   const { t } = useUI();
+  const { side } = board;
+  if (board.tool === "drawSmoke")
+    return (
+      <div className="smokePicker" role="group" aria-label={t("smokeTeam")}>
+        <span>{t("smokeTeam")}</span>
+        {([3, 2] as const).map((value) => (
+          <button
+            key={value}
+            type="button"
+            style={{ color: sideColor(value) }}
+            aria-pressed={board.smokeSide === value}
+            onClick={() => board.chooseSmoke(value)}
+          >
+            <SideEmblem side={value} />
+            {value === 3 ? "CT" : "T"}
+            {board.smokeSide === value && (
+              <Check size={15} aria-hidden="true" />
+            )}
+          </button>
+        ))}
+      </div>
+    );
   return (
-    <div className="inkRoster" title={t("playerTip")}>
+    <div className="inkRoster" title={t("playerTip")} style={squadStyle(side)}>
       {[0, 1].map((team) => (
         <div key={team}>
           <strong>
@@ -178,7 +199,13 @@ export function Roster({
             {(side === 3) === (team === 0) ? "CT" : "T"}
           </strong>
           {Array.from({ length: 5 }, (_, i) => team * 5 + i).map((i) => {
-            const label = i + 1 + " · " + (names?.[i] ?? t("drawPlayer"));
+            const label =
+              i +
+              1 +
+              " · " +
+              (names?.[i] ?? t("drawPlayer")) +
+              " · " +
+              (playerSide(side, i) === 3 ? "CT" : "T");
             return (
               <button
                 type="button"
@@ -202,10 +229,12 @@ export function Roster({
 }
 const xy = (p: XY) => p.x + " " + p.y;
 function Mark({
+  side,
   shape,
   units,
   zoom,
 }: {
+  side: number;
   shape: Shape;
   units: number;
   zoom: number;
@@ -250,13 +279,9 @@ function Mark({
         }
       >
         <circle r={29} fill="transparent" />
-        <rect
-          x={-19}
-          y={-19}
-          width={38}
-          height={38}
-          rx={slot < 5 ? 19 : 7}
-          fill={slot < 5 ? "#63caff" : "#ffb954"}
+        <circle
+          r={19}
+          fill={sideColor(playerSide(side, slot))}
           stroke="#07111c"
           strokeWidth={4}
         />
@@ -272,8 +297,9 @@ function Mark({
       </g>
     );
   const effect = utility[kind][1];
-  const id = effect + ":" + units;
-  if (!previews.has(id)) previews.set(id, previewEffect(effect, units));
+  const id = [effect, units, shape.smokeSide].join(":");
+  if (!previews.has(id))
+    previews.set(id, previewEffect(effect, units, shape.smokeSide));
   return (
     <g transform={"translate(" + xy(a) + ")"}>
       <image
@@ -353,6 +379,7 @@ export function DrawingLayer({
           kind: tool,
           points: [p],
           ...(tool === "drawPlayer" ? { slot: board.slot } : {}),
+          ...(tool === "drawSmoke" ? { smokeSide: board.smokeSide } : {}),
         };
     if (shape.slot != null) board.select(shape.slot);
     preview({ id: e.pointerId, shape, replace: move ? index : undefined });
@@ -426,17 +453,37 @@ export function DrawingLayer({
               ({ shape, i }) =>
                 i !== stroke?.replace && (
                   <g key={i} data-shape={i} data-kind={shape.kind}>
-                    <Mark zoom={zoom} units={units} shape={shape} />
+                    {shape.kind === "drawSmoke" && (
+                      <title>
+                        {t("drawSmoke")}
+                        {shape.smokeSide &&
+                          (shape.smokeSide === 3 ? " · CT" : " · T")}
+                      </title>
+                    )}
+                    <Mark
+                      side={board.side}
+                      zoom={zoom}
+                      units={units}
+                      shape={shape}
+                    />
                   </g>
                 ),
             )}
-          {stroke && <Mark zoom={zoom} units={units} shape={stroke.shape} />}
+          {stroke && (
+            <Mark
+              side={board.side}
+              zoom={zoom}
+              units={units}
+              shape={stroke.shape}
+            />
+          )}
         </g>
       </svg>
     </svg>
   );
 }
 export function SaveSheet({
+  side,
   items,
   map,
   level,
@@ -444,6 +491,7 @@ export function SaveSheet({
   onSaved,
   close,
 }: {
+  side: number;
   items: Shape[];
   map: string;
   level: Level;
@@ -457,7 +505,7 @@ export function SaveSheet({
   const [sheets, refresh] = useState(readSheets);
   const snapshot = JSON.stringify(items);
   useEffect(() => report(null), [snapshot, title]);
-  const sheet = { title: title.trim(), map, level, items };
+  const sheet = { title: title.trim(), map, level, items, side };
   const exists = sheets.some((s) => sameSheet(s, sheet));
   const label = t(exists ? "tacticUpdate" : "tacticSave");
   return (

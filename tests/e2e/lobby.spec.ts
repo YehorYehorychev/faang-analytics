@@ -37,6 +37,10 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
     })),
   });
   const teams = [team("One"), team("Two")];
+  teams[1].players[4].form.damage = 18000;
+  teams[0].players[2].form.kills = 220;
+  teams[1].players[0].utility!.damage = 6;
+  teams[1].players[0].utility!.flash = 0.7;
   let n = 0;
   await page.route("**/api/faceit", (route) => {
     expect(route.request().postDataJSON()).toEqual({
@@ -97,6 +101,15 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
   await expect(page.locator(".memberHead")).toHaveCount(10);
   await expect(page.locator(".teamProfiles li")).toHaveCount(10);
   await expect(page.locator(".teamProfiles li b").first()).toHaveText("77.0");
+  const ranks = page.locator(".teamProfiles");
+  const leaders = ranks.locator("ol li:first-child .edgeValue");
+  await expect(leaders.last()).toHaveText("90.0");
+  await expect(leaders.last()).toHaveAttribute("data-edge", "ahead");
+  await expect(leaders.first()).toHaveAttribute("data-edge", "behind");
+  await expect(ranks.locator("li:nth-child(2) b[data-edge]")).toHaveCount(0);
+  await page.locator(".edgeToolbar select").selectOption({ label: "K/D" });
+  await expect(leaders.first()).toHaveAttribute("data-edge", "ahead");
+  await expect(ranks.locator("li").first()).toContainText("test2");
   await expect(page.locator(".memberHead small")).toHaveCount(2);
   await expect(page.locator(".memberHead .levelBadge")).toHaveCount(8);
   await expect(page.locator(".memberHead .levelBadge").first()).toHaveAttribute(
@@ -118,8 +131,15 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
           () => document.documentElement.scrollWidth <= innerWidth + 1,
         ),
       ).toBeTruthy();
-      if (i === 1)
+      if (i === 1) {
         await expect(page.locator(".lineups").first()).toContainText("0.45");
+        await expect(
+          page.locator(".metricPair").first().locator("b").last(),
+        ).toHaveAttribute("data-edge", "ahead");
+        await expect(
+          page.locator(".metricPair").nth(2).locator("b[data-edge]"),
+        ).toHaveCount(0);
+      }
       if (i === 2) await expect(page.locator(".cohort")).toHaveCount(2);
       if (i === 3) {
         await expect(page.locator(".pairLine")).toHaveText([

@@ -1,0 +1,290 @@
+/* Team identity stays blue/gold. Only the compared reading carries an edge. */
+[data-edge="ahead"] {
+  --edge: var(--win);
+}
+[data-edge="behind"] {
+  --edge: var(--loss);
+}
+.edgeValue,
+.edgeKey span[data-edge] {
+  display: inline-flex;
+  gap: 0.32em;
+  align-items: center;
+  justify-content: center;
+  color: var(--edge, var(--text));
+  font-variant-numeric: tabular-nums;
+}
+.edgeValue {
+  font-weight: 760;
+  line-height: 1.3;
+}
+.edgeValue svg,
+.edgeKey svg {
+  flex-shrink: 0;
+}
+.edgeKey {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 650;
+}
+.edgeToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.edgeToolbar label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-weight: 680;
+  font-size: 15px;
+  min-width: 0;
+}
+.edgeToolbar select {
+  font-weight: 700;
+  min-height: 40px;
+}
+.matchComparison {
+  margin: 14px 0 20px;
+  padding: 14px 18px 6px;
+  border-radius: 14px;
+  background: #0e1015;
+  border: 1px solid #30343e;
+  container-type: inline-size;
+}
+.matchComparison .segmented {
+  background: #1b1e25;
+  font-size: 14px;
+}
+.matchComparison .segmented button {
+  min-height: 38px;
+}
+.edgeNames {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  margin: 14px 0 9px;
+}
+.edgeNames > div {
+  min-width: 0;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.edgeNames > div:nth-child(2) {
+  grid-area: 1/3;
+  justify-items: end;
+  text-align: right;
+}
+.edgeNames strong {
+  font-size: 15px;
+  color: #8ddaff;
+}
+.edgeNames > div:nth-child(2) strong {
+  color: #ffd083;
+}
+.edgeNames .dropdown {
+  width: min(100%, 250px);
+}
+.edgeNames .statHint {
+  font-size: 13px;
+  color: var(--sub);
+}
+.metricPair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(26%, auto) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+  font-size: 16px;
+}
+.metricPair > span,
+.lobby .pairLine.metricPair > span {
+  justify-self: center;
+  text-align: center;
+  color: #d2d8e1;
+  font-size: 14px;
+  font-weight: 580;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.metricSide {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.metricSide:last-child {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+.metricSide > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.metricSide:last-child > div {
+  flex-direction: row-reverse;
+}
+.metricSide small {
+  font-size: 13px;
+  color: #c4cbd6;
+  white-space: nowrap;
+}
+@container (min-width:581px) {
+  .metricPair .metricSide > div {
+    flex: 0 0 82px;
+  }
+  .metricPair[data-notes] .metricSide > div {
+    flex-basis: 122px;
+  }
+  .compareArea .metricPair.statLine .metricSide > div {
+    flex: 0 1 auto;
+  }
+}
+.metricSide > i {
+  flex: 1;
+  min-width: 16px;
+  height: 5px;
+  background: #2e333d;
+  border-radius: 6px;
+}
+.metricSide > i > i {
+  display: block;
+  height: 100%;
+  background: var(--edge, #8c96a7);
+  border-radius: inherit;
+}
+.metricSide:first-child > i > i {
+  margin-left: auto;
+}
+.metricSide:last-child .edgeValue {
+  flex-direction: row-reverse;
+}
+.lobby .teamMean {
+  container-type: inline-size;
+}
+.lobby .metricPair {
+  font-size: 17px;
+  gap: 16px;
+}
+@container (max-width:580px) {
+  .edgeToolbar {
+    gap: 9px;
+  }
+  .edgeToolbar label {
+    width: 100%;
+    justify-content: space-between;
+    font-size: 14px;
+  }
+  .metricPair,
+  .lobby .metricPair {
+    grid-template-columns: minmax(0, 1fr) 37% minmax(0, 1fr);
+    gap: 6px;
+    padding: 9px 0;
+    font-size: 15px;
+  }
+  .metricPair > span,
+  .lobby .pairLine.metricPair > span {
+    font-size: 13px;
+    max-width: none;
+  }
+  .metricSide,
+  .metricSide:last-child {
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .metricSide > i {
+    width: 100%;
+    flex: 0 0 4px;
+  }
+  .metricSide > div,
+  .metricSide:last-child > div {
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+  }
+  .metricSide:last-child > div {
+    align-items: flex-end;
+  }
+  .metricSide .edgeValue {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+    justify-content: start;
+  }
+  .edgeNames {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+  }
+  .edgeNames > div:nth-child(2) {
+    grid-area: auto;
+  }
+  .edgeNames strong {
+    font-size: 14px;
+  }
+  .edgeNames .statHint {
+    grid-column: 1/-1;
+    justify-self: center;
+  }
+  .edgeNames .dropdown {
+    --arrow-inset: 7px;
+    --field-start: 8px;
+  }
+  .edgeNames select {
+    font-size: 13px;
+  }
+}
+@media (max-width: 600px) {
+  .matchComparison {
+    padding: 12px 10px 5px;
+  }
+  .edgeKey {
+    gap: 12px;
+    font-size: 12px;
+  }
+  .edgeToolbar .segmented button {
+    font-size: 13px;
+    padding-inline: 10px;
+  }
+}
+
+.compareArea {
+  container-type: inline-size;
+}
+.compareHead {
+  margin: 18px 0 12px;
+  font-size: 15px;
+}
+.compareArea .metricPair.statLine {
+  grid-template-columns: minmax(0, 1fr) 33% minmax(0, 1fr);
+  padding: 15px 0;
+  gap: 5px;
+}
+.compareArea .metricSide {
+  position: relative;
+  justify-content: center;
+}
+.compareArea .metricSide > i {
+  display: none;
+}
+@container (max-width:540px) {
+  .compareHead .edgeKey {
+    order: 1;
+    width: 100%;
+    justify-content: center;
+  }
+  .compareArea .metricSide > div {
+    align-items: center;
+  }
+  .compareHead {
+    font-size: 13px;
+  }
+}
