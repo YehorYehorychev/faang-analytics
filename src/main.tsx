@@ -6,6 +6,7 @@ import {
   CircleHelp,
   Search,
   ArrowRight,
+  FileVideo,
   Link2,
   Gauge,
   ArrowUpRight,
@@ -31,8 +32,9 @@ import { Portrait } from "./Portrait";
 import { version } from "../package.json";
 import { FeatureArt } from "./FeatureArt";
 import mark from "../brand/FAANG_F.svg";
-import "@fontsource-variable/inter/wght.css";
-import "@fontsource/oswald/700.css";
+import "@fontsource-variable/onest/wght.css";
+import "@fontsource-variable/exo-2/wght.css";
+import "@fontsource-variable/exo-2/wght-italic.css";
 import "./style.css";
 
 import { roomId, type LobbyData } from "./lobby";
@@ -93,7 +95,9 @@ export function App() {
   const [lang, setLang] = useState(initialLang);
   const t = translate(lang);
   const [page, setPage] = useState<HistoryPage | null>(null);
-  const [info, setInfo] = useState<"help" | "privacy" | View | null>(null);
+  const [info, setInfo] = useState<
+    "help" | "privacy" | "demoStart" | View | null
+  >(null);
   const [mode, setMode] = useState<View>("matches");
   const [busy, setBusy] = useState<"open" | "refresh" | "more" | null>(null);
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -246,13 +250,17 @@ export function App() {
       if (!task.signal.aborted) setBusy(null);
     }
   }
-  function start(view: View) {
+  function start(view: View | "demoStart") {
+    if (view === "demoStart" && (!nickname(query) || roomId(query))) {
+      setError("profileOnly");
+      return;
+    }
     if (!nickname(query) && !roomId(query)) {
       setError("invalid");
       return;
     }
     setInfo(null);
-    setMode(roomId(query) ? "matches" : view);
+    setMode(view === "demoStart" || roomId(query) ? "matches" : view);
     void load("open");
   }
   const reset = () => {
@@ -395,24 +403,36 @@ export function App() {
                         <ArrowRight size={19} />
                       </button>
                     </div>
-                    {error && !info ? (
+                    {error && !info && (
                       <div role="alert" id="search-error" className="error">
                         {t(error)}
                       </div>
-                    ) : (
-                      <small>
-                        {mode !== "matches" ? (
-                          <>
-                            <Activity size={15} />
-                            {t(mode)}
-                            <button
-                              type="button"
-                              onClick={() => setMode("matches")}
-                            >
-                              {t("reset")}
-                            </button>
-                          </>
-                        ) : (
+                    )}
+                    <small>
+                      {mode !== "matches" ? (
+                        <>
+                          <Activity size={15} />
+                          {t(mode)}
+                          <button
+                            type="button"
+                            onClick={() => setMode("matches")}
+                          >
+                            {t("reset")}
+                          </button>
+                        </>
+                      ) : (
+                        <span className="searchRoutes">
+                          <button
+                            className="demoShortcut"
+                            type="button"
+                            onClick={() => {
+                              setError(null);
+                              setInfo("demoStart");
+                            }}
+                          >
+                            <FileVideo size={17} aria-hidden="true" />
+                            {t("demoStart")}
+                          </button>
                           <button
                             className="roomShortcut"
                             type="button"
@@ -420,11 +440,10 @@ export function App() {
                           >
                             <Link2 size={16} aria-hidden="true" />
                             {t("forecastShortcut")}
-                            <ArrowRight size={15} aria-hidden="true" />
                           </button>
-                        )}
-                      </small>
-                    )}
+                        </span>
+                      )}
+                    </small>
                   </form>
                 </div>
               </div>
@@ -672,12 +691,22 @@ export function App() {
               <p>{t("privacyText")}</p>
             ) : (
               <>
-                {(info === "help" ? views : [info]).map((v) => (
-                  <section className="guide" key={v}>
-                    {info === "help" && <h3>{t(v)}</h3>}
-                    <p>{t(`${v}Info`)}</p>
-                  </section>
-                ))}
+                {info === "demoStart" ? (
+                  <ol className="demoSteps">
+                    {(["demoFind", "demoLoad", "demoWatch"] as const).map(
+                      (key) => (
+                        <li key={key}>{t(key)}</li>
+                      ),
+                    )}
+                  </ol>
+                ) : (
+                  (info === "help" ? views : [info]).map((v) => (
+                    <section className="guide" key={v}>
+                      {info === "help" && <h3>{t(v)}</h3>}
+                      <p>{t(`${v}Info`)}</p>
+                    </section>
+                  ))
+                )}
                 {info === "help" && (
                   <>
                     <section className="guide">
@@ -692,6 +721,12 @@ export function App() {
                       <summary>{t("metrics")}</summary>
                       <p>{t("formulas")}</p>
                     </details>
+                    <section className="guide">
+                      <h3>{t("demoStart")}</h3>
+                      <p>
+                        {t("demoFind")} {t("demoLoad")} {t("demoWatch")}
+                      </p>
+                    </section>
                     <p className="notice">{t("replay")}</p>
                   </>
                 )}
@@ -704,9 +739,11 @@ export function App() {
                     }}
                   >
                     <label>
-                      {t("field")}
+                      {t(info === "demoStart" ? "demoProfile" : "field")}
                       <input
                         autoFocus
+                        autoCapitalize="none"
+                        autoCorrect="off"
                         maxLength={300}
                         autoComplete="off"
                         spellCheck={false}
@@ -715,7 +752,9 @@ export function App() {
                           setQuery(e.target.value);
                           setError(null);
                         }}
-                        aria-invalid={error === "invalid"}
+                        aria-invalid={
+                          error === "invalid" || error === "profileOnly"
+                        }
                         aria-describedby={error ? "card-error" : undefined}
                       />
                     </label>
@@ -725,7 +764,13 @@ export function App() {
                       </div>
                     )}
                     <button className="primary">
-                      {t(roomId(query) ? "prediction" : "search")}
+                      {t(
+                        info === "demoStart"
+                          ? "demoLaunch"
+                          : roomId(query)
+                            ? "prediction"
+                            : "search",
+                      )}
                       <ArrowRight size={18} />
                     </button>
                   </form>

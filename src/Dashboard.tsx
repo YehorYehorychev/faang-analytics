@@ -48,6 +48,7 @@ import type { Moment } from "./replay/review";
 const CoachPairs = lazy(() =>
   import("./replay/ReviewPanel").then((m) => ({ default: m.CoachPairs })),
 );
+const UtilityReport = lazy(() => import("./UtilityReport"));
 const Viewer = lazy(() => import("./replay/Viewer"));
 const SyncView = lazy(() => import("./replay/SyncView"));
 const Heatmaps = lazy(() =>
@@ -321,6 +322,11 @@ function DemoSource({
       <div className="demoActions">
         <a
           className="subBtn demoRoom"
+          aria-label={
+            compact
+              ? [t("demoRoom"), result(row, t), row.map, score(row)].join(" · ")
+              : undefined
+          }
           href={url(row)}
           rel="noopener noreferrer"
           target="_blank"
@@ -330,13 +336,22 @@ function DemoSource({
         </a>
         <button
           className={compact ? "bringFile" : "primary"}
+          aria-label={
+            compact
+              ? [t("importDemo"), result(row, t), row.map, score(row)].join(
+                  " · ",
+                )
+              : undefined
+          }
           onClick={() => input.current?.click()}
         >
           <FileVideo size={17} />
           {t("importDemo")}
         </button>
       </div>
-      <small>{t(expired ? "oldDemo" : "demoSteps")}</small>
+      {(!compact || expired) && (
+        <small>{t(expired ? "oldDemo" : "demoSteps")}</small>
+      )}
       {!compact && (
         <small className="formats">
           {t("scopeLocal")} · .dem · .zst · .gz · .zip
@@ -376,6 +391,11 @@ function Scoreboard({
   const b = rounds[index];
   const expected = boards[0]?.review;
   const demo = useDemo(save, !!initial);
+  const [pane, setPane] = useState<"basicTab" | "detailTab" | "utilityTab">(
+    "basicTab",
+  );
+  const [analytics, startAnalytics] = useState(false);
+  const report = pane === "utilityTab";
   const mine = (players: Member[]) => players.some((m) => m.id === id);
   const teams = (b?.teams ?? [])
     .map((team) => ({
@@ -392,6 +412,9 @@ function Scoreboard({
     }))
     .sort((a, b) => Number(mine(b.players)) - Number(mine(a.players)));
   const me = teams.flatMap((m) => m.players).find((m) => m.id === id);
+  const names = teams.map((team, i) =>
+    me ? t(mine(team.players) ? "mine" : "enemy") : t("team") + " " + (i + 1),
+  );
   useEffect(() => {
     if (
       rounds.length === 1 &&
@@ -434,10 +457,12 @@ function Scoreboard({
             identity={id + "." + row.id}
             game={cached}
             initial={initial}
+            analytics={analytics}
             compare={compare}
             back={() => demo.setWatch(false)}
             clear={() => {
               save(null);
+              startAnalytics(false);
               demo.setWatch(false);
             }}
           />
@@ -476,23 +501,70 @@ function Scoreboard({
           </Select>
         )}
         {pending}
-        {me && expected?.playerId === id && (
+        {b && (
+          <div className="statsTools">
+            <div className="segmented" role="group" aria-label={t("data")}>
+              {(["basicTab", "detailTab", "utilityTab"] as const).map((key) => (
+                <button
+                  key={key}
+                  aria-pressed={pane === key}
+                  onClick={() => setPane(key)}
+                >
+                  {t(key)}
+                </button>
+              ))}
+            </div>
+            <a
+              className="scoreAction"
+              href={url(row) + (report ? "/scoreboard/utility" : "/scoreboard")}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {report ? "FACEIT · Utility" : "FACEIT Rating · Swing"}{" "}
+              <ExternalLink size={14} />
+            </a>
+          </div>
+        )}
+        {pane !== "detailTab" && me && expected?.playerId === id && (
           <>
             {cached ? (
               <div className="fileRow">
-                <button className="primary" onClick={() => demo.setWatch(true)}>
+                <button
+                  className="primary"
+                  onClick={() => {
+                    startAnalytics(false);
+                    demo.setWatch(true);
+                  }}
+                >
                   <Play size={16} />
                   {t("film")}
+                </button>
+                <button
+                  className="subBtn openAnalytics"
+                  onClick={() => {
+                    startAnalytics(true);
+                    demo.setWatch(true);
+                  }}
+                >
+                  {t("demoAnalytics")}
                 </button>
                 <small>
                   {t("fileReady")} · {t("scopeLocal")}
                 </small>
               </div>
             ) : (
-              <DemoSource
-                row={row}
-                read={(file) => demo.read(file, expected)}
-              />
+              <>
+                {report && (
+                  <p className="utilityPrompt">{t("utilityPrompt")}</p>
+                )}
+                <DemoSource
+                  row={row}
+                  read={(file) => {
+                    startAnalytics(report);
+                    demo.read(file, expected);
+                  }}
+                />
+              </>
             )}
             {demo.error && (
               <div className="error" role="alert">
@@ -501,7 +573,12 @@ function Scoreboard({
             )}
           </>
         )}
-        {me && (
+        {report && b && (
+          <Suspense fallback={<Loader small />}>
+            <UtilityReport teams={teams} names={names} id={id} />
+          </Suspense>
+        )}
+        {pane === "basicTab" && me && (
           <div className="metrics mini contributions">
             <div className="metric">
               <span>
@@ -523,9 +600,19 @@ function Scoreboard({
             />
           </div>
         )}
-        {me && <InContext me={me} players={teams.flatMap((t) => t.players)} />}
-        {b && <Teams key={index} teams={teams} id={id} room={url(row)} />}
-        {b && expected?.playerId !== id && (
+        {pane === "basicTab" && me && (
+          <InContext me={me} players={teams.flatMap((t) => t.players)} />
+        )}
+        {!report && b && (
+          <Teams
+            key={index}
+            teams={teams}
+            id={id}
+            names={names}
+            detail={pane === "detailTab"}
+          />
+        )}
+        {pane !== "detailTab" && b && expected?.playerId !== id && (
           <p className="notice">
             <Info size={15} />
             {t("reviewUnavailable")}
@@ -1054,7 +1141,10 @@ export default function Dashboard({
         </div>
         {matches.length > 0 && (
           <div className="streak">
-            <small>{t("recent")}</small>
+            <small>
+              {t("recent")}
+              {matches.length > 1 && " · " + t("latestRight")}
+            </small>
             <div>
               {matches
                 .slice(0, 10)

@@ -1,5 +1,3 @@
-import { useState } from "react";
-import { ExternalLink } from "lucide-react";
 import type { Board, Profile } from "./model";
 import { kd } from "./model";
 import {
@@ -138,43 +136,20 @@ function DuelCells({ p }: { p: DuelStats }) {
 export function Teams({
   teams,
   id,
-  room,
+  detail,
+  names,
 }: {
   teams: Board["teams"];
   id: string;
-  room: string;
+  detail: boolean;
+  names: string[];
 }) {
   const { t } = useUI();
-  const [detail, setDetail] = useState(false);
   const players = teams.flatMap((team) => team.players);
   const ratings = players.some((p) => p.rating != null);
   const swings = players.some((p) => p.swing != null);
-  const hasPlayer = players.some((p) => p.id === id);
-  const names = teams.map((team, i) =>
-    hasPlayer
-      ? t(team.players.some((p) => p.id === id) ? "mine" : "enemy")
-      : t("team") + " " + (i + 1),
-  );
   return (
     <>
-      <div className="statsTools">
-        <div className="segmented">
-          <button aria-pressed={!detail} onClick={() => setDetail(false)}>
-            {t("basicTab")}
-          </button>
-          <button aria-pressed={detail} onClick={() => setDetail(true)}>
-            {t("detailTab")}
-          </button>
-        </div>
-        <a
-          className="scoreAction"
-          href={room + "/scoreboard"}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          FACEIT Rating · Swing <ExternalLink size={14} />
-        </a>
-      </div>
       {detail ? (
         <p className="duelHint">{t("duelHelp")}</p>
       ) : (

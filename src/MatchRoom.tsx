@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RefreshCw, ArrowUpRight, UsersRound } from "lucide-react";
+import { RefreshCw, ArrowUpRight, UsersRound, Check, Plus } from "lucide-react";
 import { Dropdown, useUI } from "./ui";
 import {
   vetoSignal,
@@ -232,7 +232,7 @@ function Veto({ data, own }: { data: LobbyData; own: number | null }) {
   return (
     <section className="veto">
       <div>
-        <h3>Veto Assistant</h3>
+        <h3>{l("Map veto", "Выбор карт", "Вибір мап")}</h3>
         <label>
           <input
             type="checkbox"
@@ -342,9 +342,9 @@ export default function Lobby({
   const hasRating = teams.some((t) =>
     t.players.some((p) => p.form.rating !== null),
   );
-  const teamName = (i: number) => (
+  const teamName = (i: number, showOwner = true) => (
     <span className={"club c" + i}>
-      {own === i && <small>{l("You", "Ты", "Ти")} · </small>}
+      {showOwner && own === i && <small>{l("You", "Ты", "Ти")} · </small>}
       {teams[i].name}
     </span>
   );
@@ -453,11 +453,7 @@ export default function Lobby({
             "Потрібно по 4 гравці з 5 іграми у кожної команди",
           )
         : estimate.coverage < 10
-          ? l(
-              "Partial form only",
-              "Только форма части игроков",
-              "Лише форма частини гравців",
-            )
+          ? l("Recent form only", "Только форма игроков", "Лише форма гравців")
           : estimate.ranked
             ? l(
                 "Room ratings, form and shared games",
@@ -530,11 +526,16 @@ export default function Lobby({
               }}
               aria-pressed={own === i}
             >
-              {teamName(i)}
+              {teamName(i, false)}
               <small>
+                {own === i ? (
+                  <Check size={14} aria-hidden="true" />
+                ) : (
+                  <Plus size={14} aria-hidden="true" />
+                )}
                 {own === i
-                  ? l("Your team", "Твоя команда", "Твоя команда")
-                  : l("Set as mine", "Это моя команда", "Це моя команда")}
+                  ? l("My team", "Моя команда", "Моя команда")
+                  : l("Set as mine", "Выбрать своей", "Обрати своєю")}
               </small>
             </button>
           ))}
@@ -557,7 +558,12 @@ export default function Lobby({
         {bar(
           "FAANG · β",
           estimate.p,
-          model + " · " + estimate.coverage + "/10",
+          model +
+            " · " +
+            l("Players included", "Учтено игроков", "Враховано гравців") +
+            " " +
+            estimate.coverage +
+            "/10",
         )}
         <ForecastReason data={data} own={own} />
       </div>
@@ -797,6 +803,11 @@ export default function Lobby({
                           {c.members.map((j) => sq.players[j].name).join(" · ")}
                         </strong>
                         <span>
+                          {l(
+                            "Games together",
+                            "Вместе сыграно",
+                            "Зіграно разом",
+                          )}{" "}
                           {c.games} · {wins} {record(c.games, c.wins)}
                         </span>
                       </div>
@@ -869,13 +880,24 @@ export default function Lobby({
           ))}
         </div>
       )}
-      <p>
-        {l(
-          "Form averages and medians require data from at least four players. 4/5 means four players contributed. Missing values are excluded. Records and career totals count player games. N/A means unavailable. A hidden level may indicate placements",
-          "Для средних и медиан формы нужны данные хотя бы четырёх игроков. 4/5 означает, что учтены четыре игрока. Пропуски исключаем. Матчи и карьерные итоги суммируем по игрокам. N/A означает отсутствие данных. Ранг может быть скрыт на калибровке",
-          "Для середніх і медіан форми потрібні дані щонайменше чотирьох гравців. 4/5 означає, що враховано чотирьох гравців. Пропуски виключаємо. Матчі й кар’єрні підсумки рахуємо за гравцями. N/A означає відсутність даних. Ранг може бути приховано під час калібрування",
-        )}
-      </p>
+      {tab === 0 && (
+        <details className="sampleHelp">
+          <summary>
+            {l(
+              "What counts towards team stats?",
+              "Как считаем показатели команды",
+              "Як рахуємо показники команди",
+            )}
+          </summary>
+          <p>
+            {l(
+              "Form averages and medians require data from at least four players. 4/5 means four players contributed. Missing values are excluded. Records and career totals count player games. N/A means unavailable. A hidden level may indicate placements",
+              "Для средних и медиан формы нужны данные хотя бы четырёх игроков. 4/5 означает, что учтены четыре игрока. Пропуски исключаем. Матчи и карьерные итоги суммируем по игрокам. N/A означает отсутствие данных. Ранг может быть скрыт на калибровке",
+              "Для середніх і медіан форми потрібні дані щонайменше чотирьох гравців. 4/5 означає, що враховано чотирьох гравців. Пропуски виключаємо. Матчі й кар’єрні підсумки рахуємо за гравцями. N/A означає відсутність даних. Ранг може бути приховано під час калібрування",
+            )}
+          </p>
+        </details>
+      )}
     </section>
   );
 }

@@ -4,6 +4,7 @@ import {
   useCallback,
   useRef,
   type ReactNode,
+  type KeyboardEvent as Key,
   type PointerEvent as Pointer,
 } from "react";
 import {
@@ -78,6 +79,7 @@ export function useBoard(
     if (!enabled) return;
     function key(e: KeyboardEvent) {
       if (
+        document.querySelector(".guidePanel[open]") ||
         !(e.metaKey || e.ctrlKey) ||
         e.altKey ||
         e.code !== "KeyZ" ||
@@ -427,12 +429,15 @@ export function DrawingLayer({
       Math.hypot(p.x - first.x, p.y - first.y) < 5
     )
       return;
+    commit(next, replace);
+  }
+  function commit(next: Shape, replace?: number) {
     const nextItems = place(
       items.filter((_, i) => i !== replace),
       next,
     );
     board.change(nextItems);
-    if (shape.kind === "drawPlayer" && replace == null) {
+    if (next.kind === "drawPlayer" && replace == null) {
       const free = Array.from(
         { length: 10 },
         (_, i) => (i + board.slot + 1) % 10,
@@ -440,63 +445,197 @@ export function DrawingLayer({
       if (free != null) board.select(free);
     }
   }
-  return (
-    <svg
-      className="inkCanvas"
-      viewBox={"0 0 " + W + " " + H}
-      aria-label={t("drawMode")}
-      aria-description={t("drawHint")}
-      data-mode={tool}
-      onPointerDown={down}
-      onPointerMove={(e) => move(e)}
-      onPointerUp={(e) => move(e, true)}
-      onPointerCancel={() => preview(null)}
-      onLostPointerCapture={() => preview(null)}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      <svg width={W} height={H} overflow="hidden">
-        <g
-          ref={root}
-          transform={"translate(" + dx + " " + dy + ") scale(" + zoom + ")"}
-        >
-          {items
-            .map((shape, i) => ({ shape, i }))
-            .sort(
-              (a, b) =>
-                Number(a.shape.kind === "drawPlayer") -
-                Number(b.shape.kind === "drawPlayer"),
+  // Keep the keyboard cursor in viewport coordinates so it remains visible after zooming.
+  const [cursor, setCursor] = useState({ x: W / 2, y: H / 2 });
+  const [keyboard, setKeyboard] = useState(false);
+  const [draft, setDraft] = useState<XY[]>([]);
+  const spot = boundPlayer({
+    x: Math.round((cursor.x - dx) / zoom),
+    y: Math.round((cursor.y - dy) / zoom),
+  });
+  const line = tool === "drawArrow" || tool === "drawPen";
+  function keyDown(e: Key<SVGSVGElement>) {
+    if (e.altKey || e.ctrlKey || e.metaKey || stroke) return;
+    const delta = e.shiftKey ? 2 : 16;
+    const x = Number(e.key === "ArrowRight") - Number(e.key === "ArrowLeft");
+    const y = Number(e.key === "ArrowDown") - Number(e.key === "ArrowUp");
+    if (x || y) {
+      const limit = (a: number, size: number) =>
+        Math.min(size - 24, Math.max(24, a));
+      setCursor({
+        x: limit(cursor.x + x * delta, W),
+        y: limit(cursor.y + y * delta, H),
+      });
+      if (tool === "drawPen" && draft.length && draft.length < 2047)
+        setDraft([...draft, spot]);
+    } else if (tool === "drawPlayer" && /^[0-9]$/.test(e.key)) {
+      board.select((Number(e.key) + 9) % 10);
+    } else if (e.key === "Escape" && draft.length) {
+      setDraft([]);
+    } else if (["Enter", " ", "Backspace", "Delete"].includes(e.key)) {
+      if (!e.repeat) {
+        if (
+          tool === "drawErase" ||
+          e.key === "Delete" ||
+          e.key === "Backspace"
+        ) {
+          const screen = new DOMPoint(spot.x, spot.y).matrixTransform(
+            root.current!.getScreenCTM()!,
+          );
+          const hit = document
+            .elementFromPoint(screen.x, screen.y)
+            ?.closest("[data-shape]");
+          if (hit && root.current?.contains(hit))
+            board.change(
+              items.filter(
+                (_, i) => i !== Number(hit.getAttribute("data-shape")),
+              ),
+            );
+          setDraft([]);
+        } else if (tool === "drawArrow" || tool === "drawPen") {
+          if (!draft.length) setDraft([spot]);
+          else {
+            if (
+              Math.hypot(spot.x - draft[0].x, spot.y - draft[0].y) >= 5 ||
+              draft.length > 1
             )
-            .map(
-              ({ shape, i }) =>
-                i !== stroke?.replace && (
-                  <g key={i} data-shape={i} data-kind={shape.kind}>
-                    {shape.kind === "drawSmoke" && (
-                      <title>
-                        {t("drawSmoke")}
-                        {shape.smokeSide &&
-                          (shape.smokeSide === 3 ? " · CT" : " · T")}
-                      </title>
-                    )}
-                    <Mark
-                      side={board.side}
-                      zoom={zoom}
-                      units={units}
-                      shape={shape}
-                    />
-                  </g>
-                ),
+              commit({ kind: tool, points: [...draft, spot] });
+            setDraft([]);
+          }
+        } else {
+          commit({
+            kind: tool,
+            points: [spot],
+            ...(tool === "drawPlayer" ? { slot: board.slot } : {}),
+            ...(tool === "drawSmoke" ? { smokeSide: board.smokeSide } : {}),
+          });
+        }
+      }
+    } else return;
+    setKeyboard(true);
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  const cursorLabel =
+    t(tool) + (tool === "drawPlayer" ? " " + (board.slot + 1) : "");
+  return (
+    <>
+      <svg
+        className="inkCanvas"
+        tabIndex={0}
+        role="application"
+        onKeyDown={keyDown}
+        onFocus={(e) => setKeyboard(e.currentTarget.matches(":focus-visible"))}
+        onBlur={() => {
+          setKeyboard(false);
+          setDraft([]);
+        }}
+        viewBox={"0 0 " + W + " " + H}
+        aria-label={cursorLabel}
+        aria-description={t("boardKeyboard")}
+        data-mode={tool}
+        onPointerDown={(e) => {
+          setKeyboard(false);
+          setDraft([]);
+          down(e);
+        }}
+        onPointerMove={(e) => move(e)}
+        onPointerUp={(e) => move(e, true)}
+        onPointerCancel={() => preview(null)}
+        onLostPointerCapture={() => preview(null)}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <svg width={W} height={H} overflow="hidden">
+          <g
+            ref={root}
+            transform={"translate(" + dx + " " + dy + ") scale(" + zoom + ")"}
+          >
+            {items
+              .map((shape, i) => ({ shape, i }))
+              .sort(
+                (a, b) =>
+                  Number(a.shape.kind === "drawPlayer") -
+                  Number(b.shape.kind === "drawPlayer"),
+              )
+              .map(
+                ({ shape, i }) =>
+                  i !== stroke?.replace && (
+                    <g key={i} data-shape={i} data-kind={shape.kind}>
+                      {shape.kind === "drawSmoke" && (
+                        <title>
+                          {t("drawSmoke")}
+                          {shape.smokeSide &&
+                            (shape.smokeSide === 3 ? " · CT" : " · T")}
+                        </title>
+                      )}
+                      <Mark
+                        side={board.side}
+                        zoom={zoom}
+                        units={units}
+                        shape={shape}
+                      />
+                    </g>
+                  ),
+              )}
+            {keyboard && draft.length > 0 && line && (
+              <g pointerEvents="none">
+                <Mark
+                  side={board.side}
+                  zoom={zoom}
+                  units={units}
+                  shape={{ kind: tool, points: [...draft, spot] }}
+                />
+              </g>
             )}
-          {stroke && (
-            <Mark
-              side={board.side}
-              zoom={zoom}
-              units={units}
-              shape={stroke.shape}
-            />
+            {stroke && (
+              <Mark
+                side={board.side}
+                zoom={zoom}
+                units={units}
+                shape={stroke.shape}
+              />
+            )}
+          </g>
+          {keyboard && (
+            <g
+              transform={
+                "translate(" +
+                xy({ x: spot.x * zoom + dx, y: spot.y * zoom + dy }) +
+                ")"
+              }
+              pointerEvents="none"
+              fill="none"
+            >
+              <circle r="15" stroke="#080f19" strokeWidth="9" />
+              <circle r="15" stroke="#fff" strokeWidth="4" />
+              <circle r="3" fill="#fff" stroke="#111" strokeWidth="2" />
+            </g>
           )}
-        </g>
+        </svg>
       </svg>
-    </svg>
+      {keyboard && (
+        <span
+          className="cursorKeys"
+          data-below={spot.y * zoom + dy < H * 0.32}
+          role="status"
+        >
+          {cursorLabel} · {t("keyMove")} ·{" "}
+          {t(
+            draft.length
+              ? "keyFinish"
+              : line
+                ? "keyStart"
+                : tool === "drawErase"
+                  ? "keyErase"
+                  : "keyPlace",
+          )}
+          <span className="statLabel">
+            {" "}
+            X {spot.x}, Y {spot.y}
+          </span>
+        </span>
+      )}
+    </>
   );
 }
 export function SaveSheet({

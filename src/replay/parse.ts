@@ -1,4 +1,5 @@
 import { DemoReader, EntityMode, entityIdFromHandle } from "cs2parser/browser";
+import { healthLoss } from "./health.ts";
 import { consumeDemo } from "./archive.ts";
 import {
   fingerprint,
@@ -64,6 +65,7 @@ export async function parse(
     frameCount = 0,
     events = 0;
   const rounds: Round[] = [];
+  const health: number[] = Array(10).fill(100);
   const identities: string[] = [];
   let current: Round | undefined;
   let c4Id = -1;
@@ -120,6 +122,7 @@ export async function parse(
       mismatch();
     // Restarts (including FACEIT knife rounds) supersede earlier copies.
     rounds.length = n;
+    health.fill(100);
     start = r.currentTime;
     const ref = [...r.playerControllers].find((p) => index(p.steamId) === 0);
     if (!ref || ![2, 3].includes(ref.teamNumber)) mismatch();
@@ -365,20 +368,17 @@ export async function parse(
       mark("fire", pos, index(actor?.steamId), -1, { angle });
   });
   r.gameEvents.on("player_hurt", (e) => {
+    if (!current) return;
     const a = e.attackerPlayer?.position,
       b = e.player?.position;
+    const target = index(e.player?.steamId);
+    const amount = healthLoss(health, target, e.dmg_health, e.health);
     if (valid(a) && valid(b))
-      mark(
-        "hit",
-        a,
-        index(e.attackerPlayer?.steamId),
-        index(e.player?.steamId),
-        {
-          amount: e.dmg_health,
-          dest: { x: b.x, y: b.y, z: b.z },
-          item: e.weapon,
-        },
-      );
+      mark("hit", a, index(e.attackerPlayer?.steamId), target, {
+        amount,
+        dest: { x: b.x, y: b.y, z: b.z },
+        item: e.weapon,
+      });
   });
   r.gameEvents.on("grenade_thrown", (e) => {
     if (e.entityid == null || airborne.size >= 50) return;

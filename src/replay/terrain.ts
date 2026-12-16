@@ -115,7 +115,7 @@ export function paintTerrain(
     c.lineWidth = 1.4;
     c.stroke(site.path);
     const label = markers[letter] ?? site;
-    c.font = "800 26px Inter Variable, Arial";
+    c.font = "800 26px Exo 2 Variable, Arial";
     c.lineWidth = 5;
     c.strokeStyle = "#261c2a66";
     c.strokeText(letter, label.x, label.y);

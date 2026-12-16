@@ -249,7 +249,7 @@ function zones(
   const used: Point[] = [];
   c.textAlign = "center";
   c.textBaseline = "middle";
-  c.font = "650 15px Inter Variable, Arial";
+  c.font = "650 15px Onest Variable, Arial";
   c.fillStyle = "#b0bfd0";
   for (const [name, v] of [...labels].sort((a, b) => b[1].n - a[1].n)) {
     const x = v.x / v.n,

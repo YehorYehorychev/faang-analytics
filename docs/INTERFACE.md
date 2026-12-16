@@ -19,8 +19,14 @@
 | Show forecast | Показать прогноз | Показати прогноз |
 | View matches | Показать матчи | Показати матчі |
 | Sign in with FACEIT | Войти через FACEIT | Увійти через FACEIT |
-| Demo on FACEIT | Демка на FACEIT | Запис на FACEIT |
-| Open file | Открыть файл | Відкрити файл |
+| Review a demo | Разобрать демку | Розібрати демо |
+| Find matches | Найти матчи | Знайти матчі |
+| Get demo on FACEIT | Скачать на FACEIT | Завантажити на FACEIT |
+| Open demo file | Открыть демку | Відкрити демо |
+| Duels | Дуэли | Дуелі |
+| Utility | Гранаты | Гранати |
+| Analytics | Аналитика | Аналітика |
+| Setups | Расстановки | Розстановки |
 | Terrain | Рельеф | Рельєф |
 | Diagram | Схема | Схема |
 | Watch in FAANG | Смотреть в FAANG | Дивитися у FAANG |

@@ -119,6 +119,10 @@ export default function Tactics() {
                     : "markerTip",
           )}
         </p>
+        <details className="drawKeys">
+          <summary>{t("guideControls")}</summary>
+          <p>{t("boardKeyboard")}</p>
+        </details>
         <SaveSheet
           key={key + revision}
           initial={

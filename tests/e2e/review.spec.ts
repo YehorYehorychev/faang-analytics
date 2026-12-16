@@ -403,7 +403,10 @@ test("API scores fit the phone and follow the selected match", async ({
     expect(clipped, "score cells at " + width).toEqual([]);
   }
   if (browserName === "chromium") await accessibility(page);
-  await page.locator(".statsTools .segmented button").last().click();
+  await page.locator(".statsTools .segmented button").nth(1).click();
+  await expect(
+    page.locator(".scoreScroll .demoSource, .scoreScroll .contributions"),
+  ).toHaveCount(0);
   await expect(page.locator(".detailTable tfoot").first()).toContainText(
     "5 / 10",
   );
@@ -433,7 +436,7 @@ test("API scores fit the phone and follow the selected match", async ({
     await page.keyboard.press("Escape");
     await page.locator("nav select").selectOption(lang);
     await page.locator(".openMatch").first().click();
-    await page.locator(".statsTools .segmented button").last().click();
+    await page.locator(".statsTools .segmented button").nth(1).click();
     for (const width of [320, 390, 670, 671, 800, 1440]) {
       await fit(page, width);
       const layout = await page.locator(".scoreScroll").evaluate((e) => {
@@ -748,4 +751,46 @@ test("the same match respects the profile URL, even for opponents and missing ra
     await page.locator("button.brand").click();
   }
   expect(identifiers).toEqual([roster[1].id, roster[9].id]);
+});
+
+test("the replay shortcut explains how to open the right demo and finds a profile", async ({
+  page,
+  browserName,
+}) => {
+  await page.route("**/api/faceit", (r) =>
+    r.fulfill({
+      json: {
+        player: {
+          id: "p1",
+          name: "SampleName",
+          elo: null,
+          region: "EU",
+          level: null,
+        },
+        matches: [],
+      },
+    }),
+  );
+  await page.goto("/");
+  const btn = page.locator(".demoShortcut");
+  await btn.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("li")).toHaveCount(3);
+  if (browserName === "chromium") await accessibility(page);
+  await page.keyboard.press("Escape");
+  await expect(btn).toBeFocused();
+  await btn.press("Enter");
+  const query = dialog.locator("input");
+  await query.fill(
+    "https://www.faceit.com/en/cs2/room/1-11111111-1111-1111-1111-111111111111",
+  );
+  await query.press("Enter");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await query.fill("SampleName");
+  await query.press("Enter");
+  await expect(page.locator(".profile h1")).toContainText("SampleName");
+  await expect(page.locator(".tabs button").first()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 });

@@ -36,6 +36,9 @@ export type Member = Values & {
   entries: number | null;
   attempts: number | null;
   utility: number | null;
+  utilityThrows?: number | null;
+  utilitySuccesses?: number | null;
+  flashSuccesses?: number | null;
   flashes: number | null;
   flashed: number | null;
   clutches: number | null;

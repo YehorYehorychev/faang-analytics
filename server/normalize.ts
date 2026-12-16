@@ -121,6 +121,16 @@ export function history(
 }
 function member(player: Dict): Member {
   const s = obj(player.player_stats);
+  const count = (key: string) => {
+    const n = number(s[key]);
+    return Number.isSafeInteger(n) ? n : null;
+  };
+  const successes = (key: string, total: number | null) => {
+    const n = count(key);
+    return total != null && n != null && n <= total ? n : null;
+  };
+  const flashes = count("Flash Count");
+  const utilityThrows = count("Utility Count");
   return {
     id: text(player.player_id),
     name: text(player.nickname),
@@ -128,8 +138,11 @@ function member(player: Dict): Member {
     entries: number(s["Entry Wins"]),
     attempts: number(s["Entry Count"]),
     utility: number(s["Utility Damage"]),
-    flashes: number(s["Flash Count"]),
-    flashed: number(s["Enemies Flashed"]),
+    utilityThrows,
+    utilitySuccesses: successes("Utility Successes", utilityThrows),
+    flashes,
+    flashSuccesses: successes("Flash Successes", flashes),
+    flashed: count("Enemies Flashed"),
     clutches: number(s["Clutch Kills"]),
     won1v1: number(s["1v1Wins"]),
     played1v1: number(s["1v1Count"]),

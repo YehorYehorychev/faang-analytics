@@ -1,5 +1,7 @@
 :root {
-  font-family: "Inter Variable", Arial, sans-serif;
+  --ui: "Onest Variable", Arial, sans-serif;
+  --display: "Exo 2 Variable", var(--ui);
+  font-family: var(--ui);
   font-synthesis: none;
   font-variant-numeric: tabular-nums;
   color-scheme: dark;
@@ -13,7 +15,27 @@
   --text: #f6f6f8;
   --win: #55f5ae;
   --loss: #ff9399;
-  --display: Oswald, "Arial Narrow", sans-serif;
+}
+:where(h1, h2, h3, h4),
+.matchScore,
+.metric strong,
+.boardHead b,
+.odds strong,
+.gameClock,
+.siteGrid:not(.siteHeaders),
+.mapBody dt b,
+.mapGroups strong,
+.roundFacts strong,
+.setupMini,
+.roundPicker select {
+  font-family: var(--display);
+  font-variant-numeric: tabular-nums;
+}
+:is(.siteGrid small, .metric strong small, .gameClock small) {
+  font-family: var(--ui);
+}
+:where(h1, h2, h3, h4) {
+  letter-spacing: -0.018em;
 }
 * {
   box-sizing: border-box;
@@ -187,9 +209,10 @@ footer,
   transform: translateY(1px);
 }
 .brand span {
+  font-family: var(--display);
   font-size: 25px;
-  font-weight: 950;
-  letter-spacing: -1.3px;
+  font-weight: 900;
+  letter-spacing: -0.025em;
   transform: skew(-11deg) scaleX(1.09);
   margin-inline: 4px 10px;
 }
@@ -303,8 +326,9 @@ option {
   }
 }
 .intro h1 {
-  font: 700 clamp(68px, 6.85vw, 105px)/1.045 var(--display);
-  letter-spacing: -0.037em;
+  font: italic 850 clamp(62px, 6.3vw, 96px)/1.04 var(--display);
+  letter-spacing: -0.018em;
+  word-spacing: 0.035em;
   text-transform: uppercase;
   margin-left: -0.03em;
 }
@@ -829,6 +853,7 @@ summary {
   .card:hover .featureArt {
     transform: scale(1.03);
   }
+  .searchRoutes,
   form small {
     justify-content: center;
   }
@@ -1207,7 +1232,41 @@ footer.wrap > div {
   background: #371c1e;
   border-color: #c3555a;
 }
-.intro .roomShortcut {
+.searchRoutes {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 2vw, 28px);
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.demoSteps {
+  counter-reset: step;
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  margin: 18px 0 24px;
+  font-size: 15px;
+  color: #d7dbe5;
+  line-height: 1.45;
+}
+.demoSteps li {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: 10px;
+  counter-increment: step;
+}
+.demoSteps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  height: 26px;
+  color: #f4f7ff;
+  background: #303541;
+  font-weight: 720;
+  border-radius: 7px;
+  font-size: 14px;
+}
+.intro .searchRoutes button {
   display: inline-flex;
   align-items: center;
   text-align: left;
@@ -1219,10 +1278,10 @@ footer.wrap > div {
   min-height: 40px;
   border-radius: 5px;
 }
-.roomShortcut svg:first-child {
+.searchRoutes svg {
   color: #ff797b;
 }
-.roomShortcut:hover {
+.intro .searchRoutes button:hover {
   color: white;
   text-decoration: underline;
   text-underline-offset: 4px;
@@ -1346,7 +1405,8 @@ footer.wrap > div {
   .forecastNav svg {
     display: none;
   }
-  .intro .roomShortcut {
+  .intro .searchRoutes button {
+    gap: 5px;
     font-size: 13px;
   }
 }

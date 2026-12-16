@@ -777,6 +777,16 @@ th:nth-child(2) {
     font-size: 12px;
   }
 }
+@media (max-width: 370px) {
+  .versus .outcome {
+    padding-inline: 5px;
+    gap: 3px;
+    font-size: 13px;
+  }
+  .versus .gameLink {
+    padding-left: 8px;
+  }
+}
 @media (max-height: 510px) {
   .wide .actions {
     position: static;
@@ -1040,8 +1050,9 @@ th:nth-child(2) {
   color: #c3c9d4;
 }
 .demoSource .formats {
-  color: #abb4c3;
-  font-size: 11px;
+  text-wrap: balance;
+  color: #bbc3d1;
+  font-size: 12px;
 }
 .demoActions {
   display: flex;
@@ -2217,5 +2228,29 @@ dialog.wide:has(.boardHead) {
   }
   .list .game[data-result="loss"] {
     border-inline-start-style: double;
+  }
+}
+
+.fileRow:has(.openAnalytics) {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.fileRow .openAnalytics {
+  min-height: 42px;
+}
+.panel .utilityPrompt {
+  color: #d3ddeb;
+  font-size: 15px;
+}
+@media (max-width: 490px) {
+  .fileRow .openAnalytics {
+    width: 100%;
+  }
+  .scoreScroll .statsTools .segmented {
+    width: 100%;
+    gap: 2px;
+  }
+  .scoreScroll .statsTools .segmented button {
+    padding-inline: 5px;
   }
 }

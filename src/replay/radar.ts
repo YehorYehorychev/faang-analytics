@@ -727,7 +727,7 @@ export function draw(
     for (const { i, p, hue } of markers) {
       const label = textFor(i),
         height = 21 * size;
-      c.font = "bold " + 15 * size + "px Arial";
+      c.font = "bold " + 15 * size + 'px "Onest Variable", Arial';
       const width = Math.min(
         165 * size,
         c.measureText(label).width + 14 * size,
@@ -778,7 +778,7 @@ export function draw(
     }
     dot(c, p, radius + 1.9 * size, "#08111b");
     dot(c, p, radius, blinded.has(i) ? "#fffde0" : hue);
-    c.font = "800 " + 1.18 * radius + "px Arial";
+    c.font = "800 " + 1.18 * radius + 'px "Exo 2 Variable", Arial';
     c.fillStyle = "#071522";
     c.fillText(String(i + 1), p.x, p.y + 1);
     if (blinded.has(i)) {
@@ -790,7 +790,7 @@ export function draw(
     }
   }
   if (badge) drawC4(c, badge, size, !!ground);
-  c.font = "bold " + 15 * size + "px Arial";
+  c.font = "bold " + 15 * size + 'px "Onest Variable", Arial';
   for (const { i, tag, hue } of labels) {
     const { w: width, h: height } = tag;
     const label = textFor(i);
@@ -823,7 +823,7 @@ export function draw(
     c.restore();
   }
   // A small text halo keeps the timer legible over smoke and floor textures.
-  c.font = "bold " + 14 * size + "px Arial";
+  c.font = "bold " + 14 * size + 'px "Onest Variable", Arial';
   c.lineJoin = "round";
   c.lineWidth = 3.6 * size;
   c.strokeStyle = "#07101d";

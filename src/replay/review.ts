@@ -155,6 +155,8 @@ export function patternRows(
 export type Episode = Visit & {
   enemy: number;
   friendly: number;
+  friendlySeconds: number;
+  enemySeconds: number;
   self: number;
   contact?: number;
   kills: number;
@@ -187,6 +189,8 @@ export function utilityRows(game: Replay, side = 0) {
         won: rd.winner === onSide(rd, e.by),
         enemy: 0,
         friendly: 0,
+        friendlySeconds: 0,
+        enemySeconds: 0,
         self: 0,
         kills: 0,
         he: 0,
@@ -211,9 +215,12 @@ export function utilityRows(game: Replay, side = 0) {
       if (seen[index].has(b.target)) continue;
       seen[index].add(b.target);
       if (b.target === b.by) e.self++;
-      else if (team(b.target) === team(b.by)) e.friendly++;
-      else {
+      else if (team(b.target) === team(b.by)) {
+        e.friendly++;
+        e.friendlySeconds += b.end! - b.t;
+      } else {
         e.enemy++;
+        e.enemySeconds += b.end! - b.t;
         active.push({ blind: b, episode: e });
       }
     }

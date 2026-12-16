@@ -8,9 +8,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .lobby h1 {
-  font:
-    800 clamp(26px, 4vw, 38px)/1.1 "Inter Variable",
-    sans-serif;
+  font: 800 clamp(26px, 4vw, 38px)/1.1 var(--display);
   letter-spacing: -0.045em;
   text-transform: none;
   margin: 10px 0 0;
@@ -88,11 +86,51 @@
 .clubs > *:last-child {
   text-align: right;
 }
-.clubs button[aria-pressed="true"] small {
-  color: var(--text);
+.forecastCard .clubs {
+  align-items: stretch;
+}
+.clubs button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  gap: 7px;
+}
+.clubs button:last-child {
+  align-items: flex-end;
 }
 .clubs button small {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid #46505f;
+  color: #d7dee8;
+  border-radius: 7px;
+  padding: 4px 8px;
+  min-height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.clubs button[aria-pressed="true"] small,
+.clubs button:hover small {
+  color: var(--text);
+  border-color: #838fa2;
+  background: #293342;
+}
+.clubs button small svg {
+  flex-shrink: 0;
+}
+.sampleHelp summary {
+  cursor: pointer;
+  padding-block: 12px;
+}
+@media (max-width: 420px) {
+  .clubs button small {
+    font-size: 12px;
+    padding-inline: 4px;
+    gap: 2px;
+  }
 }
 .odds {
   margin: 20px 0;

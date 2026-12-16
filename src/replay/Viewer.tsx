@@ -1,3 +1,4 @@
+import { DemoAnalytics } from "../UtilityReport";
 import { useMapZoom, ZoomControls } from "./Zoom";
 import {
   useState,
@@ -17,9 +18,11 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowRight,
+  ArrowLeftRight,
   ChevronDown,
   Map as MapIcon,
   Activity,
+  ChartNoAxesCombined,
   Trash2,
   Maximize,
   Minimize,
@@ -1633,7 +1636,8 @@ function Film({
               <button
                 className="economyBtn"
                 aria-haspopup="dialog"
-                onClick={() => {
+                onClick={(e) => {
+                  e.currentTarget.focus({ preventScroll: true });
                   play(false);
                   showEconomy(true);
                 }}
@@ -1736,8 +1740,10 @@ export default function Viewer({
   clear,
   initial,
   compare,
+  analytics = false,
 }: {
   identity: string;
+  analytics?: boolean;
   compare?: () => void;
   game: Replay;
   back: () => void;
@@ -1746,19 +1752,31 @@ export default function Viewer({
 }) {
   const { t } = useUI();
   const sharedFloor = useFloor(game.map, initial?.level);
-  const [review, setReview] = useState(false);
+  const [tab, setTab] = useState<"film" | "heat" | "review" | "analytics">(
+    analytics ? "analytics" : "film",
+  );
+  const review = tab === "review",
+    showHeat = tab === "heat",
+    stats = tab === "analytics";
   const [keepHeat, remember] = useState(false);
-  const [showHeat, toggle] = useState(false),
-    [visit, go] = useState<Visit>();
+  const [keepAnalytics, rememberAnalytics] = useState(analytics);
+  const [visit, go] = useState<Visit>();
   const [full, setFull] = useState(false),
     [help, explain] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const shell = useRef<HTMLElement>(null);
+  function showFilm() {
+    setTab("film");
+    shell.current
+      ?.querySelector<HTMLButtonElement>(".viewHeader .segmented button")
+      ?.focus({ preventScroll: true });
+  }
   useLayoutEffect(() => {
     // The tabs share a scroll container. After selecting a round low
     // on a phone, place the player and its controls back in view.
     const panel = shell.current?.closest(".panel");
     if (panel) panel.scrollTop = 0;
-  }, [showHeat, visit, review]);
+  }, [tab, visit]);
   useEffect(() => {
     const update = () => setFull(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", update);
@@ -1784,23 +1802,23 @@ export default function Viewer({
           <ChevronLeft size={17} />
           <span>{t("data")}</span>
         </button>
-        <div className="segmented">
+        <div className="segmented" role="group" aria-label={t("guideMenu")}>
           <button
-            aria-pressed={!showHeat && !review}
+            aria-label={t("film")}
+            aria-pressed={tab === "film"}
             onClick={() => {
-              setReview(false);
-              toggle(false);
+              setTab("film");
             }}
           >
             <Activity size={16} />
-            {t("film")}
+            <span className="fullTab">{t("film")}</span>
+            <span className="shortTab">2D</span>
           </button>
           <button
             aria-pressed={showHeat}
             onClick={() => {
-              setReview(false);
               remember(true);
-              toggle(true);
+              setTab("heat");
             }}
           >
             <MapIcon size={16} />
@@ -1810,19 +1828,33 @@ export default function Viewer({
             className="reviewTab"
             aria-pressed={review}
             onClick={() => {
-              toggle(false);
-              setReview(true);
+              setTab("review");
             }}
           >
             {t("reviewTab")}
           </button>
+          <button
+            className="analyticsTab"
+            title={t("demoAnalytics")}
+            aria-label={t("demoAnalytics")}
+            aria-pressed={stats}
+            onClick={() => {
+              rememberAnalytics(true);
+              setTab("analytics");
+            }}
+          >
+            <ChartNoAxesCombined size={18} />
+            <span>{t("demoAnalytics")}</span>
+          </button>
           {compare && (
             <button
               className="compareReplay"
+              aria-label={t("compareShort")}
               title={t("compareHeat")}
               onClick={compare}
             >
-              {t("compareShort")}
+              <ArrowLeftRight size={17} />
+              <span>{t("compareShort")}</span>
             </button>
           )}
         </div>
@@ -1830,7 +1862,12 @@ export default function Viewer({
           className="icon"
           aria-label={t("removeReplay")}
           title={t("removeReplay")}
-          onClick={clear}
+          aria-haspopup="dialog"
+          onClick={(e) => {
+            // WebKit does not focus a clicked button. The dialog restores focus to the active element.
+            e.currentTarget.focus({ preventScroll: true });
+            setRemoving(true);
+          }}
         >
           <Trash2 size={17} />
         </button>
@@ -1841,7 +1878,10 @@ export default function Viewer({
             title={t("guide")}
             aria-haspopup="dialog"
             aria-expanded={help}
-            onClick={() => explain(!help)}
+            onClick={(e) => {
+              e.currentTarget.focus({ preventScroll: true });
+              explain(!help);
+            }}
           >
             <CircleHelp size={18} />
           </button>
@@ -1858,21 +1898,30 @@ export default function Viewer({
         </div>
       </div>
       {help && <ReplayGuide close={() => explain(false)} />}
-      <div hidden={showHeat} className="filmSlot">
+      {removing && (
+        <RemoveReplay cancel={() => setRemoving(false)} remove={clear} />
+      )}
+      {keepAnalytics && (
+        <div hidden={!stats}>
+          <DemoAnalytics
+            game={game}
+            jump={(v) => {
+              go({ ...v });
+              showFilm();
+            }}
+          />
+        </div>
+      )}
+      <div hidden={showHeat || stats} className="filmSlot">
         <Film
           game={game}
           sharedFloor={sharedFloor}
           identity={identity}
           review={review}
           closeReview={() => {
-            setReview(false);
-            shell.current
-              ?.querySelector<HTMLButtonElement>(
-                ".viewHeader .segmented button",
-              )
-              ?.focus({ preventScroll: true });
+            showFilm();
           }}
-          hidden={showHeat || review}
+          hidden={tab !== "film"}
           initial={initial}
           seekTo={visit}
         />
@@ -1885,7 +1934,7 @@ export default function Viewer({
             titles={[game.map]}
             onJump={(_, v) => {
               go({ ...v });
-              toggle(false);
+              showFilm();
             }}
           />
         </div>
@@ -1894,6 +1943,41 @@ export default function Viewer({
   );
 }
 
+function RemoveReplay({
+  cancel,
+  remove,
+}: {
+  cancel: () => void;
+  remove: () => void;
+}) {
+  const { t } = useUI();
+  const ref = useModal();
+  return (
+    <dialog
+      ref={ref}
+      className="guidePanel removePanel"
+      aria-label={t("clearTitle")}
+      onCancel={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        cancel();
+      }}
+    >
+      <div>
+        <h3>{t("clearTitle")}</h3>
+        <p>{t("clearExplain")}</p>
+        <div className="removeActions">
+          <button className="subBtn" onClick={cancel}>
+            {t("cancel")}
+          </button>
+          <button className="primary" onClick={remove}>
+            {t("removeReplay")}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
 function ReplayGuide({ close }: { close: () => void }) {
   const { t } = useUI();
   const ref = useModal();
@@ -1918,17 +2002,61 @@ function ReplayGuide({ close }: { close: () => void }) {
             <X size={18} />
           </button>
         </header>
-        <span>
-          {t("drawHint")} {t("clockHint")}
-          <br />
-          <br />
-          {t("markerKey")} {t("c4Key")} {t("guideBody")} {t("panHint")}
-          <br />
-          <br />
-          {t("hudGuide")}
+        <div className="guideSections">
+          {(
+            [
+              ["heat", "guideHeat"],
+              ["reviewTab", "guideCoach"],
+              ["demoAnalytics", "guideStats"],
+            ] as const
+          ).map(([label, copy]) => (
+            <p key={label}>
+              <strong>{t(label)}</strong>
+              {t(copy)}
+            </p>
+          ))}
+        </div>
+        <details>
+          <summary>{t("guideControls")}</summary>
+          <dl>
+            {(
+              [
+                [t("guideSpace"), "guidePlay"],
+                ["← / →", "guideSeek"],
+                [", / .", "guideStep"],
+                ["N", "nameTags"],
+                ["D", "drawMode"],
+              ] as const
+            ).map(([key, label]) => (
+              <div key={key}>
+                <dt>
+                  <kbd>{key}</kbd>
+                </dt>
+                <dd>{t(label)}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+        <details>
+          <summary>{t("guideMap")}</summary>
+          <p>{t("markerKey")}</p>
+          <p>{t("c4Key")}</p>
+          <p>{t("guideBody")}</p>
+          <p>{t("panHint")}</p>
+          <p>{t("topoHint")}</p>
+        </details>
+        <details>
+          <summary>{t("guideTime")}</summary>
+          <p>{t("clockHint")}</p>
+          <p>{t("guideMarks")}</p>
+          <p>{t("hudGuide")}</p>
           <UtilityLegend />
-          {t("topoHint")}
-        </span>
+        </details>
+        <details>
+          <summary>{t("drawMode")}</summary>
+          <p>{t("drawHint")}</p>
+          <p>{t("boardKeyboard")}</p>
+        </details>
       </div>
     </dialog>
   );

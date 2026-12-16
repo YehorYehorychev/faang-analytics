@@ -130,6 +130,16 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   const toggleBoard = page.locator(".drawBtn");
   await toggleBoard.click();
   const ink = page.locator(".inkCanvas");
+  const timeBefore = await page.locator(".timeline input").inputValue();
+  await ink.focus();
+  await ink.press("Enter");
+  await ink.press("ArrowRight");
+  await ink.press("Enter");
+  await expect(ink.locator('[data-kind="drawPen"]')).toHaveCount(1);
+  await expect(page.locator(".timeline input")).toHaveValue(timeBefore);
+  await ink.press("Control+z");
+  await expect(ink.locator('[data-kind="drawPen"]')).toHaveCount(0);
+  await expect(ink.locator("[data-shape]")).toHaveCount(10);
   const bounds = (await ink.boundingBox())!;
   const cx = bounds.x + bounds.width / 2,
     cy = bounds.y + bounds.height / 2;
@@ -356,6 +366,7 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
   if (browserName === "chromium") await accessibility(page);
   await page.keyboard.press("Escape");
   await expect(page.locator(".economySheet")).toHaveCount(0);
+  await expect(page.locator(".economyBtn")).toBeFocused();
   await page.locator(".timeline input").press("n");
   await page.locator(".roundMenu button").last().click();
   await expect(page.locator(".roundMenu select")).toHaveValue("1");
@@ -547,8 +558,153 @@ test("CS2 replay stays on device and matches the selected scoreboard", async ({
     await episode.click();
     await expect(page.locator(".film")).toBeVisible();
   }
+  const analytics = page.locator(".analyticsTab");
+  await analytics.click();
+  const deep = page.locator(".demoAnalytics");
+  await expect(deep.locator(".utilDetail")).toHaveCount(10);
+  await deep.locator(".utilDetail summary").first().click();
+  await expect(deep.locator(".utilDetail[open] .utilItems>span")).toHaveCount(
+    6,
+  );
+  const damage = deep.locator(".utilDetail[open] .utilMoments button").first();
+  if (await damage.count()) {
+    const n = await damage.getAttribute("data-round");
+    await damage.click();
+    await expect(page.locator(".roundMenu select").first()).toHaveValue(n!);
+    await analytics.click();
+  }
+  for (const i of [1, 2, 0])
+    await deep.locator(".utilSection button").nth(i).click();
+  await deep.locator(".setupTab").click();
+  await expect(deep.locator(".sideSetups")).toHaveCount(2);
+  const sets = deep.locator(".setupTimes .segmented");
+  await expect(sets.locator('[aria-pressed="true"]')).toHaveText("20 s");
+  const sites = deep.locator(".siteBoard");
+  await expect(sites.locator(".attackCard")).toHaveCount(2);
+  const siteSummary = await sites.innerText();
+  const matchup = deep.locator(".defenseSwitch button");
+  const opening = deep.locator(".openingPanel");
+  const pickRound = opening.locator(".roundPicker select");
+  const originalViewport = page.viewportSize()!;
+  for (const width of [320, 390, 768, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    await pickRound.press("Shift+Tab");
+    await page.keyboard.press("Tab");
+    await expect(pickRound).toBeFocused();
+    const spacing = await pickRound.evaluate((el) => {
+      const picker = el.closest(".roundPicker")!;
+      const arrow = picker
+        .querySelector(".dropdown > svg")!
+        .getBoundingClientRect();
+      const [prev, next] = Array.from(
+        picker.querySelectorAll("button"),
+        (button) => button.getBoundingClientRect(),
+      );
+      const box = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      const ring =
+        parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      return {
+        inset: box.right - arrow.right,
+        clearance:
+          Math.min(box.left - prev.right, next.left - box.right) - ring,
+        ring,
+      };
+    });
+    expect(spacing.inset).toBeGreaterThanOrEqual(8);
+    expect(spacing.ring).toBeGreaterThanOrEqual(2);
+    expect(spacing.clearance).toBeGreaterThanOrEqual(2);
+  }
+  await page.setViewportSize(originalViewport);
+  for (const defender of [1, 0, 1]) {
+    await deep
+      .locator('.defenseSwitch button[data-ct="' + defender + '"]')
+      .click();
+    await expect(opening.locator('.roundMap[data-side="3"]')).toHaveAttribute(
+      "data-squad",
+      String(defender),
+    );
+    await expect(opening.locator('.roundMap[data-side="2"]')).toHaveAttribute(
+      "data-squad",
+      String(1 - defender),
+    );
+    await expect(opening.locator(".setupMini")).toHaveCount(2);
+    const picker = opening.locator(".roundPicker button");
+    const next = (await picker.last().isEnabled())
+      ? picker.last()
+      : picker.first();
+    if (await next.isEnabled()) {
+      const original = await pickRound.inputValue();
+      await next.click();
+      await expect(pickRound).not.toHaveValue(original);
+      await pickRound.selectOption(original);
+    }
+    for (const tick of [1, 2, 3, 0])
+      await sets.locator("button").nth(tick).click();
+  }
+  await expect(sites).toHaveText(siteSummary, { useInnerText: true });
+  const trip = sites.locator(".siteEvents").first();
+  if (await trip.count()) {
+    await trip.locator("summary").press("Enter");
+    const cue = trip.locator(".pickOpening").first();
+    const wanted = await cue.getAttribute("data-round");
+    await cue.click();
+    await expect(pickRound).toHaveValue(wanted!);
+    await opening.locator(".watchSetup").click();
+    await expect(page.locator(".roundMenu select").first()).toHaveValue(
+      wanted!,
+    );
+    await analytics.click();
+    await trip.locator("summary").click();
+  }
+  for (const selector of [".siteEvents", ".setupLosses"]) {
+    const detail = deep.locator(selector).first();
+    if (!(await detail.count())) continue;
+    await detail.locator("summary").click();
+    const moment = detail.locator("button:not(.pickOpening)").first();
+    const n = await moment.getAttribute("data-round");
+    await moment.click();
+    await expect(page.locator(".roundMenu select").first()).toHaveValue(n!);
+    await analytics.click();
+    await detail.locator("summary").click();
+  }
+  await matchup.last().click();
+  const setup = deep.locator(".setupLine summary").first();
+  if (await setup.count()) {
+    await setup.click();
+    const target = deep
+      .locator(".setupLine[open] .setupExamples button")
+      .first();
+    const n = await target.getAttribute("data-round");
+    await target.click();
+    await expect(page.locator(".roundMenu select").first()).toHaveValue(n!);
+    await analytics.click();
+    await expect(deep.locator(".setupLine[open]")).toBeVisible();
+  }
+  await page.locator(".viewHeader .subBtn").click();
+  await page.locator(".statsTools .segmented button").nth(2).click();
+  await expect(page.locator(".utilityReport .apiLine[data-self]")).toHaveCount(
+    10,
+  );
+  await expect(page.locator(".statsTools .scoreAction")).toHaveAttribute(
+    "href",
+    /scoreboard\/utility$/,
+  );
+  await page.locator(".openAnalytics").click();
+  await expect(deep).toBeVisible();
   expect(network).toBe(0);
-  await page.locator(".viewHeader > .icon").click();
+  const remove = page.locator(".viewHeader > .icon");
+  await remove.click();
+  await expect(page.locator(".removePanel .subBtn")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(deep).toBeVisible();
+  await expect(remove).toBeFocused();
+  await remove.press("Enter");
+  await page.locator(".removePanel .subBtn").click();
+  await expect(remove).toBeFocused();
+  await expect(deep).toBeVisible();
+  await remove.click();
+  await page.locator(".removePanel .primary").click();
   await expect(upload).toHaveCount(1);
 });
 test("a win and a loss open together, with a jump to the marked round", async ({
@@ -716,7 +872,8 @@ test("a win and a loss open together, with a jump to the marked round", async ({
   );
   await expect(page.locator(".mapActions .radarSource")).toBeVisible();
   for (const width of [
-    320, 375, 568, 640, 681, 730, 768, 812, 820, 901, 1024, 1280, 1440, 1920,
+    320, 375, 390, 395, 568, 640, 681, 730, 768, 812, 820, 901, 1024, 1280,
+    1440, 1920,
   ]) {
     const height =
       width === 568 ? 320 : width === 812 ? 375 : width > 900 ? 720 : 820;
@@ -743,6 +900,34 @@ test("a win and a loss open together, with a jump to the marked round", async ({
           .map((el) => el.className),
       );
     expect(obstructed, "covered controls at " + width).toEqual([]);
+    const alignment = await page
+      .locator(".panel")
+      .first()
+      .evaluate((panel) => {
+        const bounds = (selector: string) =>
+          panel.querySelector(selector)!.getBoundingClientRect();
+        const title = bounds(":scope > header h2");
+        const back = bounds(".viewHeader .subBtn");
+        const center = (box: DOMRect) => box.y + box.height / 2;
+        const row = [
+          back,
+          bounds(":scope > header button"),
+          bounds(".viewHeader > .icon"),
+          bounds(".viewHeader .tools button"),
+        ];
+        return {
+          // The title is visually hidden on short, narrow landscape screens.
+          gap: title.width > 1 ? title.left - back.right : null,
+          offset: Math.max(
+            ...row.map((b) => Math.abs(center(b) - center(title))),
+          ),
+        };
+      });
+    if (alignment.gap !== null)
+      expect(alignment.gap, "map title gap at " + width).toBeGreaterThanOrEqual(
+        11,
+      );
+    expect(alignment.offset, "header alignment at " + width).toBeLessThan(1);
     const collisions = await page.locator("dialog").evaluate((d) => {
       const items = Array.from(
         d.querySelectorAll(

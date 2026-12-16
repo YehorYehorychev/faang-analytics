@@ -337,6 +337,29 @@
   -webkit-touch-callout: none;
   overflow: hidden;
 }
+.inkCanvas:focus-visible {
+  outline: 2px solid #9cdbff;
+  outline-offset: -3px;
+}
+.cursorKeys {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  inset: 7px 12px auto;
+  margin: auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: #0b101a;
+  color: #eaf7ff;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+}
+.cursorKeys[data-below="true"] {
+  top: 55%;
+}
 .inkCanvas[data-mode="drawErase"] [data-shape] {
   cursor: pointer;
 }
@@ -627,6 +650,16 @@ dialog.wide .panel:has(.playbook) > header h2 {
   font-size: 13px;
   line-height: 1.55;
 }
+.drawKeys summary {
+  padding-block: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  color: #cee5ff;
+  cursor: pointer;
+}
+.drawKeys p {
+  margin-top: 4px;
+}
 .library .saveArea {
   margin: 16px 0 26px;
   border-bottom: 1px solid #2f3a48;
@@ -827,9 +860,34 @@ dialog.wide .panel:has(.playbook) > header h2 {
   }
 }
 @media (max-width: 720px) {
+  .paperHead .fieldNote {
+    flex: 1 0 100%;
+    gap: 5px;
+    margin: 0;
+  }
+  .paperHead .zoomRail input {
+    width: clamp(44px, 100vw - 319px, 86px);
+  }
+  .paperHead .swapRadar span {
+    display: none;
+  }
+  .paperHead > .dropdown select {
+    padding-inline: 6px 24px;
+  }
+  .paperHead > .dropdown svg {
+    right: 5px;
+  }
+  .paperHead .zoomRail button.magnify {
+    width: 44px;
+  }
   .paperHead .zoomRail {
-    order: 3;
-    margin: auto;
+    max-width: 100%;
+  }
+  .paperHead {
+    padding-inline: 8px;
+  }
+  .paperHead .zoomRail button {
+    min-width: 28px;
   }
   .zoomRail input {
     width: 66px;
@@ -837,6 +895,17 @@ dialog.wide .panel:has(.playbook) > header h2 {
   .zoomRail button,
   .zoomRail button.magnify {
     height: 34px;
+  }
+}
+@media (max-width: 350px) {
+  .paperHead .zoomRail {
+    gap: 0;
+  }
+  .paperHead .zoomRail input {
+    margin-inline: 0;
+  }
+  .paperHead .zoomRail button.magnify {
+    width: 42px;
   }
 }
 @media (max-height: 505px) and (orientation: landscape) {

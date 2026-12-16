@@ -320,3 +320,58 @@ test("both sides have round markers and smoke keeps its own tint after moving an
   await page.locator(".openPlan").click();
   expect(await colors()).toEqual(["T", "CT"]);
 });
+
+test("keyboard-only tactics placement, drawing and erasing", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto("/");
+  await page.locator("nav .tacticOpen").press("Enter");
+  const ink = page.locator(".inkCanvas");
+  await page.locator(".paper .mapStage canvas").focus();
+  await page.keyboard.press("Tab");
+  await expect(ink).toBeFocused();
+  await expect(page.locator(".cursorKeys")).toBeVisible();
+  await ink.press("ArrowRight");
+  await ink.press("9");
+  await ink.press("Enter");
+  const player = ink.locator('[data-kind="drawPlayer"]');
+  await expect(player.locator("text")).toHaveText("9");
+  await ink.press("Shift+ArrowRight");
+  await ink.press("9");
+  await ink.press("Space");
+  await expect(player).toHaveCount(1);
+  await expect(player.locator("g").first()).toHaveAttribute(
+    "transform",
+    /translate\(518[ ,]/,
+  );
+  await ink.press("Delete");
+  await expect(player).toHaveCount(0);
+  await ink.press("Control+z");
+  await expect(player).toHaveCount(1);
+  for (const tool of [
+    "drawSmoke",
+    "drawFire",
+    "drawFlash",
+    "drawHe",
+    "drawArrow",
+    "drawPen",
+  ]) {
+    await page.locator('[data-tool="' + tool + '"]').press("Enter");
+    await ink.focus();
+    await ink.press("Enter");
+    if (tool === "drawArrow" || tool === "drawPen") {
+      await ink.press("ArrowDown");
+      await ink.press("Enter");
+    }
+    await expect(ink.locator('[data-kind="' + tool + '"]')).toHaveCount(1);
+  }
+  await ink.press("Enter");
+  await ink.press("Escape");
+  await expect(ink).toBeFocused();
+  if (browserName === "chromium") await accessibility(page);
+  await page.keyboard.press("Tab");
+  await expect(page.locator(".cursorKeys")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".playbook")).toHaveCount(0);
+});

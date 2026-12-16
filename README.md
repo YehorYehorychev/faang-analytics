@@ -5,7 +5,7 @@
 <h1 align="center">FAANG Analytics</h1>
 
 <p align="center">
-  <img alt="v0.3.1" src="https://img.shields.io/badge/prototype-v0.3.1-e42b30?style=flat-square&amp;labelColor=181b22">
+  <img alt="v0.4.0" src="https://img.shields.io/badge/prototype-v0.4.0-e42b30?style=flat-square&amp;labelColor=181b22">
   <a href="LICENSE"><img alt="MIT" src="https://img.shields.io/badge/license-MIT-245848?style=flat-square&amp;labelColor=181b22"></a>
   <img alt="Node.js 24" src="https://img.shields.io/badge/Node.js-24-325c39?style=flat-square&amp;labelColor=181b22">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-20556a?style=flat-square&amp;labelColor=181b22">
@@ -21,11 +21,11 @@
   English · <a href="README.ru.md" lang="ru">Русский</a> · <a href="README.uk.md" lang="uk">Українська</a>
 </p>
 
-> **v0.3.1** · Scout a lobby before the veto, compare two replays and save key moments for team review. Import demo files manually in your browser.
+> **v0.4.0** · Scout a lobby before the veto, compare two replays and save key moments for team review. Import demo files manually in your browser.
 
 | Question                               | Where to look                                                                                         |
 | -------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Who won the opening duels?             | **Match → Duels & utility** shows attempts, wins and team totals, including 1v1 and 1v2 clutches.     |
+| Who won the opening duels?             | **Match → Duels** shows attempts, wins and team totals, including 1v1 and 1v2 clutches.     |
 | Where did the first fight happen?      | **Heatmap → First contact** links a map location to the original round.                               |
 | What changed between a win and a loss? | **Compare** the same map, side and time window. Switch between both teams and check the round counts. |
 
@@ -53,13 +53,15 @@ npm run test:e2e
 
 ## Review a match
 
-1. Paste a FACEIT profile link or enter a nickname. Filter by map and result. The history includes all lineups. Open a completed match for the scoreboard.
-2. In the match, choose **Demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
+1. Start with **Review a demo** on the home page. Enter a FACEIT nickname or profile link, choose **Find matches** and open a completed 5v5 match.
+2. In the match, choose **Get demo on FACEIT** to open that match in a new tab. Select **Watch Demo** there, then drop your file into the original tab or choose **Open demo file**. The first version requires a single map, ten matched players and the same final score. It checks the recording against the scoreboard, without authenticating you on FACEIT.
 3. Pick a round, scrub the timeline or select a player. Pick an opponent to see eliminations between them across rounds. Feed and zone links start two seconds before the event. Select a single player on the heatmap to see the total number of affected rounds and jump back five seconds before each event.
 4. Choose **Compare** from the player or the profile. Select a win and a loss on the same map and open both recordings in the heatmap section. Filter by team, side, player, event and time window. Select a zone to jump to the first matching moment in any round.
 5. Choose **Watch both replays** to sync two rounds from the same map. Select rounds and players independently. The shorter round holds its final frame while the other continues. The 5v4 and 4v5 counts use the same team sizes and timing as **Round conversion**. They include a numerical advantage caused by a team kill.
 6. Press **D** to pause and draw. Move player markers, add arrows and mark utility. Undo with **Ctrl/Cmd + Z**. The clock follows the recording, including the planted C4 and defuse attempts when reported.
 7. Open **Tactics board** from the home page to plan without a replay. Named plans are stored in this browser for this site and map. Clearing site data removes them.
+
+On the tactics board or in replay drawing mode, focus the map and move the cursor with the arrow keys. Hold Shift for small steps. Enter places a marker or starts and ends a line. Delete removes the mark at the cursor.
 
 <details>
 <summary><strong>Replay controls, heatmap methodology and radar setup</strong></summary>
@@ -91,6 +93,18 @@ In the kill feed, the latest row has a time marker. Your kills and deaths have t
 The **Heatmap → Deaths → Opening deaths** shows the first recorded death in a round, excluding ambiguous ties, unknown participants and deaths outside opposing teams. Open the row below the map to see how quickly a teammate eliminated the same opponent (up to 5 s) and whether the team that lost a player first won the round. The time range applies to the death. The response can fall outside that range. Pick an episode to start 5 s earlier. The kill feed shows the players alive on both teams before and after the latest event where the replay has enough data. Your team is on the left.
 
 </details>
+
+## Post-match utility and opening setups
+
+**Match → Utility** shows the counters returned by FACEIT, including successful throws, flash success, enemy blinds and damage. Team rates use summed counts. Unreported values stay unavailable. The link opens that match's Utility scoreboard on FACEIT.
+
+**2D replay → Analytics** uses a verified recording on this device. The two views answer different questions.
+
+- **Utility** shows enemy damage dealt and taken, HE and fire, damage taken in the first 20 seconds, teammate and self damage, throws by type, and flash effects. A flash can affect multiple people. Blind times are summed per person, including short effects. Select a player and a round to start three seconds before the first incoming utility hit. The round badge shows the full round's damage.
+- **Setups** compares both teams attacking, with group entries, completed plants and attacking wins after plants by site. Expand a site to check the entry, planter when known, and round outcome or open both maps for that round. An entry means two distinct live attackers recorded in the same BombsiteA or BombsiteB zone within five seconds, before the plant or round end. Each site counts once per round, including rotations. Single-player plants are independent. A missing site label stays unassigned.
+- **Opening positions** shows both sides at 15, 20 (default), 25 or 30 seconds after freeze time. Choose the CT team, then a round to see the same moment on both maps. Player numbers match the replay. The site shown next to the timer is the eventual recorded plant, independent of the snapshot. Expand a setup for recorded positions and replay links. Named approaches count towards A, B and Mid. A spawn label requires proximity to recorded starting positions (300 game units). Farther away we label a nearby site only within 700 units of its centre and at least 200 units closer than the other site. Otherwise the zone is unknown. Recurring distributions appear when the same number of players occupied a zone in over half of full snapshots, at least twice. Four known positions are counted separately. Short rounds and rounds with deaths on the selected team before or at the snapshot are excluded from both groups. Player zone time sums the preceding five seconds across rounds on that side, ending at death or round end.
+
+Exposure bands compare damage taken per round with the lobby mean for the selected side. Zero is separate. Low is below 75%, medium spans 75% through 125%, high is above 125%, and very high starts at twice the mean. This is a within-match comparison. Local totals cover recorded live rounds and may differ from FACEIT's counters.
 
 ## Map intelligence and round conversion
 
@@ -126,11 +140,11 @@ N/A means the source omitted the value. The Data API may omit both scores. A pos
 
 The history, team tables and comparison show official scores when the API returns them. If a rating is missing, follow the FACEIT link to the match scoreboard. The average includes only rated matches in the current selection. Its fraction gives the sample size. Colour bands are a FAANG display convention.
 
-Hover, focus or tap **K / D / A** to see kills, deaths, assists and the calculation for net kills. **Duels & utility** separates opening wins and attempts, 1v1 and 1v2 clutches, flashbangs thrown, enemy blinds and utility damage. Team rates use total wins divided by total attempts. Zero attempts have no win rate. Incomplete data stays unavailable.
+Hover, focus or tap **K / D / A** to see kills, deaths, assists and the calculation for net kills. **Duels** separates opening wins and attempts, 1v1 and 1v2 clutches, flashbangs thrown, enemy blinds and utility damage. Team rates use total wins divided by total attempts. Zero attempts have no win rate. Incomplete data stays unavailable.
 
 ## Invite-only test
 
-Enter a profile, then the invitation code. Choose **Open file** on a finished 5v5 match or select a game on each side of **Compare**. Only open recordings you have permission to review. FAANG checks the selected profile against the roster. The shared code does not verify the identity of the visitor.
+Enter a profile, then the invitation code. Choose **Open demo file** on a finished 5v5 match or select a game on each side of **Compare**. Only open recordings you have permission to review. FAANG checks the selected profile against the roster. The shared code does not verify the identity of the visitor.
 
 Set the server secrets `FACEIT_API_KEY` and `FAANG_INVITE_SHA256` (lowercase hex SHA-256 of a random code) for each Netlify deployment. The function refuses unconfigured requests. Keep the code and keys out of Git and logs.
 

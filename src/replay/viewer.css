@@ -18,6 +18,10 @@ dialog.wide:has(.viewer) {
   background: #0c1017;
   --edge: clamp(12px, 1.5vw, 28px);
   --top: 66px;
+  /* The dialog title and the replay controls share the first row. */
+  --header-edge: var(--edge);
+  --back-size: 40px;
+  --tabs-row: 0px;
   overflow: auto;
 }
 .wide .panel:has(.viewer) > header {
@@ -25,15 +29,17 @@ dialog.wide:has(.viewer) {
   top: 0;
   left: 0;
   right: 0;
-  height: var(--top);
+  height: calc(var(--top) - var(--tabs-row) - 1px);
   margin: 0;
-  padding: 0 var(--edge);
+  padding: 0 var(--header-edge);
   pointer-events: none;
   background: none;
 }
 .wide .panel:has(.viewer) > header h2 {
   font-size: 19px;
-  margin-left: 48px;
+  margin-left: calc(var(--back-size) + 12px);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
   max-width: 19vw;
   overflow: hidden;
   white-space: nowrap;
@@ -64,14 +70,14 @@ dialog.wide:has(.viewer) {
 }
 .viewHeader {
   height: var(--top);
-  padding: 0 calc(var(--edge) + 49px) 0 var(--edge);
+  padding: 0 calc(var(--header-edge) + 49px) var(--tabs-row) var(--header-edge);
   background: #12171f;
   border-bottom: 1px solid #283141;
   flex: none;
 }
 .viewHeader .subBtn {
-  width: 40px;
-  min-height: 40px;
+  width: var(--back-size);
+  min-height: var(--back-size);
   padding: 0;
 }
 .viewHeader .subBtn span {
@@ -109,7 +115,7 @@ dialog.wide:has(.viewer) {
   background: #293241;
 }
 dialog.guidePanel {
-  width: min(92vw, 480px);
+  width: min(94vw, 520px);
   max-height: 88dvh;
   background: #202834;
   border: 1px solid #434c5a;
@@ -126,6 +132,62 @@ dialog.guidePanel {
   background: #202834;
   padding: 10px 0;
   margin-bottom: 4px;
+}
+dialog.guidePanel p {
+  margin: 0 0 12px;
+  color: #d7e1f1;
+  line-height: 1.55;
+}
+.guideSections strong {
+  display: block;
+  color: white;
+  font-size: 15px;
+}
+.guidePanel details {
+  border-top: 1px solid #425269;
+  margin: 0;
+  padding: 0;
+}
+.guidePanel summary {
+  padding-block: 12px;
+  color: #baddff;
+  font-weight: 660;
+  scroll-margin-top: 68px;
+}
+.guidePanel dl {
+  margin: 0 0 12px;
+}
+.guidePanel dl > div {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  padding-block: 4px;
+}
+.guidePanel dd {
+  margin: 0;
+}
+.guidePanel kbd {
+  display: inline-block;
+  text-align: center;
+  min-width: 32px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #111821;
+  font: inherit;
+  font-weight: 660;
+}
+.removePanel h3 {
+  padding: 22px 0 12px;
+  font-size: 20px;
+}
+.removeActions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.removeActions button {
+  min-height: 44px;
+  padding-inline: 14px;
 }
 .utilityLegend {
   display: grid;
@@ -978,25 +1040,23 @@ dialog.guidePanel {
 @media (max-width: 760px) {
   .wide .panel:has(.viewer) {
     --top: 106px;
-  }
-  .wide .panel:has(.viewer) > header {
-    height: 52px;
+    --tabs-row: 50px;
+    --header-edge: 10px;
   }
   .wide .panel:has(.viewer) > header h2 {
-    max-width: calc(100vw - 226px);
+    max-width: calc(100% - 220px);
     font-size: 16px;
-    margin-left: 42px;
   }
   .viewHeader {
-    padding: 7px 53px 53px 10px;
+    padding-right: 62px;
     gap: 3px;
   }
   .tools {
     gap: 3px;
   }
   .viewHeader .segmented {
-    top: 55px;
-    width: calc(100% - 20px);
+    top: calc(var(--top) - var(--tabs-row) - 1px);
+    width: calc(100% - 2 * var(--header-edge));
     padding: 3px;
     position: absolute;
   }
@@ -1102,13 +1162,16 @@ dialog.guidePanel {
   }
 }
 @media (max-width: 394px) {
+  .wide .panel:has(.viewer) {
+    --back-size: 36px;
+  }
   .wide .panel:has(.viewer) > header h2 {
-    margin-left: 34px;
-    max-width: calc(100vw - 214px);
+    max-width: calc(100% - 196px);
     font-size: 14px;
   }
-  .viewHeader .subBtn {
-    width: 33px;
+  .wide .panel:has(.viewer) > header button {
+    width: 36px;
+    height: 36px;
   }
   .viewer .icon {
     width: 32px;
@@ -1149,22 +1212,13 @@ dialog.guidePanel {
   }
 }
 @media (max-width: 760px) {
-  .viewHeader {
-    padding-right: 62px;
-  }
   .viewHeader .segmented button {
     font-size: 12px;
-  }
-  .wide .panel:has(.viewer) > header h2 {
-    max-width: calc(100vw - 234px);
   }
 }
 @media (max-width: 394px) {
   .viewHeader .segmented button {
     font-size: 11px;
-  }
-  .wide .panel:has(.viewer) > header h2 {
-    max-width: calc(100vw - 210px);
   }
 }
 .fieldNote {
@@ -1181,6 +1235,13 @@ dialog.guidePanel {
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+.fieldNote .mapCredit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+  min-height: 32px;
+  border-radius: 5px;
 }
 .mapTag .fieldNote {
   margin: 0;
@@ -1209,6 +1270,15 @@ dialog.guidePanel {
   min-height: 30px;
 }
 @media (max-width: 760px) {
+  .syncIntro .fieldNote {
+    width: 100%;
+    margin-top: 3px;
+  }
+  .syncIntro .swapRadar span,
+  .syncIntro .mapCredit span,
+  .paperHead .mapCredit span {
+    display: none;
+  }
   .mapTag .fieldNote {
     font-size: 10px;
     gap: 3px;
@@ -2048,15 +2118,14 @@ dialog.guidePanel {
 @media (min-width: 480px) and (max-width: 1024px) and (max-height: 505px) {
   .wide .panel:has(.viewer) {
     --top: 50px;
-  }
-  .wide .panel:has(.viewer) > header {
-    height: var(--top);
+    --tabs-row: 0px;
+    --header-edge: 8px;
+    --back-size: 34px;
   }
   .viewHeader {
-    padding: 0 60px 0 8px;
+    padding-right: 60px;
     gap: 3px;
   }
-  .viewHeader .subBtn,
   .viewHeader .icon {
     width: 34px;
   }
@@ -2076,7 +2145,6 @@ dialog.guidePanel {
   }
   .wide .panel:has(.viewer) > header h2 {
     font-size: 13px;
-    margin-left: 35px;
     max-width: calc(50vw - 207px);
   }
   .filmSlot {
@@ -2483,5 +2551,84 @@ dialog.guidePanel {
   }
   .thermalKey i {
     forced-color-adjust: none;
+  }
+}
+
+.viewHeader .shortTab,
+.viewHeader .segmented .analyticsTab svg {
+  display: none;
+}
+@media (max-width: 1230px) {
+  .viewHeader .segmented button {
+    padding-inline: 8px;
+  }
+  .viewHeader .segmented button svg {
+    display: none;
+  }
+}
+@media (min-width: 761px) and (max-width: 1050px) {
+  .wide .panel:has(.viewer) > header h2 {
+    max-width: calc(50vw - 312px);
+  }
+}
+@media (max-width: 930px) and (min-width: 761px),
+  (min-width: 480px) and (max-height: 505px) and (max-width: 1024px) {
+  .viewHeader .segmented .analyticsTab span {
+    display: none;
+  }
+  .viewHeader .segmented .analyticsTab svg {
+    display: block;
+  }
+  .viewHeader .segmented .analyticsTab {
+    flex: 0 0 36px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@media (max-width: 760px) {
+  .viewHeader .segmented button {
+    padding-inline: 3px;
+  }
+}
+.viewHeader .segmented button.compareReplay svg {
+  display: none;
+}
+@media (max-width: 470px) {
+  .viewHeader .shortTab {
+    display: inline;
+  }
+  .viewHeader .fullTab {
+    display: none;
+  }
+  .viewHeader .segmented button:first-child {
+    flex: 0 0 40px;
+  }
+  .viewHeader .segmented .analyticsTab {
+    flex: 1.25;
+  }
+}
+@media (max-width: 760px) and (max-height: 505px),
+  (max-width: 470px),
+  (min-width: 761px) and (max-width: 820px) {
+  .viewHeader .segmented .compareReplay span {
+    display: none;
+  }
+  .viewHeader .segmented button.compareReplay svg {
+    display: block;
+  }
+  .viewHeader .segmented button.compareReplay {
+    flex: 0 0 34px;
+    justify-content: center;
+  }
+  .viewHeader .segmented button {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 550px) {
+  .viewHeader .segmented button {
+    padding-inline: 1px;
+  }
+  .viewHeader .segmented .reviewTab {
+    min-width: 46px;
   }
 }
