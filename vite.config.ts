@@ -4,6 +4,12 @@ import react from "@vitejs/plugin-react";
 import { api } from "./server/api.ts";
 
 export default defineConfig(({ mode }) => ({
+  // Keep font URLs inside the project when its dependencies live on another drive.
+  resolve: {
+    preserveSymlinks: lstatSync("node_modules", {
+      throwIfNoEntry: false,
+    })?.isSymbolicLink(),
+  },
   plugins: [
     react(),
     {

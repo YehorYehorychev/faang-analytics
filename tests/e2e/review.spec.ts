@@ -545,6 +545,83 @@ test("refresh and pagination leave the existing results in place with one busy c
   await expect(more).toHaveCount(0);
   await expect(page.locator(".game")).toHaveCount(2);
 });
+test("profile highlights only top bands and respects reduced motion", async ({
+  page,
+  browserName,
+}) => {
+  const matches = Array.from({ length: 10 }, (_, i) => ({
+    id: "match-" + i,
+    time: 1700000000 - i * 3600,
+    map: "Mirage",
+    win: i < 6,
+    score: i < 6 ? [13, 9] : [9, 13],
+    series: false,
+    rounds: 22,
+    kills: 20,
+    deaths: 15,
+    assists: 7,
+    adr: 101.1,
+    hs: 40,
+    rating: 1.94,
+  }));
+  await page.route("**/api/faceit", (route) =>
+    route.fulfill({
+      json: {
+        player: {
+          id: "p0",
+          name: "Member0",
+          level: 9,
+          elo: 1876,
+          region: "EU",
+        },
+        matches,
+        partial: false,
+        next: null,
+      },
+    }),
+  );
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await page.locator(".search input").fill("Member0");
+  await page.locator(".search input").press("Enter");
+  const summary = page.locator(".summaryMetrics");
+  const top = summary.locator('[data-band="excellent"]');
+  await expect(top.locator("strong.goldInk")).toHaveText([
+    "20.0",
+    "1.80",
+    "101.1",
+  ]);
+  await expect(summary.locator(".formFlame")).toHaveCount(3);
+  await expect(summary.locator('[data-band="strong"] strong')).toHaveText([
+    "60%",
+    "1.33",
+  ]);
+  await expect(summary.locator(".ratingSummary .goldInk")).toHaveText("1.94");
+  await expect(page.locator('.skillCrest[data-level="9"]')).toBeVisible();
+  await expect(page.locator(".rankTrack > div")).toHaveAttribute(
+    "style",
+    /50%/,
+  );
+  const ink = top.locator(".goldInk").first();
+  await expect(ink).toHaveCSS("animation-name", "statSilk");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(ink).toHaveCSS("animation-name", "none");
+  await expect(top.locator(".formFlame").first()).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  await expect(page.locator(".rankTrack > div")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
+  for (const width of [320, 375, 520, 921, 1440]) await fit(page, width);
+  if (browserName === "chromium") await accessibility(page);
+  await page.locator(".toolbar .segmented button").nth(1).click();
+  await expect(summary.locator(".formMetric[data-band]")).toHaveCount(0);
+  await expect(summary.locator(".formFlame")).toHaveCount(0);
+  await expect(summary.locator(".formValue strong").first()).toHaveText("100%");
+});
+
 test("each profile renders its own CS2 skill badge on desktop and mobile", async ({
   page,
 }) => {
@@ -566,6 +643,7 @@ test("each profile renders its own CS2 skill badge on desktop and mobile", async
     await page.locator("input").press("Enter");
     const badge = page.locator(".profileRank .levelBadge");
     await expect(badge).toHaveAccessibleName("Level " + i);
+    await expect(page.locator(".profileRank .rankTrack")).toHaveCount(0);
     await expect(badge).toHaveAttribute("src", "/icons/faceit/" + i + ".svg");
     for (const w of [320, 1280]) {
       await fit(page, w);

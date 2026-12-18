@@ -17,7 +17,7 @@ export function Level({ player }: { player: Profile }) {
   const { level, elo, region } = player;
   const badge = levelInfo(level, elo);
   return (
-    <div className="profileRank">
+    <div className="profileRank" data-level={badge?.level}>
       {badge ? (
         <LevelBadge level={badge.level} />
       ) : (
@@ -29,41 +29,50 @@ export function Level({ player }: { player: Profile }) {
           className="levelBadge"
         />
       )}
-      <b>
-        {badge
-          ? elo
-            ? elo + " Elo"
-            : t("level") + " " + badge.level
-          : t("noRank")}
-      </b>
-      {region && <> · {region}</>}
-      {badge?.remaining && level && (
-        <small>
-          {badge.remaining} {t("nextLevel")} {level + 1}
-        </small>
-      )}
+      <div className="rankDetails">
+        <div className="rankLine">
+          <b>
+            {badge
+              ? elo != null
+                ? elo + " Elo"
+                : t("level") + " " + badge.level
+              : t("noRank")}
+          </b>
+          {region && <span>{region}</span>}
+          {badge?.remaining != null && (
+            <small>
+              {badge.remaining} {t("nextLevel")} {badge.level + 1}
+            </small>
+          )}
+        </div>
+        {badge?.progress != null && (
+          <div className="rankTrack" aria-hidden="true">
+            <div key={elo} style={{ width: badge.progress * 100 + "%" }} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 export function Rating({ v }: { v?: number | null }) {
   const { t } = useUI();
+  const band =
+    v == null
+      ? "absent"
+      : v >= 1.8
+        ? "gold"
+        : v >= 1.3
+          ? "green"
+          : v >= 0.9
+            ? "white"
+            : "red";
+  const value = v?.toFixed(2) ?? "N/A";
   return (
     <span
       title={v == null ? t("ratingHelp") : "FACEIT Rating"}
-      className={
-        "grade " +
-        (v == null
-          ? "absent"
-          : v >= 1.8
-            ? "gold"
-            : v >= 1.3
-              ? "green"
-              : v >= 0.9
-                ? "white"
-                : "red")
-      }
+      className={"grade " + band}
     >
-      {v == null ? "N/A" : v.toFixed(2)}
+      {band === "gold" ? <b className="goldInk">{value}</b> : value}
     </span>
   );
 }

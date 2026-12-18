@@ -23,10 +23,12 @@ export function levelInfo(level: number | null, elo: number | null) {
   // Only the official skill level determines the badge. Challenger requires a leaderboard rank.
   const floors = [0, 100, 501, 751, 901, 1051, 1201, 1351, 1531, 1751, 2001];
   const limit = floors[level + 1];
+  const start = floors[level];
+  const ranked = limit != null && elo != null && elo >= start && elo < limit;
   return {
     level,
-    remaining:
-      elo != null && elo >= floors[level] && elo < limit ? limit - elo : null,
+    remaining: ranked ? limit - elo : null,
+    progress: ranked ? (elo - start) / (limit - start) : null,
   };
 }
 

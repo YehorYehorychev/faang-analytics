@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 110" preserveAspectRatio="none" fill="none">
+  <defs>
+    <linearGradient id="edge" x1="0" y1="0" x2="1" y2="0">
+      <stop stop-color="#f89c38" stop-opacity="0"/>
+      <stop offset=".41" stop-color="#ec963f" stop-opacity=".1"/>
+      <stop offset=".76" stop-color="#ffcd78" stop-opacity=".48"/>
+      <stop offset="1" stop-color="#ffd57f" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".2" y1=".6" x2=".97" y2=".45">
+      <stop stop-color="#f7a142" stop-opacity="0"/>
+      <stop offset=".55" stop-color="#d88626" stop-opacity=".12"/>
+      <stop offset=".77" stop-color="#ffd48b" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#de7b20" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#fold)" d="M5 103C106 109 117 80 164 7Q158 94 5 103"/>
+  <path fill="url(#fold)" opacity=".7" d="M42 102C148 90 100 32 168 23C122 46 144 100 42 102"/>
+  <g stroke="url(#edge)" stroke-width=".85">
+    <path d="M5 103C106 109 117 80 164 7"/>
+    <path opacity=".48" d="M30 105Q143 101 164 26"/>
+    <path opacity=".72" d="M42 102C148 90 100 32 168 23"/>
+    <path opacity=".45" d="M63 100C154 76 113 24 167 22"/>
+    <path opacity=".6" d="M54 93C105 96 119 101 168 48"/>
+  </g>
+</svg>

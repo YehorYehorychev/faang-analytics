@@ -112,7 +112,7 @@ function Metric({ label, value }: { label: ReactNode; value: string }) {
   return (
     <div className="metric">
       <span>{label}</span>
-      <strong>{value}</strong>
+      <strong key={value}>{value}</strong>
     </div>
   );
 }
