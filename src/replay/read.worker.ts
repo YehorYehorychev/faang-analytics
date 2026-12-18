@@ -1,11 +1,12 @@
 import { analyzeReplay } from "./insights";
 import { parse } from "./parse";
-import type { Update, Verification } from "./types";
+import { snapshots } from "./scouting";
+import type { DemoMode, Update, Verification } from "./types";
 const send = (result: Update) => self.postMessage(result);
 self.onmessage = async ({
   data,
 }: {
-  data: { file: File; expected: Verification; mode: "replay" | "summary" };
+  data: { file: File; expected: Verification; mode: DemoMode };
 }) => {
   try {
     let pct = 0;
@@ -17,9 +18,9 @@ self.onmessage = async ({
       }
     });
     // Send only the small aggregate for each file in a batch.
-    send(
-      data.mode === "summary" ? { summary: analyzeReplay(result) } : { result },
-    );
+    if (data.mode === "positions") send({ snapshots: snapshots(result) });
+    else if (data.mode === "summary") send({ summary: analyzeReplay(result) });
+    else send({ result });
   } catch (e) {
     const code = e instanceof Error ? e.message : "";
     send({

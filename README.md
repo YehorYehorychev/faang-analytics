@@ -142,6 +142,14 @@ In **Together**, choose a player to see previous games against current opponents
 
 In replays and tactics you can zoom from 100% to 400% with the slider or wheel. Click a replay map to zoom in. Select the hand to pan while drawing. Click the percentage to reset.
 
+### Opponent positions (local)
+
+In **Match forecast**, load a FACEIT room, select your team and open **Opponent positions**. Confirm the picked map or choose one manually. The list uses the same pre-match history as the forecast, up to 30 eligible matches per player within 90 days. A shared match needs one recording.
+
+Select local demos or grant read access to a folder in a supported browser. The folder watcher checks only matching filenames. The app verifies the map, roster and score, then processes the demo locally. Downloading recordings from FACEIT is still manual.
+
+The default CT and T predictions use each opponent’s most frequent position 10 seconds into R1. Add R13 to include both pistols. Missing observations and ties leave the prediction open. Historical lineups show all five actual teammates, with players from the current room highlighted. Only confirmed teammates count toward joint setups.
+
 ## Rating and Round Swing
 
 N/A means the source omitted the value. The Data API may omit both scores. A positive Swing can appear in a loss. Read the [Rating FAQ](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing explanation](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) for context.

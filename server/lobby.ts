@@ -8,6 +8,7 @@ import {
   type Utility,
   type LobbyData,
   type Meeting,
+  type ScoutGame,
 } from "../src/lobby.ts";
 type Row = Record<string, unknown>;
 const rows = (x: unknown) => (Array.isArray(x) ? x.map(obj) : []);
@@ -194,13 +195,7 @@ export function meetings(histories: ReturnType<typeof prior>[]): Meeting[] {
   }
   return result.sort((a, b) => b.at - a.at);
 }
-export async function lobby(
-  match: string,
-  call: (path: string) => Promise<Row>,
-  signal: AbortSignal,
-  now = Date.now(),
-): Promise<LobbyData | null> {
-  const m = await call("/matches/" + match);
+export function roomContext(m: Row, match: string, now = Date.now()) {
   if (m.match_id !== match || m.game !== "cs2") return null;
   const status = text(m.status).toUpperCase();
   const archive = status === "FINISHED" || !!number(m.finished_at);
@@ -225,6 +220,34 @@ export async function lobby(
     new Set(ids.map((x) => x.toLowerCase())).size !== 10
   )
     return null;
+  return { archive, cutoff, sides, rosters, ids };
+}
+
+// Reuse the bounded, pre-kickoff histories. A shared match is one file.
+export function scoutGames(histories: ReturnType<typeof prior>[]) {
+  const games = new Map<string, ScoutGame>();
+  histories.forEach((history, slot) => {
+    for (const { key, map, at } of history) {
+      if (!/^[a-z0-9_]{1,36}$/.test(map)) continue;
+      const game: ScoutGame = games.get(key) ?? { id: key, at, map, slots: [] };
+      if (game.map === map && game.at === at) game.slots.push(slot);
+      games.set(key, game);
+    }
+  });
+  return [...games.values()].sort((a, b) => b.at - a.at);
+}
+
+export async function lobby(
+  match: string,
+  call: (path: string) => Promise<Row>,
+  signal: AbortSignal,
+  now = Date.now(),
+  manual = false,
+): Promise<LobbyData | null> {
+  const m = await call("/matches/" + match);
+  const room = roomContext(m, match, now);
+  if (!room) return null;
+  const { archive, cutoff, sides, rosters, ids } = room;
   const [a, b] = sides.map((t) => number(obj(t.stats).winProbability));
   const official =
     a !== null &&
@@ -327,7 +350,11 @@ export async function lobby(
       }),
     };
   }) as [Squad, Squad];
-  const pool = rows(obj(obj(m.voting).map).entities)
+  const voting = obj(obj(m.voting).map);
+  const picks = voting.pick;
+  const chosen =
+    Array.isArray(picks) && picks.length === 1 ? mapName(picks[0]) : "";
+  const pool = rows(voting.entities)
     .map((x) => mapName(x.game_map_id ?? x.class_name ?? x.guid))
     .filter((x) => /^[a-z0-9_]{1,36}$/.test(x));
   const maps = [
@@ -350,6 +377,12 @@ export async function lobby(
     }));
   return {
     id: match,
+    scouting: manual
+      ? {
+          pick: /^[a-z0-9_]{1,36}$/.test(chosen) ? chosen : "",
+          games: scoutGames(histories),
+        }
+      : undefined,
     archive,
     cutoff,
     official,

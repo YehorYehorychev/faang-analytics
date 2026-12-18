@@ -1,5 +1,5 @@
 import type { Key } from "../i18n";
-import type { Update, Verification } from "./types";
+import type { DemoMode, Update, Verification } from "./types";
 
 type Completed = Exclude<Update, { progress: number } | { error: string }>;
 
@@ -15,7 +15,7 @@ export async function readDemo(
   expected: Verification,
   signal: AbortSignal,
   progress: (percent: number) => void,
-  mode: "replay" | "summary" = "replay",
+  mode: DemoMode = "replay",
 ) {
   signal.throwIfAborted();
   const job = new Worker(new URL("./read.worker.ts", import.meta.url), {

@@ -1,4 +1,4 @@
-import { lobby } from "./lobby.ts";
+import { lobby, roomContext } from "./lobby.ts";
 import { roomPattern as matchID } from "../src/lobby.ts";
 import { verifyRoster } from "./normalize.ts";
 import { nickname } from "../src/model.ts";
@@ -69,9 +69,52 @@ export async function api(
       typeof q.match === "string" &&
       matchID.test(q.match)
     ) {
-      const data = await lobby(q.match.toLowerCase(), call, abort);
+      const data = await lobby(
+        q.match.toLowerCase(),
+        call,
+        abort,
+        Date.now(),
+        allowManualReview,
+      );
       if (!data) throw new Problem("badRoom", 422);
       return response(data);
+    }
+    if (
+      q.type === "scout" &&
+      allowManualReview &&
+      typeof q.room === "string" &&
+      matchID.test(q.room) &&
+      typeof q.match === "string" &&
+      matchID.test(q.match) &&
+      q.room.toLowerCase() !== q.match.toLowerCase()
+    ) {
+      const path = "/matches/" + q.match;
+      const [current, match, stats] = await Promise.all([
+        call("/matches/" + q.room),
+        call(path),
+        call(path + "/stats"),
+      ]);
+      const room = roomContext(current, q.room);
+      const at = Number(match.finished_at) * 1000;
+      const { boards } = board(match, stats);
+      if (
+        !room ||
+        match.match_id !== q.match ||
+        Number(match.best_of) !== 1 ||
+        !Number.isFinite(at) ||
+        at >= room.cutoff ||
+        at < room.cutoff - 90 * 86400000 ||
+        boards.length !== 1
+      )
+        throw new Problem("missing", 404);
+      // Anchor on team one so the verified demo has exactly this board order.
+      const players = boards[0].teams.flatMap((team) => team.players);
+      const slots = players.map((p) => room.ids.indexOf(p.id));
+      const review =
+        players.length && (await verifyRoster(boards[0], match, players[0].id));
+      if (!review || !slots.some((i) => i >= 0))
+        throw new Problem("missing", 404);
+      return response({ review: { ...review, playerId: "" }, slots });
     }
     if (
       q.type === "board" &&
