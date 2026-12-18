@@ -191,7 +191,14 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
   await page.locator(".brand").click();
   await page.locator(".roomShortcut").click();
   await expect(page).toHaveURL(/#forecast$/);
-  await page.reload();
+  // With intercepted requests Playwright's Firefox reload can append a second
+  // #forecast history entry. Exercise a browser reload and verify one Back.
+  const entries = await page.evaluate(() => history.length);
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.evaluate(() => location.reload()),
+  ]);
+  expect(await page.evaluate(() => history.length)).toBe(entries);
   await expect(page.locator("#roomLink")).toBeFocused();
   await page.locator("#roomLink").fill("https://example.com/cs2/room/" + id);
   await page.locator(".forecastEntry button").click();
