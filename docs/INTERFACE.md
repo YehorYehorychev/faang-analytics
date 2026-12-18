@@ -16,6 +16,7 @@
 | Language | Язык | Мова |
 | FACEIT profile link or nickname | Ссылка на профиль FACEIT или ник | Посилання на профіль FACEIT або нік |
 | Last 30 matches | Последние 30 матчей | Останні 30 матчів |
+| Stats | Статистика | Статистика |
 | Match forecast | Прогноз матча | Прогноз матчу |
 | Opponent positions | Позиции соперников | Позиції суперників |
 | Round 1 prediction | Прогноз первого раунда | Прогноз першого раунду |

@@ -150,6 +150,10 @@ export function App() {
     window.scrollTo(0, 0);
   }
   function openForecast() {
+    if (forecast && !room) {
+      lobbyField.current?.focus();
+      return;
+    }
     if (!forecast) {
       if (room) history.replaceState({ forecast: true }, "", "#forecast");
       else history.pushState({ forecast: true }, "", "#forecast");
@@ -272,7 +276,24 @@ export function App() {
     }
   };
   const landing = !forecast && !page && !room && busy !== "open";
-  const backLabel = forecast && page ? t("backStats") : t("change");
+  const inForecast = forecast || !!room;
+  const inStats = !!page && !inForecast;
+  const homeLabel = forecast && page ? t("backStats") : t("home");
+  const searchLabel = room ? t("otherRoom") : t("change");
+  function focusReport() {
+    report.current?.focus();
+    window.scrollTo(0, 0);
+  }
+  function openStats() {
+    if (inStats) return focusReport();
+    if (inForecast) {
+      if (!page && roomId(query)) setQuery("");
+      reset();
+      return;
+    }
+    input.current?.focus();
+    input.current?.select();
+  }
   return (
     <Context.Provider value={{ lang, t }}>
       <div className={"app " + (landing ? "landing" : "results")}>
@@ -281,38 +302,44 @@ export function App() {
             <button
               onClick={reset}
               className="brand"
-              aria-label={
-                "FAANG Analytics · " +
-                (forecast && page ? backLabel : t("home"))
-              }
-              title={forecast && page ? backLabel : t("home")}
+              aria-label={"FAANG Analytics · " + homeLabel}
+              title={homeLabel}
             >
               <img src={mark} alt="" />
               <span>FAANG</span> <b>ANALYTICS</b>
             </button>
             <nav>
-              {!landing && (
+              {!landing && (room || !forecast || !page) && (
                 <button
-                  aria-label={backLabel}
-                  title={backLabel}
-                  onClick={reset}
+                  aria-label={searchLabel}
+                  title={searchLabel}
+                  onClick={room ? openForecast : reset}
                   className="link"
                 >
-                  <ArrowLeft size={17} />
-                  <span>{backLabel}</span>
+                  <ArrowLeft size={17} aria-hidden="true" />
+                  <span>{searchLabel}</span>
                 </button>
               )}
-              {(!forecast || room) && busy !== "open" && (
+              <div className="sectionNav">
+                <button
+                  className="statsNav"
+                  aria-current={inStats ? "page" : undefined}
+                  disabled={busy === "open"}
+                  onClick={openStats}
+                >
+                  <ChartNoAxesCombined size={18} aria-hidden="true" />
+                  {t("statsNav")}
+                </button>
                 <button
                   className="forecastNav"
-                  onClick={openForecast}
-                  title={room ? t("otherRoom") : t("matchForecast")}
+                  aria-current={inForecast ? "page" : undefined}
+                  disabled={busy === "open"}
+                  onClick={room ? focusReport : openForecast}
                 >
                   <Gauge size={18} aria-hidden="true" />
-                  <span>{room ? t("otherRoom") : t("matchForecast")}</span>
-                  <span>{room ? t("otherRoom") : t("prediction")}</span>
+                  {t("matchForecast")}
                 </button>
-              )}
+              </div>
               <button
                 className="link tacticOpen"
                 title={t("tactics")}

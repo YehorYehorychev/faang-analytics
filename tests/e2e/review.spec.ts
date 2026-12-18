@@ -160,6 +160,66 @@ test("private opt-in check against real FACEIT history", async ({
   await page.goBack();
   await expect(page.locator("input")).toBeVisible();
 });
+test("stats and forecast navigation follows the current view and preserves the profile", async ({
+  page,
+}) => {
+  let searches = 0;
+  await page.route("**/api/faceit", (route) => {
+    searches++;
+    return route.fulfill({
+      json: {
+        player: {
+          id: "p0",
+          name: "Member0",
+          level: 9,
+          elo: 1850,
+          region: "EU",
+        },
+        matches: [],
+        partial: false,
+        next: null,
+      },
+    });
+  });
+  await page.goto("/");
+  const stats = page.locator(".statsNav");
+  const forecast = page.locator(".forecastNav");
+  const current = page.locator('nav [aria-current="page"]');
+  await expect(current).toHaveCount(0);
+  await stats.click();
+  const input = page.locator(".search input");
+  await expect(input).toBeFocused();
+  await input.fill("Member0");
+  await input.press("Enter");
+  await expect(current).toHaveText("Stats");
+  const maps = page.locator(".tabs button").nth(1);
+  await maps.click();
+  for (const lang of ["uk", "ru", "en"]) {
+    await page.locator("nav select").selectOption(lang);
+    await expect(current).toHaveText(lang === "en" ? "Stats" : "Статистика");
+    for (const width of [320, 390, 761, 1021, 1301, 1583]) {
+      await fit(page, width);
+      await expect(stats).toBeInViewport({ ratio: 1 });
+      await expect(forecast).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await stats.click();
+  await expect(maps).toHaveAttribute("aria-pressed", "true");
+  await forecast.click();
+  await expect(current).toHaveText("Match forecast");
+  await page.locator("#roomLink").fill("unfinished");
+  await forecast.click();
+  await expect(page.locator("#roomLink")).toHaveValue("unfinished");
+  await stats.click();
+  await expect(page).toHaveURL(/#analysis$/);
+  await expect(current).toHaveText("Stats");
+  await expect(maps).toHaveAttribute("aria-pressed", "true");
+  await page.goForward();
+  await expect(current).toHaveText("Match forecast");
+  await page.goBack();
+  await expect(current).toHaveText("Stats");
+  expect(searches).toBe(1);
+});
 test("home stays visible and each feature opens its own profile form", async ({
   page,
 }) => {

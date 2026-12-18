@@ -983,6 +983,7 @@ export const copy = {
     "Вставь ссылку на лобби FACEIT для прогноза",
     "Встав посилання на лобі FACEIT для прогнозу",
   ],
+  statsNav: ["Stats", "Статистика", "Статистика"],
   matchForecast: ["Match forecast", "Прогноз матча", "Прогноз матчу"],
   lobbyInput: [
     "FACEIT match room link",

@@ -92,6 +92,11 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
     .locator(".search input")
     .fill("https://www.faceit.com/en/cs2/room/" + id);
   await page.locator(".search button").click();
+  await expect(page.locator(".forecastNav")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.locator(".statsNav")).not.toHaveAttribute("aria-current");
   await expect(page.locator(".odds strong")).toHaveText([
     "52%",
     "48%",
@@ -210,6 +215,8 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
   await page.locator("#roomLink").press("Enter");
   await expect(page.locator(".lobby")).toBeVisible();
   await page.locator(".forecastNav").click();
+  await expect(page.locator(".lobby")).toBeVisible();
+  await page.getByRole("button", { name: "Another match" }).click();
   await expect(page.locator("#roomLink")).toHaveValue("");
   await page.goBack();
   await expect(page.locator(".hero")).toBeVisible();
