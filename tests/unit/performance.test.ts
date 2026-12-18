@@ -30,6 +30,11 @@ const players: Member[] = Array.from({ length: 10 }, (_, i) => ({
 }));
 test("CS2 levels use the source level, not inferred leaderboard ranks", () => {
   expect(levelInfo(6, 1250)?.remaining).toBe(101);
+  expect(levelInfo(6, 1201)?.progress).toBe(0);
+  expect(levelInfo(6, 1276)?.progress).toBe(0.5);
+  expect(levelInfo(6, null)?.progress).toBeNull();
+  expect(levelInfo(8, 1400)?.progress).toBeNull();
+  expect(levelInfo(10, 2600)?.progress).toBeNull();
   expect(levelInfo(9, 2000)?.remaining).toBe(1);
   expect(levelInfo(10, 2600)?.remaining).toBeNull();
   expect(levelInfo(6, 1900)?.remaining).toBeNull();

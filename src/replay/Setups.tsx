@@ -8,7 +8,13 @@ import {
 } from "lucide-react";
 import { Dropdown, useUI } from "../ui";
 import type { Visit } from "./heat";
-import { dwellSeconds, formations, lane, openingAt } from "./formations";
+import {
+  dwellSeconds,
+  formations,
+  lane,
+  openingAt,
+  setupSeconds,
+} from "./formations";
 import { nameOf, calibration, floorCut, slug } from "./map";
 import { elapsed, RoundLinks, SiteBreakdown } from "./SiteBreakdown";
 import type { Point } from "./types";
@@ -541,7 +547,7 @@ export function Setups({ game, jump }: Props) {
           <div className="setupTimes">
             <span>{t("setupAfter")}</span>
             <div className="segmented" role="group" aria-label={t("setupAt")}>
-              {[15, 20, 25, 30].map((tick) => (
+              {setupSeconds.map((tick) => (
                 <button
                   key={tick}
                   aria-pressed={at === tick}

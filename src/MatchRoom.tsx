@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { RefreshCw, ArrowUpRight, UsersRound, Check, Plus } from "lucide-react";
 import { Dropdown, useUI } from "./ui";
 import {
@@ -17,6 +17,9 @@ import { ComparisonRow, EdgeLegend, EdgeValue } from "./Comparison";
 import { comparePair, reading, type Precision } from "./compare";
 import { ForecastReason } from "./ForecastReason";
 import "./lobby.css";
+
+const Scouting = lazy(() => import("./Scouting"));
+const positionsTab = 4;
 
 type Val = number | null;
 const num = (n: Val, d = 2) => (n === null ? "N/A" : n.toFixed(d));
@@ -328,6 +331,8 @@ export default function Lobby({
   const [own, setOwn] = useState<number | null>(null);
   const [chosen, choose] = useState<number | null>(null);
   const [tab, setTab] = useState(0);
+  const [scoutingOpened, setScoutingOpened] = useState(false);
+  const inScouting = tab === positionsTab && !!data.scouting;
   const { teams, official, estimate, archive } = data;
   const selected = own ?? 0;
   const roster = teams.flatMap((s) => s.players);
@@ -437,6 +442,9 @@ export default function Lobby({
     l("Utility", "Гранаты", "Гранати"),
     l("Together", "Сыгранность", "Зіграність"),
     l("Maps · Veto", "Карты · Вето", "Мапи · Вето"),
+    ...(data.scouting
+      ? [l("Opponent positions", "Позиции соперников", "Позиції суперників")]
+      : []),
   ];
   const together = l(
     "Same side in previous matches · FACEIT did not confirm current parties",
@@ -569,7 +577,14 @@ export default function Lobby({
       </div>
       <div className="lobbyTabs">
         {tabs.map((label, i) => (
-          <button key={i} onClick={() => setTab(i)} aria-pressed={tab === i}>
+          <button
+            key={i}
+            onClick={() => {
+              if (i === positionsTab) setScoutingOpened(true);
+              setTab(i);
+            }}
+            aria-pressed={tab === i}
+          >
             {label}
           </button>
         ))}
@@ -585,10 +600,26 @@ export default function Lobby({
               "Винрейт · Медиана ADR · Уникальные матчи",
               "Вінрейт · Медіана ADR · Унікальні матчі",
             ),
+            l(
+              "Historical positions · Up to 30 games per player",
+              "Позиции в прошлых матчах · До 30 игр на игрока",
+              "Позиції в попередніх матчах · До 30 ігор на гравця",
+            ),
           ][tab]
         }
       </p>
-      {tab !== 2 && (
+      {data.scouting && scoutingOpened && (
+        <Suspense fallback={<p>{t("loading")}…</p>}>
+          <Scouting
+            key={data.id + JSON.stringify(roster.map((p) => p.name))}
+            active={inScouting}
+            data={data}
+            source={data.scouting}
+            own={own}
+          />
+        </Suspense>
+      )}
+      {tab !== 2 && !inScouting && (
         <div className="teamMean">
           <div className="clubs">
             {teamName(0)}
@@ -786,7 +817,7 @@ export default function Lobby({
           )}
         </section>
       )}
-      {tab !== 3 && (
+      {tab !== 3 && !inScouting && (
         <div className="lineups">
           {teams.map((sq, i) => (
             <section key={i}>

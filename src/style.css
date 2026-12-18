@@ -197,6 +197,12 @@ footer,
 }
 .nav {
   height: 78px;
+  column-gap: 12px;
+  white-space: nowrap;
+}
+.nav .brand,
+.nav .link {
+  flex-shrink: 0;
 }
 .brand {
   height: 48px;
@@ -605,6 +611,73 @@ summary {
   display: block;
   flex: none;
   object-fit: contain;
+}
+:is(.skillCrest, .profileRank)[data-level] {
+  --rank: #c5d0dd;
+}
+:is(.skillCrest, .profileRank):is([data-level="2"], [data-level="3"]) {
+  --rank: #6ddd46;
+}
+:is(.skillCrest, .profileRank):is(
+  [data-level="4"],
+  [data-level="5"],
+  [data-level="6"],
+  [data-level="7"]
+) {
+  --rank: #ffc257;
+}
+:is(.skillCrest, .profileRank):is([data-level="8"], [data-level="9"]) {
+  --rank: #ff863e;
+}
+:is(.skillCrest, .profileRank)[data-level="10"] {
+  --rank: #ff4737;
+}
+.skillCrest {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  padding: 4px 5px 7px;
+  filter: drop-shadow(
+    0 2px 7px color-mix(in srgb, var(--rank) 17%, transparent)
+  );
+}
+.skillCrest::before,
+.skillCrest::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  clip-path: polygon(
+    50% 0,
+    97% 15%,
+    94% 69%,
+    78% 85%,
+    50% 100%,
+    22% 85%,
+    6% 69%,
+    3% 15%
+  );
+  background: linear-gradient(
+    135deg,
+    var(--rank),
+    #fff4d4 24%,
+    var(--rank) 36%,
+    #292321 62%,
+    var(--rank) 82%
+  );
+}
+.skillCrest::after {
+  inset: 2px 2px 3px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--rank) 35%, #121212),
+    #121212 64%
+  );
+}
+.skillCrest .levelBadge {
+  border-radius: 50%;
 }
 .loader {
   display: grid;
@@ -1114,7 +1187,7 @@ footer.wrap > div {
   align-items: center;
   gap: 15px;
 }
-@media (max-width: 1150px) {
+@media (max-width: 1210px) {
   .nav .tacticOpen span {
     display: none;
   }
@@ -1183,7 +1256,7 @@ footer.wrap > div {
     display: none;
   }
 }
-@media (max-width: 960px) {
+@media (max-width: 1020px) {
   .nav nav {
     gap: 3px;
   }
@@ -1210,27 +1283,32 @@ footer.wrap > div {
   }
 }
 
-.forecastNav {
+.sectionNav {
+  display: flex;
+  gap: 4px;
+}
+.sectionNav button {
+  justify-content: center;
   gap: 8px;
   padding: 0 12px;
   min-height: 38px;
   border-radius: 8px;
   font-weight: 650;
   font-size: 14px;
-  color: var(--text);
-  border: 1px solid #9d5057;
-  background: #211518;
+  border: 1px solid transparent;
   white-space: nowrap;
 }
-.forecastNav svg {
+.sectionNav button:hover {
+  color: var(--text);
+  background: #ffffff0d;
+}
+.sectionNav button[aria-current="page"] {
+  color: var(--text);
+  border-color: #9d5057;
+  background: #211518;
+}
+.sectionNav [aria-current="page"] svg {
   color: #ff8589;
-}
-.forecastNav span:last-child {
-  display: none;
-}
-.forecastNav:hover {
-  background: #371c1e;
-  border-color: #c3555a;
 }
 .searchRoutes {
   display: flex;
@@ -1362,7 +1440,7 @@ footer.wrap > div {
   line-height: 1.5;
   color: #b7bbc7;
 }
-@media (min-width: 961px) and (max-width: 1300px) {
+@media (min-width: 1021px) and (max-width: 1420px) {
   .nav .brand b {
     display: none;
   }
@@ -1370,10 +1448,30 @@ footer.wrap > div {
     gap: 12px;
   }
 }
-@media (max-width: 960px) {
-  .forecastNav {
+@media (max-width: 1140px) {
+  .sectionNav button {
     font-size: 13px;
     padding-inline: 9px;
+  }
+}
+@media (max-width: 760px) {
+  .nav {
+    position: relative;
+    height: 112px;
+    padding-bottom: 48px;
+  }
+  .sectionNav {
+    position: absolute;
+    inset: auto 0 10px;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    padding: 2px;
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .sectionNav button {
+    gap: 5px;
+    padding-inline: 4px;
   }
 }
 @media (max-width: 650px) {
@@ -1386,43 +1484,10 @@ footer.wrap > div {
   .forecastEntry dl {
     grid-template-columns: 1fr;
   }
-  .forecastNav span:first-of-type {
-    display: none;
-  }
-  .forecastNav span:last-child {
-    display: block;
-  }
-  .forecastNav {
-    gap: 5px;
-  }
 }
 @media (max-width: 480px) {
-  .forecastNav {
-    padding-inline: 7px;
-    min-height: 36px;
-    font-size: 12px;
-  }
-  .forecastNav svg {
-    display: none;
-  }
   .intro .searchRoutes button {
     gap: 5px;
     font-size: 13px;
-  }
-}
-@media (max-width: 400px) {
-  .results .nav:has(.forecastNav) .brand {
-    min-width: 48px;
-  }
-  .results .nav:has(.forecastNav) .brand span {
-    display: none;
-  }
-}
-@media (max-width: 355px) {
-  .nav:has(.forecastNav) .brand {
-    min-width: 40px;
-  }
-  .nav:has(.forecastNav) .brand span {
-    display: none;
   }
 }

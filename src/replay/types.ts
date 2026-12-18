@@ -106,7 +106,10 @@ export type Replay = {
   map: string;
   me: number;
 };
+export type DemoMode = "replay" | "summary" | "positions";
 export type Update =
   | { progress: number }
   | { error: "format" | "zip" | "large" | "mismatch" | "broken" }
+  | { summary: import("./insights").MatchInsights }
+  | { snapshots: ReturnType<typeof import("./scouting").snapshots> }
   | { result: Replay };

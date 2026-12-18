@@ -92,6 +92,11 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
     .locator(".search input")
     .fill("https://www.faceit.com/en/cs2/room/" + id);
   await page.locator(".search button").click();
+  await expect(page.locator(".forecastNav")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.locator(".statsNav")).not.toHaveAttribute("aria-current");
   await expect(page.locator(".odds strong")).toHaveText([
     "52%",
     "48%",
@@ -191,7 +196,14 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
   await page.locator(".brand").click();
   await page.locator(".roomShortcut").click();
   await expect(page).toHaveURL(/#forecast$/);
-  await page.reload();
+  // With intercepted requests Playwright's Firefox reload can append a second
+  // #forecast history entry. Exercise a browser reload and verify one Back.
+  const entries = await page.evaluate(() => history.length);
+  await Promise.all([
+    page.waitForEvent("load"),
+    page.evaluate(() => location.reload()),
+  ]);
+  expect(await page.evaluate(() => history.length)).toBe(entries);
   await expect(page.locator("#roomLink")).toBeFocused();
   await page.locator("#roomLink").fill("https://example.com/cs2/room/" + id);
   await page.locator(".forecastEntry button").click();
@@ -203,6 +215,8 @@ test("veto link, two independent predictions, unranked, utility and unavailable 
   await page.locator("#roomLink").press("Enter");
   await expect(page.locator(".lobby")).toBeVisible();
   await page.locator(".forecastNav").click();
+  await expect(page.locator(".lobby")).toBeVisible();
+  await page.getByRole("button", { name: "Another match" }).click();
   await expect(page.locator("#roomLink")).toHaveValue("");
   await page.goBack();
   await expect(page.locator(".hero")).toBeVisible();

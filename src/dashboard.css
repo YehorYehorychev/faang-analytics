@@ -55,14 +55,55 @@
   color: var(--sub);
 }
 .profileRank {
-  flex-wrap: wrap;
-  gap: 3px 8px;
+  gap: 10px;
   margin-top: 6px;
   color: #c5c9d2;
   font-size: 13px;
 }
+.rankDetails {
+  min-width: 0;
+}
+.rankLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 8px;
+}
+.rankLine > span {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--sub);
+}
+.rankTrack {
+  margin-top: 7px;
+  height: 4px;
+  border-radius: 2px;
+  background: #303139;
+}
+.rankTrack > div {
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--rank) 65%, #1b1e25),
+    var(--rank)
+  );
+  box-shadow: 0 0 9px color-mix(in srgb, var(--rank) 25%, transparent);
+  transform-origin: left;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rankTrack > div {
+    animation: rankFill 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes rankFill {
+    from {
+      transform: scaleX(0);
+    }
+  }
+}
 .profileRank b {
-  font-size: 14px;
+  font-size: 16px;
+  font-family: var(--display);
   color: var(--text);
   font-weight: 670;
 }
@@ -516,6 +557,7 @@ th:nth-child(2) {
     flex: none;
   }
   .profileRank {
+    gap: 6px;
     font-size: 12px;
   }
   .profileRank small {
@@ -802,13 +844,41 @@ th:nth-child(2) {
   gap: 7px;
 }
 .summaryMetrics .formMetric {
-  gap: 4px;
+  position: relative;
+  isolation: isolate;
+  gap: 6px;
   align-content: center;
 }
+.formValue {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
+  line-height: 1.12;
+}
+.summaryMetrics .formValue,
+.summaryMetrics .metric > strong,
+.summaryMetrics.metrics .ratingSummary .grade {
+  font-size: clamp(25px, 2.35vw, 35px);
+  font-family: var(--display);
+  font-weight: 770;
+}
+.formValue strong {
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: -0.035em;
+}
 .formMetric small {
+  display: flex;
+  gap: 6px;
+  align-items: center;
   font-size: 13px;
   font-weight: 650;
   line-height: 1.25;
+}
+.bandMeter {
+  width: 24px;
+  flex: none;
+  fill: currentColor;
 }
 [data-band="below"] {
   --band: var(--loss);
@@ -823,11 +893,154 @@ th:nth-child(2) {
   --band: var(--win);
 }
 [data-band="excellent"] {
-  --band: #ffe067;
+  --band: #ffc77a;
 }
 .formMetric[data-band] :is(strong, small),
 .bandLine b {
   color: var(--band);
+}
+.formMetric[data-band="excellent"]::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -12px 0;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, black 15%, black 84%, transparent);
+  background:
+    url("./gold-silk.svg") right bottom / 100% 100% no-repeat,
+    radial-gradient(ellipse at 60% 58%, #f1932020, transparent 70%);
+}
+.goldInk {
+  font: inherit;
+}
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  @media (forced-colors: none) {
+    .goldInk {
+      background-image:
+        linear-gradient(
+          108deg,
+          transparent 35%,
+          #fffad68c 44%,
+          #fff8dc 48%,
+          #ffedb46b 52%,
+          transparent 60%
+        ),
+        linear-gradient(
+          162deg,
+          #d8913c 1%,
+          #ffe5a0 22%,
+          #fff1c1 35%,
+          #f6b45b 54%,
+          #e4993c 64%,
+          #ffe19a 80%,
+          #fff2c4
+        );
+      background-size:
+        300% 100%,
+        100% 100%;
+      background-repeat: no-repeat;
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+}
+.formFlame {
+  width: 0.56em;
+  flex: none;
+  transform-origin: 50% 92%;
+  color: #f7a03f;
+  filter: drop-shadow(0 1px 5px #ff810b75);
+}
+.formSpark {
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .summaryMetrics .formValue,
+  .summaryMetrics .metric > strong,
+  .summaryMetrics .ratingSummary .grade {
+    animation: statReveal 430ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter, 0ms)
+      backwards;
+  }
+  .summaryMetrics .formMetric:nth-child(3) {
+    --enter: 45ms;
+  }
+  .summaryMetrics .formMetric:nth-child(4) {
+    --enter: 90ms;
+  }
+  .summaryMetrics .formMetric:nth-child(5) {
+    --enter: 135ms;
+  }
+  .summaryMetrics .formMetric:nth-child(6) {
+    --enter: 180ms;
+  }
+  .summaryMetrics .formMetric:nth-child(7) {
+    --enter: 225ms;
+  }
+  .summaryMetrics .goldInk {
+    animation: statSilk 1.65s ease-in-out calc(var(--enter, 0ms) + 160ms) 2;
+  }
+  .goldInk {
+    transition: background-position 900ms ease-in-out;
+  }
+  .formFlame {
+    animation: statBurn 690ms ease-in-out var(--enter) 5;
+  }
+  .formSpark {
+    animation: statEmbers 1100ms ease-out var(--enter) 3;
+  }
+  .summaryMetrics .metric:is(:hover, :focus-within) .goldInk,
+  .grade.gold:hover .goldInk {
+    background-position:
+      100% 0,
+      0 0;
+  }
+}
+@keyframes statReveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.46em) rotateX(-54deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-0.04em);
+  }
+}
+@keyframes statSilk {
+  from {
+    background-position:
+      100% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      0 0,
+      0 0;
+  }
+}
+@keyframes statBurn {
+  22% {
+    transform: scale(0.93, 1.13) skew(-5deg);
+  }
+  54% {
+    transform: scale(1.08, 0.91) skew(4deg);
+  }
+  76% {
+    transform: scale(0.97, 1.05) skew(2deg);
+  }
+}
+@keyframes statEmbers {
+  0% {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  35% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(1px, -5px);
+  }
 }
 .scaleIntro,
 .perRound {
@@ -1191,8 +1404,8 @@ th:nth-child(2) {
   background: #0a0c12;
 }
 .grade.gold {
-  color: #ffe455;
-  background: #211807;
+  color: #ffc77a;
+  background: #281b0e;
 }
 .grade.absent {
   color: #a9b4bd;
@@ -1359,6 +1572,33 @@ th:nth-child(2) {
   }
   .summaryMetrics .metric:nth-child(4) {
     border: 0;
+  }
+  .formMetric[data-band="excellent"]::before {
+    inset-block: -5px;
+  }
+}
+@media (max-width: 600px), (min-width: 921px) and (max-width: 1050px) {
+  .formMetric small {
+    gap: 4px;
+  }
+  .bandMeter {
+    width: 18px;
+  }
+}
+@media (max-width: 600px) {
+  .summaryMetrics .formValue,
+  .summaryMetrics .metric > strong,
+  .summaryMetrics.metrics .ratingSummary .grade {
+    font-size: clamp(20px, 6.1vw, 26px);
+  }
+}
+@media (max-width: 355px), (min-width: 501px) and (max-width: 580px) {
+  .formMetric .bandMeter {
+    display: none;
+  }
+  .summaryMetrics .formMetric .statHint {
+    font-size: 12px;
+    letter-spacing: -0.02em;
   }
 }
 @media (max-width: 820px) {

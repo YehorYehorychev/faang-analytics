@@ -60,13 +60,25 @@ export function interpolate(frames: Frame[], t: number) {
   });
 }
 
+// Use the last recent frame strictly before the event. The tick of a
+// death can already have removed the player from the live roster.
+export function frameBefore(rd: Round, at: number) {
+  let lo = 0,
+    hi = rd.frames.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (rd.frames[mid].t < at) lo = mid + 1;
+    else hi = mid;
+  }
+  const prior = rd.frames[lo - 1];
+  if (prior && at - prior.t <= 0.25) return prior;
+}
+
 // Use all events, even when the feed is filtered to a single duel. Treat
 // simultaneous losses as one change. Omit ambiguous or missing snapshots.
 export function aliveChange(rd: Round, at: number) {
-  let frame = rd.frames.length - 1;
-  while (frame >= 0 && rd.frames[frame].t >= at) frame--;
-  const prior = rd.frames[frame];
-  if (!prior || at - prior.t > 0.25) return;
+  const prior = frameBefore(rd, at);
+  if (!prior) return;
   const alive = prior.players.map(Boolean);
   const count = () => [
     alive.slice(0, 5).filter(Boolean).length,

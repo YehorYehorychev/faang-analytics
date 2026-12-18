@@ -123,7 +123,19 @@ export function vetoSignal(
   if (edge <= -0.05 && adr <= -3) return "ban";
   return "even";
 }
+export type ScoutGame = {
+  id: string;
+  map: string;
+  at: number;
+  slots: number[];
+};
+export type ScoutReview = {
+  review: import("./replay/types").Verification;
+  // Indices into this lobby in verified demo order. -1 is not in this room.
+  slots: number[];
+};
 export type LobbyData = {
+  scouting?: { pick: string; games: ScoutGame[] };
   id: string;
   archive: boolean;
   cutoff: number;

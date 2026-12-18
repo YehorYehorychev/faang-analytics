@@ -94,6 +94,14 @@ The **Heatmap → Deaths → Opening deaths** shows the first recorded death in 
 
 </details>
 
+## Last 30 matches
+
+In the player profile, open **Last 30 matches** and select local demos with their original FACEIT filenames. The window covers the latest 30 distinct finished matches. Only verified demos contribute to the totals. Missing files stay in the window, and the tab shows how many games were analyzed.
+
+- **Entry deaths** counts how often the player dies within 10 seconds of getting the round’s first kill. A simultaneous first death is ambiguous and excluded.
+- **Trades** counts enemy kills on the player that a teammate answers by killing that same opponent within 5 seconds, at any point in the round.
+- **Best position** ranks recorded areas by kills minus deaths for each map and side. Ties favor more kills, then alphabetical order.
+
 ## Post-match utility and opening setups
 
 **Match → Utility** shows the counters returned by FACEIT, including successful throws, flash success, enemy blinds and damage. Team rates use summed counts. Unreported values stay unavailable. The link opens that match's Utility scoreboard on FACEIT.
@@ -133,6 +141,14 @@ FAANG uses up to 30 previous 5v5 BO1 results per player within 90 days. It needs
 In **Together**, choose a player to see previous games against current opponents. We compare up to 30 qualifying games per player in the 90 days before the room. A game counts once per selected player. The result does not affect the forecast.
 
 In replays and tactics you can zoom from 100% to 400% with the slider or wheel. Click a replay map to zoom in. Select the hand to pan while drawing. Click the percentage to reset.
+
+### Opponent positions (local)
+
+In **Match forecast**, load a FACEIT room, select your team and open **Opponent positions**. Confirm the picked map or choose one manually. The list uses the same pre-match history as the forecast, up to 30 eligible matches per player within 90 days. A shared match needs one recording.
+
+Select local demos or grant read access to a folder in a supported browser. The folder watcher checks only matching filenames. The app verifies the map, roster and score, then processes the demo locally. Downloading recordings from FACEIT is still manual.
+
+The default CT and T predictions use each opponent’s most frequent position 10 seconds into R1. Add R13 to include both pistols. Missing observations and ties leave the prediction open. Historical lineups show all five actual teammates, with players from the current room highlighted. Only confirmed teammates count toward joint setups.
 
 ## Rating and Round Swing
 

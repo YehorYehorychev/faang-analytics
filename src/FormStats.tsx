@@ -37,6 +37,26 @@ const format = (key: MetricKey, x: number | null) =>
       ? Math.round(x) + "%"
       : x.toFixed(digits(key));
 
+function Flame() {
+  return (
+    <svg className="formFlame" viewBox="0 0 24 28" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M10 1c7 3.2 9.6 9 7 14.2 2.4-1.3 3.5-3.2 3.5-5.1C26 19 19.9 27 12 27 4.8 27 .1 20.4 2.9 13.1c.7 2 1.9 3.2 3.4 3.9C4 11 13.2 8.8 10 1Z"
+      />
+      <path
+        fill="#fff1b6"
+        d="M12.4 12.1c3.3 3.4-.6 6.9 3 8.5.9-.9 1.3-1.9 1.4-2.9 2.4 5.2-1.6 8.4-4.8 8.4-3.5 0-5.9-3.1-4.7-6.7.5.8 1.1 1.4 1.9 1.7-1.2-4 3.6-5 3.2-9Z"
+      />
+      <path
+        className="formSpark"
+        fill="#ffce7d"
+        d="M4 9Q2 6 7 3 7 7 4 9M19 6Q16 5 17 2Q20 4 19 6"
+      />
+    </svg>
+  );
+}
+
 export function FormMetrics({
   rows,
   filtered,
@@ -51,6 +71,8 @@ export function FormMetrics({
       {fields.map((key) => {
         const level = grade(key);
         const ranges = guide[key];
+        const value = format(key, s[key]);
+        const best = level === "excellent";
         return (
           <div
             className="metric formMetric"
@@ -103,8 +125,28 @@ export function FormMetrics({
                 {title(key, t)}
               </StatHint>
             </span>
-            <strong>{format(key, s[key])}</strong>
-            {level && <small>{t(level)}</small>}
+            <div className="formValue" key={value}>
+              <strong className={best ? "goldInk" : undefined}>{value}</strong>
+              {best && <Flame />}
+            </div>
+            {level && (
+              <small>
+                <svg
+                  className="bandMeter"
+                  viewBox="0 0 29 12"
+                  aria-hidden="true"
+                >
+                  {bands.map((band, i) => (
+                    <path
+                      key={band}
+                      d={`M${i * 5.5} 12l3-12h4l-3 12z`}
+                      opacity={i <= bands.indexOf(level) ? 1 : 0.2}
+                    />
+                  ))}
+                </svg>
+                {t(level)}
+              </small>
+            )}
           </div>
         );
       })}

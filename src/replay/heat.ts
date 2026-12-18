@@ -1,5 +1,6 @@
 import type { Replay, Round, Point, Position } from "./types";
 import { interpolate } from "./motion";
+import { openingKill, tradeDelay } from "./duels";
 import { W, H, type Project, visible, type Level } from "./map";
 export type Filter = {
   round?: number;
@@ -43,26 +44,8 @@ const step = 5,
 // Measure only an observed response to the first death in the round.
 // The time window for the opening never truncates the follow-up.
 export function openingLoss(rd: Round) {
-  const first = rd.events.find((e) => e.kind === "death");
-  if (
-    !first ||
-    first.by < 0 ||
-    first.target < 0 ||
-    first.by < 5 === first.target < 5 ||
-    rd.events.some((e) => e !== first && e.kind === "death" && e.t === first.t)
-  )
-    return;
-  const response = rd.events.find(
-    (e) =>
-      e.kind === "death" &&
-      e.t > first.t &&
-      e.t <= first.t + 5 &&
-      e.target === first.by &&
-      e.by >= 0 &&
-      e.by !== first.target &&
-      e.by < 5 === first.target < 5,
-  );
-  return { first, answer: response ? response.t - first.t : undefined };
+  const first = openingKill(rd);
+  if (first) return { first, answer: tradeDelay(rd, first) };
 }
 
 export function heat(

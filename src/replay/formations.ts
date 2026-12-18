@@ -32,6 +32,9 @@ const lanes: Record<string, Record<string, string>> = {
   inferno: { Banana: "B", Apartments: "A", Pit: "A" },
   cache: { Checkers: "B", SunRoom: "B" },
 };
+export function hasLaneAliases(map: string) {
+  return Object.hasOwn(lanes, slug(map));
+}
 export function lane(map: string, place: string) {
   if (/^(Bombsite|Backof|Long|Outside|Under|Extended)[AB]$/.test(place))
     return place.slice(-1);
@@ -75,6 +78,7 @@ function spawnZone(game: Replay, rd: Round) {
     return "Unresolved";
   };
 }
+export const setupSeconds = [15, 20, 25, 30];
 export const dwellSeconds = 5;
 type Pattern = { groups: [string, number][]; examples: Snapshot[] };
 const grace = 0.25;
@@ -88,11 +92,11 @@ function grouping(map: string, places: string[]) {
   return [...n].sort(([a], [b]) => a.localeCompare(b, "en"));
 }
 // Opening previews and the aggregate both use the last observed frame at or before the cut.
-export function openingAt(
+export function openingSlots(
   game: Replay,
   round: number,
-  squad: 0 | 1,
   at: number,
+  squad?: 0 | 1,
 ) {
   const rd = game.rounds[round];
   const zoneAt = spawnZone(game, rd);
@@ -102,9 +106,10 @@ export function openingAt(
       if (f.t > at) break;
       frame = f;
     }
-  const slots = Array.from({ length: 5 }, (_, j) => {
-    const index = squad * 5 + j;
-    const p = frame && at - frame.t <= grace ? frame.players[index] : null;
+  const observed = !!frame && at - frame.t <= grace;
+  const slots = Array.from({ length: squad === undefined ? 10 : 5 }, (_, j) => {
+    const index = (squad ?? 0) * 5 + j;
+    const p = observed ? frame?.players[index] : null;
     const dead =
       (!!p && p.hp <= 0) ||
       rd.events.some(
@@ -113,13 +118,22 @@ export function openingAt(
     const point = dead ? null : (p ?? null);
     return { index, dead, point, place: point ? zoneAt(point) : "" };
   });
+  return { slots, observed };
+}
+export function openingAt(
+  game: Replay,
+  round: number,
+  squad: 0 | 1,
+  at: number,
+) {
+  const { slots } = openingSlots(game, round, at, squad);
   return {
     slots,
     groups: grouping(
       game.map,
       slots.map((p) => p.place),
     ),
-    short: rd.duration < at,
+    short: game.rounds[round].duration < at,
   };
 }
 export function formations(game: Replay, squad: 0 | 1, side: Side, at: number) {
