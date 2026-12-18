@@ -1030,6 +1030,67 @@ export const copy = {
   compare: ["Compare matches", "Сравнение матчей", "Порівняння матчів"],
   matchesShort: ["Matches", "Матчи", "Матчі"],
   mapsShort: ["Maps", "Карты", "Мапи"],
+  insightsShort: ["Last 30", "Последние 30", "Останні 30"],
+  insights: ["Last 30 matches", "Последние 30 матчей", "Останні 30 матчів"],
+  insightsInfo: [
+    "Select original FACEIT demos for your last 30 completed matches. Open renamed files through the match scoreboard. Only verified demos count. Results stay on this device until you leave the profile or reload.",
+    "Выбери оригинальные демки FACEIT за последние 30 завершённых матчей. Переименованные файлы открывай через карточку матча. Учитываем только проверенные демки. Результаты хранятся на устройстве до выхода из профиля или перезагрузки страницы.",
+    "Вибери оригінальні записи FACEIT за останні 30 завершених матчів. Перейменовані файли відкривай через картку матчу. Враховуємо лише перевірені записи. Результати зберігаються на пристрої до виходу з профілю або перезавантаження сторінки.",
+  ],
+  analyzed: ["Analyzed", "Разобрано", "Проаналізовано"],
+  openDemos: ["Select demos", "Выбрать демки", "Вибрати записи"],
+  entryDeaths: [
+    "Deaths after an opening kill",
+    "Смерти после энтри-килла",
+    "Смерті після ентрі-кіла",
+  ],
+  entryDeathsInfo: [
+    "How often you died within 10 seconds of getting the first kill of the round.",
+    "Как часто ты погибал в течение 10 секунд после того, как первым в раунде убил соперника.",
+    "Як часто ти гинув упродовж 10 секунд після того, як першим у раунді вбив суперника.",
+  ],
+  tradedDeaths: [
+    "Your deaths traded",
+    "Как часто тебя разменивают",
+    "Як часто тебе розмінюють",
+  ],
+  tradedDeathsInfo: [
+    "Share of deaths to opponents where a teammate killed the same opponent within 5 seconds.",
+    "Доля смертей от соперников, после которых союзник убил того же соперника за 5 секунд.",
+    "Частка смертей від суперників, після яких союзник убив того самого суперника впродовж 5 секунд.",
+  ],
+  bestAreas: [
+    "Best positions by map and side",
+    "Лучшие позиции по картам и сторонам",
+    "Найкращі позиції за мапами й сторонами",
+  ],
+  areaRule: [
+    "Highest K−D at your recorded position. Ties favor more kills, then alphabetical order. Events without a named area are excluded here.",
+    "Максимальная разница K−D на твоей позиции. При равенстве выбираем больше убийств, затем по алфавиту. События без названия зоны здесь пропускаем.",
+    "Обираємо позицію з найбільшим K−D. За однакової різниці враховуємо кількість кілів, потім назву за абеткою. Події без назви зони пропускаємо.",
+  ],
+  noAreas: [
+    "No recorded positions yet.",
+    "Пока нет данных о позициях.",
+    "Поки немає даних про позиції.",
+  ],
+  reviewMatches: [
+    "Matches in this sample",
+    "Матчи в выборке",
+    "Матчі у вибірці",
+  ],
+  dropAnalysis: [
+    "Remove demo and results",
+    "Убрать демку и результаты",
+    "Видалити запис і результати",
+  ],
+  unmatchedDemos: [
+    "Files outside this sample or without a matching FACEIT ID",
+    "Файлы вне выборки или без подходящего ID матча FACEIT",
+    "Файли поза вибіркою або без відповідного ID матчу FACEIT",
+  ],
+  duplicates: ["Already included", "Уже учтено", "Уже враховано"],
+  secondUnit: ["s", "с", "с"],
   compareShort: ["Compare", "Сравнение", "Порівняння"],
   matchesDesc: [
     "Scores, K/D and ADR for each game",

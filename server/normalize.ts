@@ -98,6 +98,7 @@ export function history(
     if (!records.length && finished) partial = true;
     matches.push({
       id,
+      finished,
       win,
       series,
       score: left != null && right != null ? [left, right] : null,

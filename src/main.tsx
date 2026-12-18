@@ -41,7 +41,7 @@ import { roomId, type LobbyData } from "./lobby";
 const Lobby = lazy(() => import("./MatchRoom"));
 const Tactics = lazy(() => import("./replay/Tactics"));
 const Dashboard = lazy(() => import("./Dashboard"));
-const views = ["matches", "maps", "compare"] as const;
+const views = ["matches", "maps", "insights", "compare"] as const;
 export type View = (typeof views)[number];
 const cards = [
   { icon: ChartNoAxesCombined, key: "matches" },

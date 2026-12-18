@@ -10,6 +10,7 @@ export type Values = {
 };
 export type Match = Values & {
   id: string;
+  finished?: boolean;
   map: string;
   time: number;
   win: boolean | null;

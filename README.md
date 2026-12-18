@@ -94,6 +94,14 @@ The **Heatmap → Deaths → Opening deaths** shows the first recorded death in 
 
 </details>
 
+## Last 30 matches
+
+In the player profile, open **Last 30 matches** and select local demos with their original FACEIT filenames. The window covers the latest 30 distinct finished matches. Only verified demos contribute to the totals. Missing files stay in the window, and the tab shows how many games were analyzed.
+
+- **Entry deaths** counts how often the player dies within 10 seconds of getting the round’s first kill. A simultaneous first death is ambiguous and excluded.
+- **Trades** counts enemy kills on the player that a teammate answers by killing that same opponent within 5 seconds, at any point in the round.
+- **Best position** ranks recorded areas by kills minus deaths for each map and side. Ties favor more kills, then alphabetical order.
+
 ## Post-match utility and opening setups
 
 **Match → Utility** shows the counters returned by FACEIT, including successful throws, flash success, enemy blinds and damage. Team rates use summed counts. Unreported values stay unavailable. The link opens that match's Utility scoreboard on FACEIT.

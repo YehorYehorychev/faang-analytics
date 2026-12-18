@@ -109,4 +109,5 @@ export type Replay = {
 export type Update =
   | { progress: number }
   | { error: "format" | "zip" | "large" | "mismatch" | "broken" }
+  | { summary: import("./insights").MatchInsights }
   | { result: Replay };

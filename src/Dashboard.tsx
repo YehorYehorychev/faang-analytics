@@ -14,6 +14,7 @@ import {
   ExternalLink,
   Info,
   Layers,
+  Activity,
   Check,
   X,
   ChartNoAxesCombined,
@@ -43,8 +44,16 @@ import { ComparisonRow, EdgeLegend } from "./Comparison";
 import { duel } from "./compare";
 import { FormMetrics, FormTrend, InContext } from "./FormStats";
 import { KdaLine, StatHint } from "./StatHint";
-import type { Replay, Update, Verification } from "./replay/types";
 import type { Moment } from "./replay/review";
+import type { Replay, Verification } from "./replay/types";
+import { DemoError, readDemo } from "./replay/readDemo";
+import {
+  analyzeReplay,
+  lastMatches,
+  windowSize,
+  type MatchInsights,
+} from "./replay/insights";
+import { PlayerInsights } from "./PlayerInsights";
 const CoachPairs = lazy(() =>
   import("./replay/ReviewPanel").then((m) => ({ default: m.CoachPairs })),
 );
@@ -96,6 +105,7 @@ const url = (m: Match) =>
 const tabs = [
   ["matches", ChartNoAxesCombined],
   ["maps", Layers],
+  ["insights", Activity],
   ["compare", ArrowLeftRight],
 ] as const;
 function Metric({ label, value }: { label: ReactNode; value: string }) {
@@ -218,51 +228,31 @@ function useBoards(rows: Match[], playerId: string) {
   return { boards, pending };
 }
 function useDemo(save: (demo: Replay | null) => void, start = false) {
-  const worker = useRef<Worker | null>(null);
-  const timer = useRef(0);
+  const task = useRef<AbortController | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<Key | null>(null);
   const [watch, setWatch] = useState(start);
-  function stop() {
-    worker.current?.terminate();
-    worker.current = null;
-    clearTimeout(timer.current);
-  }
   function cancel() {
-    stop();
+    task.current?.abort();
     setProgress(null);
   }
-  useEffect(() => () => stop(), []);
-  function read(file: File, expected: Verification) {
-    stop();
+  useEffect(() => () => task.current?.abort(), []);
+  async function read(file: File, expected: Verification) {
+    task.current?.abort();
+    const controller = new AbortController();
+    task.current = controller;
+    const { signal } = controller;
     setError(null);
     setProgress(0);
-    const fail = (key: Key) => {
-      cancel();
-      setError(key);
-    };
     try {
-      const job = new Worker(
-        new URL("./replay/read.worker.ts", import.meta.url),
-        { type: "module" },
-      );
-      worker.current = job;
-      timer.current = window.setTimeout(() => fail("parseTime"), 180000);
-      job.onerror = () => fail("broken");
-      job.onmessageerror = () => fail("broken");
-      job.onmessage = ({ data }: { data: Update }) => {
-        if (job !== worker.current) return;
-        if ("progress" in data) setProgress(data.progress);
-        else if ("error" in data) fail(data.error);
-        else {
-          cancel();
-          save(data.result);
-          setWatch(true);
-        }
-      };
-      job.postMessage({ file, expected });
-    } catch {
-      fail("broken");
+      const data = await readDemo(file, expected, signal, setProgress);
+      if (signal.aborted || !("result" in data)) return;
+      save(data.result);
+      setWatch(true);
+    } catch (e) {
+      if (!signal.aborted) setError(e instanceof DemoError ? e.key : "broken");
+    } finally {
+      if (!signal.aborted) setProgress(null);
     }
   }
   return { watch, setWatch, progress, cancel, read, error };
@@ -1062,8 +1052,37 @@ export default function Dashboard({
     [data.matches, player.id, scores],
   );
   const [cache, setCache] = useState<Cache>(() => new Map());
+  const recent = useMemo(() => lastMatches(matches), [matches]);
+  const [records, setRecords] = useState(
+    () => new Map<string, MatchInsights>(),
+  );
+  function saveStats(key: string, stats: MatchInsights | null) {
+    setRecords((previous) => {
+      const next = new Map(previous);
+      if (stats) next.set(key, stats);
+      else next.delete(key);
+      return next;
+    });
+  }
+  // A page can include cancelled matches. Fill the window once per cursor,
+  // leaving manual retry available if a request fails.
+  const requested = useRef<HistoryPage["next"]>(null);
+  const needMore = recent.length < windowSize && !!data.next;
+  useEffect(() => {
+    if (
+      mode === "insights" &&
+      needMore &&
+      !pending &&
+      requested.current !== data.next
+    ) {
+      requested.current = data.next;
+      more();
+    }
+  }, [mode, needMore, pending, data.next, more]);
   function save(game: Replay | null, key = selected?.id, keep?: string) {
     if (!key) return;
+    if (!game || recent.some((m) => m.id === key))
+      saveStats(key, game ? analyzeReplay(game) : null);
     setCache((previous) => {
       const next = new Map(previous);
       next.delete(key);
@@ -1191,7 +1210,16 @@ export default function Dashboard({
           </button>
         ))}
       </div>
-      {mode !== "compare" && (
+      <PlayerInsights
+        active={mode === "insights"}
+        playerId={player.id}
+        recent={recent}
+        records={records}
+        save={saveStats}
+        clear={(id) => save(null, id)}
+        open={open}
+      />
+      {(mode === "matches" || mode === "maps") && (
         <>
           <section className="metrics summaryMetrics">
             <div className="metric ratingSummary">
@@ -1419,7 +1447,7 @@ export default function Dashboard({
           open={open}
         />
       )}
-      {data.next && (
+      {data.next && (mode !== "insights" || needMore) && (
         <button
           className="subBtn more"
           disabled={!!pending}

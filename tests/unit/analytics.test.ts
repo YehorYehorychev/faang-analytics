@@ -117,6 +117,7 @@ test("preserve unknown, missing stats and series", () => {
     0,
   );
   expect(page.matches[0].win).toBeNull();
+  expect(page.matches[0].finished).toBe(true);
   expect(page.partial).toBe(true);
   const multi = history(
     player,
